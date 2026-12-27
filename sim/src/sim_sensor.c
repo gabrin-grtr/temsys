@@ -41,7 +41,7 @@ struct sim_sensor_t {
     bool is_initialized;
 };
 
-CSC_STATIC_ASSERT(sizeof(sim_sensor_storage_t) >= sizeof(struct sim_sensor_t), sim_sensor_storage_size);
+CSC_STATIC_ASSERT(sizeof(((sim_sensor_storage_t *)0)->bytes) >= sizeof(struct sim_sensor_t), sim_sensor_storage_size);
 
 static uint32_t xorshift32(uint32_t *state)
 {

@@ -40,7 +40,7 @@ struct sim_plant_t {
     bool is_initialized;
 };
 
-CSC_STATIC_ASSERT(sizeof(sim_plant_storage_t) >= sizeof(struct sim_plant_t), sim_plant_storage_size);
+CSC_STATIC_ASSERT(sizeof(((sim_plant_storage_t *)0)->bytes) >= sizeof(struct sim_plant_t), sim_plant_storage_size);
 
 static csc_real_t step_rk4_second_order(struct sim_plant_t *p, csc_real_t u)
 {

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define SIM_SENSOR_STORAGE_BYTES 256u
+#define SIM_SENSOR_STORAGE_BYTES 320u
 
 typedef struct {
     union {
