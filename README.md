@@ -1,6 +1,6 @@
 # C Signals and Control Library
 
-Modular C99 library collection for signal filtering, state estimation, and dynamic system control. Runs on desktop Linux and embedded microcontrollers without external runtime dependencies.
+Modular C library collection for signal filtering, state estimation, and dynamic system control. Runs on desktop Linux and embedded microcontrollers without external runtime dependencies.
 
 ## Included Modules
 

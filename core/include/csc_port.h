@@ -2,7 +2,7 @@
  * @file csc_port.h
  * @brief Platform hooks for fault notification and microsecond timing.
  *
- * Defaults to C99 no-ops. Target ports can replace these definitions.
+ * Defaults to C no-ops. Target ports can replace these definitions.
  * Using static inline keeps zero call overhead when unimplemented and avoids
  * symbol collisions across frameworks.
  */

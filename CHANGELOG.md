@@ -27,5 +27,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-* Initial C99 release with `filter_lpf`, `filter_ema`, `filter_abg`, `att_madgwick`, `ctrl_pid`, and `ctrl_imc`.
+* Initial C release with `filter_lpf`, `filter_ema`, `filter_abg`, `att_madgwick`, `ctrl_pid`, and `ctrl_imc`.
 * Host unit tests via CMake/CTest and ESP-IDF component integration.
