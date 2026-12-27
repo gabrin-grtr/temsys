@@ -23,6 +23,11 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+uint32_t sim_bridge_abi_version(void)
+{
+    return SIM_BRIDGE_ABI_VERSION;
+}
+
 static sim_schedule_t to_schedule(const sim_bridge_schedule_t *src)
 {
     sim_schedule_t s = {

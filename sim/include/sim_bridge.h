@@ -1,6 +1,6 @@
 /**
  * @file sim_bridge.h
- * @brief Flat C ABI bridge for Python/ctypes studio and headless runners.
+ * @brief Flat C ABI bridge for external analysis tools and runners.
  */
 
 #pragma once
@@ -116,6 +116,10 @@ typedef struct {
     double snr_gain_db;
     uint32_t fault_flags;
 } sim_bridge_summary_t;
+
+#define SIM_BRIDGE_ABI_VERSION 1u
+
+uint32_t sim_bridge_abi_version(void);
 
 int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
                                uint32_t max_samples,

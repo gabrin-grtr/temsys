@@ -79,9 +79,3 @@ cmake -S . -B build -DCSC_BUILD_SIM=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
-
-To visualize exported CSV traces (`t_s,ref,y_clean,y_meas,u`), use the optional script in `tools/plot_sim.py`:
-
-```bash
-python3 tools/plot_sim.py trace.csv
-```
