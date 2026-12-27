@@ -22,6 +22,23 @@ static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
     if (!TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
+    if (!TEMSYS_ISFINITE(config->integral_min) || !TEMSYS_ISFINITE(config->integral_max) ||
+        !TEMSYS_ISFINITE(config->meas_min) || !TEMSYS_ISFINITE(config->meas_max) ||
+        !TEMSYS_ISFINITE(config->stale_sample_epsilon) || config->stale_sample_epsilon < (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    const bool integral_disabled = (config->integral_min == (temsys_real_t)0.0 &&
+                                    config->integral_max == (temsys_real_t)0.0);
+    if (!integral_disabled && config->integral_max <= config->integral_min) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    const bool meas_disabled = (config->meas_min == (temsys_real_t)0.0 &&
+                                config->meas_max == (temsys_real_t)0.0);
+    if (!meas_disabled && config->meas_max <= config->meas_min) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
 
     dev->dim = config->dim;
     dev->sample_period_s = config->sample_period_s;
@@ -29,6 +46,15 @@ static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
     dev->inv_sample_period = (temsys_real_t)1.0 / config->sample_period_s;
     dev->max_rate_per_s = config->max_rate_per_s;
     dev->safe_output = config->safe_output;
+    dev->integral_min = config->integral_min;
+    dev->integral_max = config->integral_max;
+    dev->integral_clamped = !integral_disabled;
+    dev->meas_min = config->meas_min;
+    dev->meas_max = config->meas_max;
+    dev->meas_limits_enabled = !meas_disabled;
+    dev->stale_sample_limit = config->stale_sample_limit;
+    dev->stale_sample_epsilon = config->stale_sample_epsilon;
+    dev->auto_safe_on_fault = config->auto_safe_on_fault;
 
     /* Partition the single flat caller buffer into contiguous per-channel slices
      * to avoid separate allocations and keep active states cache-local. */
@@ -40,6 +66,7 @@ static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
     dev->kd               = &buf[5u * config->dim];
     dev->out_min          = &buf[6u * config->dim];
     dev->out_max          = &buf[7u * config->dim];
+    dev->stale_count      = &buf[8u * config->dim];
 
     const bool scalar_unbounded = (config->out_min_array == NULL &&
                                    config->out_max_array == NULL &&
@@ -70,10 +97,13 @@ static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
     memset(dev->integral_accum, 0, sizeof(temsys_real_t) * dev->dim);
     memset(dev->prev_measurement, 0, sizeof(temsys_real_t) * dev->dim);
     memset(dev->prev_output, 0, sizeof(temsys_real_t) * dev->dim);
+    memset(dev->stale_count, 0, sizeof(temsys_real_t) * dev->dim);
 
     dev->fault_flags = TEMSYS_FAULT_NONE;
+    dev->mode = CTRL_PID_MODE_AUTO;
     dev->is_safe_state = false;
     dev->has_prev_output = false;
+    dev->has_prev_measurement = false;
     dev->is_initialized = true;
 
     return TEMSYS_OK;
@@ -183,9 +213,12 @@ temsys_status_t ctrl_pid_reset(ctrl_pid_handle_t pid)
     memset(pid->integral_accum, 0, sizeof(temsys_real_t) * pid->dim);
     memset(pid->prev_measurement, 0, sizeof(temsys_real_t) * pid->dim);
     memset(pid->prev_output, 0, sizeof(temsys_real_t) * pid->dim);
+    memset(pid->stale_count, 0, sizeof(temsys_real_t) * pid->dim);
     pid->fault_flags = TEMSYS_FAULT_NONE;
+    pid->mode = CTRL_PID_MODE_AUTO;
     pid->is_safe_state = false;
     pid->has_prev_output = false;
+    pid->has_prev_measurement = false;
 
     return TEMSYS_OK;
 }
@@ -283,6 +316,130 @@ temsys_status_t ctrl_pid_set_safe_output(ctrl_pid_handle_t pid, temsys_real_t sa
     }
 
     pid->safe_output = safe_output;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_set_integral_limits(ctrl_pid_handle_t pid, temsys_real_t integral_min, temsys_real_t integral_max)
+{
+    if (pid == NULL || !TEMSYS_ISFINITE(integral_min) || !TEMSYS_ISFINITE(integral_max)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    const bool disabled = (integral_min == (temsys_real_t)0.0 && integral_max == (temsys_real_t)0.0);
+    if (!disabled && integral_max <= integral_min) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    pid->integral_min = integral_min;
+    pid->integral_max = integral_max;
+    pid->integral_clamped = !disabled;
+    if (pid->integral_clamped) {
+        for (size_t i = 0; i < pid->dim; ++i) {
+            pid->integral_accum[i] = TEMSYS_CLAMP(pid->integral_accum[i], integral_min, integral_max);
+        }
+    }
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_set_measurement_limits(ctrl_pid_handle_t pid, temsys_real_t meas_min, temsys_real_t meas_max)
+{
+    if (pid == NULL || !TEMSYS_ISFINITE(meas_min) || !TEMSYS_ISFINITE(meas_max)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    const bool disabled = (meas_min == (temsys_real_t)0.0 && meas_max == (temsys_real_t)0.0);
+    if (!disabled && meas_max <= meas_min) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    pid->meas_min = meas_min;
+    pid->meas_max = meas_max;
+    pid->meas_limits_enabled = !disabled;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_set_stale_detection(ctrl_pid_handle_t pid, uint32_t sample_limit, temsys_real_t epsilon)
+{
+    if (pid == NULL || !TEMSYS_ISFINITE(epsilon) || epsilon < (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    pid->stale_sample_limit = sample_limit;
+    pid->stale_sample_epsilon = epsilon;
+    memset(pid->stale_count, 0, sizeof(temsys_real_t) * pid->dim);
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_set_mode(ctrl_pid_handle_t pid, ctrl_pid_mode_t mode)
+{
+    if (pid == NULL || (mode != CTRL_PID_MODE_AUTO && mode != CTRL_PID_MODE_MANUAL)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    pid->mode = mode;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_get_mode(ctrl_pid_handle_t pid, ctrl_pid_mode_t *out_mode)
+{
+    if (pid == NULL || out_mode == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    *out_mode = pid->mode;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_pid_track_output(ctrl_pid_handle_t pid,
+                                      const temsys_real_t *manual_outputs,
+                                      const temsys_real_t *setpoints,
+                                      const temsys_real_t *measurements)
+{
+    if (pid == NULL || manual_outputs == NULL || setpoints == NULL || measurements == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!pid->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    for (size_t i = 0; i < pid->dim; ++i) {
+        if (!TEMSYS_ISFINITE(manual_outputs[i]) || !TEMSYS_ISFINITE(setpoints[i]) ||
+            !TEMSYS_ISFINITE(measurements[i])) {
+            return TEMSYS_ERR_NON_FINITE;
+        }
+    }
+
+    for (size_t i = 0; i < pid->dim; ++i) {
+        const temsys_real_t u_clamped = TEMSYS_CLAMP(manual_outputs[i], pid->out_min[i], pid->out_max[i]);
+        const temsys_real_t e = setpoints[i] - measurements[i];
+        temsys_real_t i_track = u_clamped - (pid->kp[i] * e);
+        if (pid->integral_clamped) {
+            i_track = TEMSYS_CLAMP(i_track, pid->integral_min, pid->integral_max);
+        }
+
+        pid->integral_accum[i] = i_track;
+        pid->prev_output[i] = u_clamped;
+        pid->prev_measurement[i] = measurements[i];
+        pid->stale_count[i] = (temsys_real_t)0.0;
+    }
+
+    pid->has_prev_output = true;
+    pid->has_prev_measurement = true;
     return TEMSYS_OK;
 }
 
@@ -406,6 +563,13 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
         return TEMSYS_ERR_FAULT_ACTIVE;
     }
 
+    if (TEMSYS_UNLIKELY(pid->mode == CTRL_PID_MODE_MANUAL)) {
+        for (size_t i = 0; i < pid->dim; ++i) {
+            out_control_signals[i] = pid->prev_output[i];
+        }
+        return TEMSYS_OK;
+    }
+
     /* Reject the entire sample if any input is non-finite so state stays intact. */
     for (size_t i = 0; i < pid->dim; ++i) {
         if (!TEMSYS_ISFINITE(setpoints[i]) || !TEMSYS_ISFINITE(measurements[i]) ||
@@ -420,6 +584,59 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
             }
             pid->has_prev_output = true;
             return TEMSYS_ERR_NON_FINITE;
+        }
+    }
+
+    if (pid->meas_limits_enabled) {
+        for (size_t i = 0; i < pid->dim; ++i) {
+            if (measurements[i] < pid->meas_min || measurements[i] > pid->meas_max) {
+                pid->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
+                if (pid->auto_safe_on_fault) {
+                    pid->is_safe_state = true;
+                    pid->fault_flags |= TEMSYS_FAULT_SAFE_STATE;
+                    memset(pid->integral_accum, 0, sizeof(temsys_real_t) * pid->dim);
+                }
+                temsys_port_notify_fault("ctrl_pid", pid->fault_flags);
+                for (size_t j = 0; j < pid->dim; ++j) {
+                    const temsys_real_t safe = TEMSYS_CLAMP(pid->safe_output, pid->out_min[j], pid->out_max[j]);
+                    out_control_signals[j] = safe;
+                    pid->prev_output[j] = safe;
+                }
+                pid->has_prev_output = true;
+                return TEMSYS_ERR_FAULT_ACTIVE;
+            }
+        }
+    }
+
+    if (pid->stale_sample_limit > 0u && pid->has_prev_measurement) {
+        bool stale_triggered = false;
+        for (size_t i = 0; i < pid->dim; ++i) {
+            const temsys_real_t diff = TEMSYS_FABS(measurements[i] - pid->prev_measurement[i]);
+            if (diff <= pid->stale_sample_epsilon) {
+                pid->stale_count[i] += (temsys_real_t)1.0;
+                if (pid->stale_count[i] >= (temsys_real_t)pid->stale_sample_limit) {
+                    stale_triggered = true;
+                }
+            } else {
+                pid->stale_count[i] = (temsys_real_t)0.0;
+            }
+        }
+        if (stale_triggered) {
+            pid->fault_flags |= TEMSYS_FAULT_STALE_SAMPLE;
+            if (pid->auto_safe_on_fault) {
+                pid->is_safe_state = true;
+                pid->fault_flags |= TEMSYS_FAULT_SAFE_STATE;
+                memset(pid->integral_accum, 0, sizeof(temsys_real_t) * pid->dim);
+                temsys_port_notify_fault("ctrl_pid", pid->fault_flags);
+                for (size_t j = 0; j < pid->dim; ++j) {
+                    const temsys_real_t safe = TEMSYS_CLAMP(pid->safe_output, pid->out_min[j], pid->out_max[j]);
+                    out_control_signals[j] = safe;
+                    pid->prev_output[j] = safe;
+                }
+                pid->has_prev_output = true;
+                return TEMSYS_ERR_FAULT_ACTIVE;
+            }
+            temsys_port_notify_fault("ctrl_pid", pid->fault_flags);
         }
     }
 
@@ -476,6 +693,11 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
 
         if (allow_integration) {
             pid->integral_accum[i] += pid->ki[i] * e * pid->sample_period_s;
+            if (pid->integral_clamped) {
+                pid->integral_accum[i] = TEMSYS_CLAMP(pid->integral_accum[i],
+                                                      pid->integral_min,
+                                                      pid->integral_max);
+            }
         }
 
         out_control_signals[i] = u_sat;
@@ -484,6 +706,7 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
     }
 
     pid->has_prev_output = true;
+    pid->has_prev_measurement = true;
     return TEMSYS_OK;
 }
 

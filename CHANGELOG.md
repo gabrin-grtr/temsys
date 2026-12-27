@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+* `TEMSYS_FAULT_OUT_OF_RANGE` sticky fault flag in `core/include/temsys_types.h`.
+* Bumpless manual/automatic transfer in `ctrl_pid` and `ctrl_imc` (`*_mode_t`, `*_set_mode`, `*_get_mode`, `*_track_output`).
+* Independent integral accumulator clamping (`integral_min`, `integral_max`, `ctrl_pid_set_integral_limits`) in `ctrl_pid`.
+* Measurement plausibility bounds (`meas_min`, `meas_max`, `*_set_measurement_limits`), per-channel stale/frozen sensor detection (`stale_sample_limit`, `stale_sample_epsilon`, `*_set_stale_detection`), and optional automatic safe-state latching (`auto_safe_on_fault`) in `ctrl_pid` and `ctrl_imc`.
+* Hot-tuning and diagnostic APIs in `ctrl_imc`: `ctrl_imc_set_limits_channel`, `ctrl_imc_set_control_time_constant`, `ctrl_imc_set_control_time_constant_channel`, `ctrl_imc_get_last_error`, and `ctrl_imc_get_gains`.
+* Host unit tests covering integral limits, bumpless transfer, hot-tuning, stale-sample faults, and out-of-range recovery.
+
+### Changed
+
+* Expanded caller-owned buffer and storage macros (`CTRL_PID_BUFFER_SIZE`, `CTRL_IMC_BUFFER_SIZE`, `CTRL_PID_STORAGE_BYTES`, `CTRL_IMC_STORAGE_BYTES`) to hold per-channel safety and tuning state without heap allocation.
+* Updated CMake project version and all `idf_component.yml` manifests to `0.4.0`.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

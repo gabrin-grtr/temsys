@@ -265,6 +265,135 @@ static void test_minimal_default_config(void)
     printf("[PASS] test_minimal_default_config\n");
 }
 
+static void test_integral_limits(void)
+{
+    ctrl_pid_storage_t storage;
+    ctrl_pid_handle_t pid = NULL;
+    temsys_real_t mem_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_config_t config = {
+        .dim = 1,
+        .sample_period_s = 0.1f,
+        .kp = 0.0f,
+        .ki = 10.0f,
+        .kd = 0.0f,
+        .out_min = -100.0f,
+        .out_max = 100.0f,
+        .integral_min = -3.0f,
+        .integral_max = 4.0f,
+        .memory_buffer = mem_buf
+    };
+
+    assert(ctrl_pid_init(&storage, &config, &pid) == TEMSYS_OK);
+
+    temsys_real_t u = 0.0f;
+    for (int i = 0; i < 20; ++i) {
+        assert(ctrl_pid_process_scalar(pid, 5.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
+    }
+
+    temsys_real_t integ = 0.0f;
+    assert(ctrl_pid_get_integral(pid, 0, &integ) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(integ - 4.0f) < 1e-5f);
+
+    assert(ctrl_pid_set_integral_limits(pid, -2.0f, 2.0f) == TEMSYS_OK);
+    assert(ctrl_pid_get_integral(pid, 0, &integ) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(integ - 2.0f) < 1e-5f);
+
+    assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
+    printf("[PASS] test_integral_limits\n");
+}
+
+static void test_bumpless_transfer(void)
+{
+    ctrl_pid_storage_t storage;
+    ctrl_pid_handle_t pid = NULL;
+    temsys_real_t mem_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_config_t config = {
+        .dim = 1,
+        .sample_period_s = 0.01f,
+        .kp = 2.0f,
+        .ki = 1.0f,
+        .kd = 0.5f,
+        .out_min = -20.0f,
+        .out_max = 20.0f,
+        .memory_buffer = mem_buf
+    };
+
+    assert(ctrl_pid_init(&storage, &config, &pid) == TEMSYS_OK);
+    assert(ctrl_pid_set_mode(pid, CTRL_PID_MODE_MANUAL) == TEMSYS_OK);
+
+    ctrl_pid_mode_t mode = CTRL_PID_MODE_AUTO;
+    assert(ctrl_pid_get_mode(pid, &mode) == TEMSYS_OK);
+    assert(mode == CTRL_PID_MODE_MANUAL);
+
+    const temsys_real_t u_man = 7.5f;
+    const temsys_real_t sp = 10.0f;
+    const temsys_real_t y = 8.0f;
+    assert(ctrl_pid_track_output(pid, &u_man, &sp, &y) == TEMSYS_OK);
+
+    temsys_real_t u = 0.0f;
+    assert(ctrl_pid_process_scalar(pid, sp, y, 0.0f, NULL, &u) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(u - u_man) < 1e-5f);
+
+    assert(ctrl_pid_set_mode(pid, CTRL_PID_MODE_AUTO) == TEMSYS_OK);
+    assert(ctrl_pid_process_scalar(pid, sp, y, 0.0f, NULL, &u) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(u - u_man) < 1e-5f);
+
+    assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
+    printf("[PASS] test_bumpless_transfer\n");
+}
+
+static void test_stale_and_range_faults(void)
+{
+    ctrl_pid_storage_t storage;
+    ctrl_pid_handle_t pid = NULL;
+    temsys_real_t mem_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_config_t config = {
+        .dim = 1,
+        .sample_period_s = 0.01f,
+        .kp = 1.0f,
+        .ki = 0.0f,
+        .kd = 0.0f,
+        .out_min = -10.0f,
+        .out_max = 10.0f,
+        .safe_output = -1.5f,
+        .meas_min = -5.0f,
+        .meas_max = 5.0f,
+        .stale_sample_limit = 3u,
+        .stale_sample_epsilon = 1e-4f,
+        .auto_safe_on_fault = true,
+        .memory_buffer = mem_buf
+    };
+
+    assert(ctrl_pid_init(&storage, &config, &pid) == TEMSYS_OK);
+
+    temsys_real_t u = 0.0f;
+    /* Sample 1 sets baseline; samples 2, 3, 4 hit stale limit 3. */
+    assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_OK);
+    assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_OK);
+    assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_OK);
+    assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_ERR_FAULT_ACTIVE);
+    assert((float)TEMSYS_FABS(u - (-1.5f)) < 1e-5f);
+
+    temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
+    assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_STALE_SAMPLE) != 0u);
+    assert((flags & TEMSYS_FAULT_SAFE_STATE) != 0u);
+
+    /* Explicit recovery. */
+    assert(ctrl_pid_clear_safe_state(pid) == TEMSYS_OK);
+    assert(ctrl_pid_clear_fault_flags(pid) == TEMSYS_OK);
+
+    /* Out-of-range measurement. */
+    assert(ctrl_pid_process_scalar(pid, 1.0f, 9.0f, 0.0f, NULL, &u) == TEMSYS_ERR_FAULT_ACTIVE);
+    assert((float)TEMSYS_FABS(u - (-1.5f)) < 1e-5f);
+    assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
+    assert((flags & TEMSYS_FAULT_SAFE_STATE) != 0u);
+
+    assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
+    printf("[PASS] test_stale_and_range_faults\n");
+}
+
 int main(void)
 {
     printf("--- Running Host Tests for N-D ctrl_pid ---\n");
@@ -274,6 +403,9 @@ int main(void)
     test_multidimensional_distinct_parameters();
     test_safety_and_rate_limiter();
     test_minimal_default_config();
+    test_integral_limits();
+    test_bumpless_transfer();
+    test_stale_and_range_faults();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
