@@ -31,8 +31,8 @@ extern "C" {
 #endif
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
-#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 6u)
-#define CTRL_IMC_STORAGE_BYTES    128u
+#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 11u)
+#define CTRL_IMC_STORAGE_BYTES    192u
 
 /* Minimal quick-start initializer; leaves output saturation and rate limiting disabled. */
 #define CTRL_IMC_CONFIG_DEFAULT(dim_val, dt_s, kp_val, tau_p_s, tau_c_s, buf_ptr) \
@@ -51,6 +51,12 @@ typedef temsys_status_t ctrl_imc_status_t;
 #define CTRL_IMC_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
 #define CTRL_IMC_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
 #define CTRL_IMC_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
+
+/* Operating mode for bumpless manual/automatic transitions. */
+typedef enum {
+    CTRL_IMC_MODE_AUTO = 0,
+    CTRL_IMC_MODE_MANUAL = 1
+} ctrl_imc_mode_t;
 
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
@@ -84,6 +90,13 @@ typedef struct {
     temsys_real_t max_rate_per_s;                        /**< Slew-rate limit [units/s]; <= 0 disables */
     temsys_real_t safe_output;                           /**< Output emitted in safe state or on non-finite input */
 
+    /* Measurement plausibility and frozen-sensor detection (0 disables each check). */
+    temsys_real_t meas_min;                              /**< Lower valid measurement bound [y] */
+    temsys_real_t meas_max;                              /**< Upper valid measurement bound [y] (> meas_min, or both 0) */
+    uint32_t stale_sample_limit;                         /**< Consecutive identical samples before fault; 0 disables */
+    temsys_real_t stale_sample_epsilon;                  /**< Tolerance for identical sample comparison (>= 0) */
+    bool auto_safe_on_fault;                             /**< Latch safe state automatically on stale/range faults */
+
     /* Caller-allocated array of CTRL_IMC_BUFFER_SIZE(dim) elements.
      * Required for ctrl_imc_init(); may be NULL in ctrl_imc_create(). */
     temsys_real_t *memory_buffer;
@@ -114,8 +127,27 @@ temsys_status_t ctrl_imc_destroy(ctrl_imc_handle_t imc);
 temsys_status_t ctrl_imc_reset(ctrl_imc_handle_t imc);
 
 temsys_status_t ctrl_imc_set_limits(ctrl_imc_handle_t imc, temsys_real_t out_min, temsys_real_t out_max);
+temsys_status_t ctrl_imc_set_limits_channel(ctrl_imc_handle_t imc, size_t channel, temsys_real_t out_min, temsys_real_t out_max);
+temsys_status_t ctrl_imc_set_control_time_constant(ctrl_imc_handle_t imc, temsys_real_t tau_c);
+temsys_status_t ctrl_imc_set_control_time_constant_channel(ctrl_imc_handle_t imc, size_t channel, temsys_real_t tau_c);
 temsys_status_t ctrl_imc_set_rate_limit(ctrl_imc_handle_t imc, temsys_real_t max_rate_per_s);
 temsys_status_t ctrl_imc_set_safe_output(ctrl_imc_handle_t imc, temsys_real_t safe_output);
+temsys_status_t ctrl_imc_set_measurement_limits(ctrl_imc_handle_t imc, temsys_real_t meas_min, temsys_real_t meas_max);
+temsys_status_t ctrl_imc_set_stale_detection(ctrl_imc_handle_t imc, uint32_t sample_limit, temsys_real_t epsilon);
+
+/**
+ * @brief Switch between automatic and manual modes for bumpless transfer.
+ */
+temsys_status_t ctrl_imc_set_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t mode);
+temsys_status_t ctrl_imc_get_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t *out_mode);
+
+/**
+ * @brief Preload output and error history so switching MANUAL -> AUTO is bumpless.
+ */
+temsys_status_t ctrl_imc_track_output(ctrl_imc_handle_t imc,
+                                      const temsys_real_t *manual_outputs,
+                                      const temsys_real_t *references,
+                                      const temsys_real_t *measurements);
 
 /**
  * @brief Latch safe state, zero history, and emit safe_output until cleared.
@@ -126,6 +158,8 @@ temsys_status_t ctrl_imc_clear_fault_flags(ctrl_imc_handle_t imc);
 
 temsys_status_t ctrl_imc_get_fault_flags(ctrl_imc_handle_t imc, temsys_fault_flags_t *out_flags);
 temsys_status_t ctrl_imc_get_last_output(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value);
+temsys_status_t ctrl_imc_get_last_error(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value);
+temsys_status_t ctrl_imc_get_gains(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_k1, temsys_real_t *out_k2);
 temsys_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, bool *out_saturated);
 
 /**

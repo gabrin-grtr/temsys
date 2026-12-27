@@ -28,8 +28,8 @@ extern "C" {
 #endif
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
-#define CTRL_PID_BUFFER_SIZE(dim) ((dim) * 8u)
-#define CTRL_PID_STORAGE_BYTES    128u
+#define CTRL_PID_BUFFER_SIZE(dim) ((dim) * 9u)
+#define CTRL_PID_STORAGE_BYTES    192u
 
 /* Minimal quick-start initializer; leaves output saturation and rate limiting disabled. */
 #define CTRL_PID_CONFIG_DEFAULT(dim_val, dt_s, kp_val, ki_val, kd_val, buf_ptr) \
@@ -48,6 +48,12 @@ typedef temsys_status_t ctrl_pid_status_t;
 #define CTRL_PID_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
 #define CTRL_PID_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
 #define CTRL_PID_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
+
+/* Operating mode for bumpless manual/automatic transitions. */
+typedef enum {
+    CTRL_PID_MODE_AUTO = 0,
+    CTRL_PID_MODE_MANUAL = 1
+} ctrl_pid_mode_t;
 
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
@@ -80,6 +86,18 @@ typedef struct {
 
     temsys_real_t max_rate_per_s;       /**< Slew-rate limit [units/s]; <= 0 disables */
     temsys_real_t safe_output;          /**< Output emitted in safe state or on non-finite input */
+
+    /* Independent integral accumulator limits.
+     * When both integral_min and integral_max are 0, separate integral clamping is disabled. */
+    temsys_real_t integral_min;         /**< Lower integral clamp [u] */
+    temsys_real_t integral_max;         /**< Upper integral clamp [u] (> integral_min, or both 0) */
+
+    /* Measurement plausibility and frozen-sensor detection (0 disables each check). */
+    temsys_real_t meas_min;             /**< Lower valid measurement bound [y] */
+    temsys_real_t meas_max;             /**< Upper valid measurement bound [y] (> meas_min, or both 0) */
+    uint32_t stale_sample_limit;        /**< Consecutive identical samples before fault; 0 disables */
+    temsys_real_t stale_sample_epsilon; /**< Tolerance for identical sample comparison (>= 0) */
+    bool auto_safe_on_fault;            /**< Latch safe state automatically on stale/range faults */
 
     /* Caller-allocated array of CTRL_PID_BUFFER_SIZE(dim) elements.
      * Required for ctrl_pid_init(); may be NULL in ctrl_pid_create(). */
@@ -116,6 +134,23 @@ temsys_status_t ctrl_pid_set_limits(ctrl_pid_handle_t pid, temsys_real_t out_min
 temsys_status_t ctrl_pid_set_limits_channel(ctrl_pid_handle_t pid, size_t channel, temsys_real_t out_min, temsys_real_t out_max);
 temsys_status_t ctrl_pid_set_rate_limit(ctrl_pid_handle_t pid, temsys_real_t max_rate_per_s);
 temsys_status_t ctrl_pid_set_safe_output(ctrl_pid_handle_t pid, temsys_real_t safe_output);
+temsys_status_t ctrl_pid_set_integral_limits(ctrl_pid_handle_t pid, temsys_real_t integral_min, temsys_real_t integral_max);
+temsys_status_t ctrl_pid_set_measurement_limits(ctrl_pid_handle_t pid, temsys_real_t meas_min, temsys_real_t meas_max);
+temsys_status_t ctrl_pid_set_stale_detection(ctrl_pid_handle_t pid, uint32_t sample_limit, temsys_real_t epsilon);
+
+/**
+ * @brief Switch between automatic and manual modes for bumpless transfer.
+ */
+temsys_status_t ctrl_pid_set_mode(ctrl_pid_handle_t pid, ctrl_pid_mode_t mode);
+temsys_status_t ctrl_pid_get_mode(ctrl_pid_handle_t pid, ctrl_pid_mode_t *out_mode);
+
+/**
+ * @brief Preload integral and output history so switching MANUAL -> AUTO is bumpless.
+ */
+temsys_status_t ctrl_pid_track_output(ctrl_pid_handle_t pid,
+                                      const temsys_real_t *manual_outputs,
+                                      const temsys_real_t *setpoints,
+                                      const temsys_real_t *measurements);
 
 /**
  * @brief Latch safe state, zero integral terms, and emit safe_output until cleared.

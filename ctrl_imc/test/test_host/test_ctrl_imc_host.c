@@ -158,6 +158,79 @@ static void test_safety_and_defaults(void)
     printf("[PASS] test_safety_and_defaults\n");
 }
 
+static void test_bumpless_tuning_and_faults(void)
+{
+    ctrl_imc_storage_t storage;
+    ctrl_imc_handle_t imc = NULL;
+    temsys_real_t mem_buf[CTRL_IMC_BUFFER_SIZE(1)];
+    ctrl_imc_config_t config = {
+        .dim = 1,
+        .sample_period_s = 0.01f,
+        .plant_gain = 1.0f,
+        .plant_time_constant_s = 0.5f,
+        .control_time_constant_s = 0.2f,
+        .out_min = -20.0f,
+        .out_max = 20.0f,
+        .safe_output = 0.5f,
+        .meas_min = -10.0f,
+        .meas_max = 10.0f,
+        .stale_sample_limit = 3u,
+        .stale_sample_epsilon = 0.0f,
+        .auto_safe_on_fault = true,
+        .memory_buffer = mem_buf
+    };
+
+    assert(ctrl_imc_init(&storage, &config, &imc) == TEMSYS_OK);
+
+    /* Hot-tuning tau_c recomputes gains. */
+    temsys_real_t k1_before = 0.0f, k2_before = 0.0f;
+    temsys_real_t k1_after = 0.0f, k2_after = 0.0f;
+    assert(ctrl_imc_get_gains(imc, 0, &k1_before, &k2_before) == TEMSYS_OK);
+    assert(ctrl_imc_set_control_time_constant(imc, 0.1f) == TEMSYS_OK);
+    assert(ctrl_imc_get_gains(imc, 0, &k1_after, &k2_after) == TEMSYS_OK);
+    assert(fabsf((float)(k1_after - 2.0f * k1_before)) < 1e-4f);
+    assert(fabsf((float)(k2_after - 2.0f * k2_before)) < 1e-4f);
+
+    /* Bumpless transfer: MANUAL -> track -> AUTO. */
+    assert(ctrl_imc_set_mode(imc, CTRL_IMC_MODE_MANUAL) == TEMSYS_OK);
+    const temsys_real_t u_man = 4.0f;
+    const temsys_real_t sp = 3.0f;
+    const temsys_real_t y = 3.0f;
+    assert(ctrl_imc_track_output(imc, &u_man, &sp, &y) == TEMSYS_OK);
+
+    temsys_real_t u = 0.0f;
+    assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_OK);
+    assert(fabsf((float)(u - u_man)) < 1e-5f);
+
+    assert(ctrl_imc_set_mode(imc, CTRL_IMC_MODE_AUTO) == TEMSYS_OK);
+    assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_OK);
+    assert(fabsf((float)(u - u_man)) < 1e-5f);
+
+    temsys_real_t last_err = 1.0f;
+    assert(ctrl_imc_get_last_error(imc, 0, &last_err) == TEMSYS_OK);
+    assert(fabsf((float)last_err) < 1e-5f);
+
+    /* Stale sample triggers auto-safe state on the 3rd consecutive repeat after track_output. */
+    assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_OK);
+    assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_ERR_FAULT_ACTIVE);
+    assert(fabsf((float)(u - 0.5f)) < 1e-5f);
+
+    temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
+    assert(ctrl_imc_get_fault_flags(imc, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_STALE_SAMPLE) != 0u);
+    assert((flags & TEMSYS_FAULT_SAFE_STATE) != 0u);
+
+    /* Clear and verify out-of-range detection. */
+    assert(ctrl_imc_clear_safe_state(imc) == TEMSYS_OK);
+    assert(ctrl_imc_clear_fault_flags(imc) == TEMSYS_OK);
+    assert(ctrl_imc_process_scalar(imc, sp, 15.0f, &u) == TEMSYS_ERR_FAULT_ACTIVE);
+    assert(ctrl_imc_get_fault_flags(imc, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
+
+    assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
+    printf("[PASS] test_bumpless_tuning_and_faults\n");
+}
+
 int main(void)
 {
     printf("--- Running Host Tests for N-D ctrl_imc ---\n");
@@ -165,6 +238,7 @@ int main(void)
     test_multidimensional_2d_simulation();
     test_multidimensional_distinct_parameters();
     test_safety_and_defaults();
+    test_bumpless_tuning_and_faults();
     printf("--- All N-D ctrl_imc host tests passed successfully! ---\n");
     return 0;
 }

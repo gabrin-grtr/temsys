@@ -77,6 +77,7 @@ typedef uint32_t temsys_fault_flags_t;
 #define TEMSYS_FAULT_RATE_LIMITED     ((temsys_fault_flags_t)(1u << 2))
 #define TEMSYS_FAULT_SAFE_STATE       ((temsys_fault_flags_t)(1u << 3))
 #define TEMSYS_FAULT_STALE_SAMPLE     ((temsys_fault_flags_t)(1u << 4))
+#define TEMSYS_FAULT_OUT_OF_RANGE     ((temsys_fault_flags_t)(1u << 5))
 
 #ifdef __cplusplus
 }
