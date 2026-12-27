@@ -4,6 +4,7 @@ project(csc_sim C)
 add_library(csc_sim STATIC
     src/sim_signal.c
     src/sim_plant.c
+    src/sim_sensor.c
 )
 add_library(csc::sim ALIAS csc_sim)
 
