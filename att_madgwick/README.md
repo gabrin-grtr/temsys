@@ -20,9 +20,9 @@ Euler angles are extracted using the intrinsic ZYX aerospace convention:
 
 $$
 \begin{aligned}
-\text{roll} &= \operatorname{atan2}\big(2(q_0 q_1 + q_2 q_3),  1 - 2(q_1^2 + q_2^2)\big) \\
+\text{roll} &= \mathrm{atan2}\big(2(q_0 q_1 + q_2 q_3),  1 - 2(q_1^2 + q_2^2)\big) \\
 \text{pitch} &= \arcsin\big(\text{clamp}(2(q_0 q_2 - q_3 q_1),  -1,  1)\big) \\
-\text{yaw} &= \operatorname{atan2}\big(2(q_0 q_3 + q_1 q_2),  1 - 2(q_2^2 + q_3^2)\big)
+\text{yaw} &= \mathrm{atan2}\big(2(q_0 q_3 + q_1 q_2),  1 - 2(q_2^2 + q_3^2)\big)
 \end{aligned}
 $$
 

@@ -13,7 +13,7 @@ $$
 P[k] &= K_p e[k] \\
 D[k] &= -K_d \frac{y[k] - y[k-1]}{\Delta t} \quad (\text{or } -K_d \dot{y}_{\text{obs}}[k]) \\
 u_{\text{unsat}}[k] &= P[k] + I[k-1] + D[k] + u_{\text{ff}}[k] \\
-u[k] &= \operatorname{rateLimit}\Big(\operatorname{clamp}(u_{\text{unsat}}[k],  u_{\min},  u_{\max})\Big) \\
+u[k] &= \mathrm{rateLimit}\Big(\mathrm{clamp}(u_{\text{unsat}}[k],  u_{\min},  u_{\max})\Big) \\
 I[k] &= \begin{cases}
 I[k-1] & \text{if } u_{\text{unsat}}[k] > u_{\max} \text{ and } e[k] > 0 \\
 I[k-1] & \text{if } u_{\text{unsat}}[k] < u_{\min} \text{ and } e[k] < 0 \\

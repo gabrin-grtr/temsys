@@ -18,7 +18,7 @@ $$
 \begin{aligned}
 e[k] &= r[k] - y[k] \\
 u_{\text{raw}}[k] &= u[k-1] + k_1 e[k] + k_2 e[k-1] \\
-u[k] &= \operatorname{rateLimit}\Big(\operatorname{clamp}(u_{\text{raw}}[k],  u_{\min},  u_{\max})\Big)
+u[k] &= \mathrm{rateLimit}\Big(\mathrm{clamp}(u_{\text{raw}}[k],  u_{\min},  u_{\max})\Big)
 \end{aligned}
 $$
 
