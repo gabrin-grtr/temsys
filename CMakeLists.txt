@@ -47,6 +47,10 @@ else()
         endif()
     endif()
 
+    if(CSC_BUILD_SIM)
+        set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    endif()
+
     if(BUILD_TESTING)
         enable_testing()
     endif()
