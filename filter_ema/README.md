@@ -120,4 +120,4 @@ ctest --test-dir build --output-on-failure
 
 * **CMake:** link `csc::filter_ema` for this module alone, or `csc::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `filter_ema` inside `components/`.
-* **Bare-metal (STM32, RP2xxx):** add `core/include/`, `filter_ema/include/`, and `filter_ema/src/filter_ema.c` to your build.
+* **Direct source integration:** add `core/include/`, `filter_ema/include/`, and `filter_ema/src/filter_ema.c` to your build.

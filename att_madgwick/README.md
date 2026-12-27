@@ -127,4 +127,4 @@ ctest --test-dir build --output-on-failure
 
 * **CMake:** link `csc::att_madgwick` for this module alone, or `csc::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `att_madgwick` inside `components/`.
-* **Bare-metal (STM32, RP2xxx):** add `core/include/`, `att_madgwick/include/`, and `att_madgwick/src/att_madgwick.c` to your build.
+* **Direct source integration:** add `core/include/`, `att_madgwick/include/`, and `att_madgwick/src/att_madgwick.c` to your build.

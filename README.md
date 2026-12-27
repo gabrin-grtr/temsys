@@ -45,7 +45,7 @@ ctest --test-dir build --output-on-failure
 
 * **CMake projects:** Link individual targets (such as `csc::ctrl_pid`) or `csc::all` to include every enabled module.
 * **ESP-IDF:** Add the repository path to `EXTRA_COMPONENT_DIRS` in your root `CMakeLists.txt` and list the required modules in `REQUIRES`.
-* **Bare-metal (STM32, RP2xxx):** Include `core/include/` and the `include/` and `src/` directories of each selected module.
+* **Direct source integration:** Add `core/include/` and the `include/` and `src/` directories of each selected module to your build.
 
 ## License and Contact
 

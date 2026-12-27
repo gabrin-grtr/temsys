@@ -145,4 +145,4 @@ ctest --test-dir build --output-on-failure
 
 * **CMake:** link `csc::ctrl_pid` to include only this module, or `csc::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `ctrl_pid` inside `components/`.
-* **Bare-metal (STM32, RP2xxx):** add `core/include/`, `ctrl_pid/include/`, and `ctrl_pid/src/ctrl_pid.c` to your build.
+* **Direct source integration:** add `core/include/`, `ctrl_pid/include/`, and `ctrl_pid/src/ctrl_pid.c` to your build.

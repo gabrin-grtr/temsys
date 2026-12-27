@@ -148,4 +148,4 @@ ctest --test-dir build --output-on-failure
 
 * **CMake:** link `csc::ctrl_imc` for this module alone, or `csc::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `ctrl_imc` inside `components/`.
-* **Bare-metal (STM32, RP2xxx):** add `core/include/`, `ctrl_imc/include/`, and `ctrl_imc/src/ctrl_imc.c` to your build.
+* **Direct source integration:** add `core/include/`, `ctrl_imc/include/`, and `ctrl_imc/src/ctrl_imc.c` to your build.

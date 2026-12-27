@@ -124,4 +124,4 @@ ctest --test-dir build --output-on-failure
 
 * **CMake:** link `csc::filter_abg` for this module alone, or `csc::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `filter_abg` inside `components/`.
-* **Bare-metal (STM32, RP2xxx):** add `core/include/`, `filter_abg/include/`, and `filter_abg/src/filter_abg.c` to your build.
+* **Direct source integration:** add `core/include/`, `filter_abg/include/`, and `filter_abg/src/filter_abg.c` to your build.
