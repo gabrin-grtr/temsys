@@ -26,7 +26,7 @@ typedef enum {
 typedef struct {
     union {
         void *align_ptr;
-        csc_real_t align_real;
+        temsys_real_t align_real;
         uint64_t align_u64;
     } _align;
     uint8_t bytes[SIM_PLANT_STORAGE_BYTES];
@@ -34,32 +34,32 @@ typedef struct {
 
 typedef struct {
     sim_plant_type_t type;
-    csc_real_t sample_period_s; /**< Sampling period [s] (> 0) */
+    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
 
     /* First-order, second-order, and integrator parameters */
-    csc_real_t gain;            /**< Static gain kp (or integrator gain Ki) */
-    csc_real_t tau_s;           /**< First-order time constant [s] (> 0) */
-    csc_real_t natural_freq_rad_s; /**< Second-order natural frequency wn [rad/s] (> 0) */
-    csc_real_t damping_ratio;   /**< Second-order damping ratio zeta (>= 0) */
+    temsys_real_t gain;            /**< Static gain kp (or integrator gain Ki) */
+    temsys_real_t tau_s;           /**< First-order time constant [s] (> 0) */
+    temsys_real_t natural_freq_rad_s; /**< Second-order natural frequency wn [rad/s] (> 0) */
+    temsys_real_t damping_ratio;   /**< Second-order damping ratio zeta (>= 0) */
 
     /* Discrete IIR parameters: y[k] = sum(b[i]*u[k-i]) - sum(a[j]*y[k-j]), a[0] assumed 1.0 */
-    const csc_real_t *b_coeffs; /**< Numerator coefficients [b0 .. b_{num_b-1}] */
+    const temsys_real_t *b_coeffs; /**< Numerator coefficients [b0 .. b_{num_b-1}] */
     size_t num_b;               /**< Numerator coefficient count (>= 1) */
-    const csc_real_t *a_coeffs; /**< Feedback coefficients [a1 .. a_{num_a}] (may be NULL if num_a == 0) */
+    const temsys_real_t *a_coeffs; /**< Feedback coefficients [a1 .. a_{num_a}] (may be NULL if num_a == 0) */
     size_t num_a;               /**< Feedback coefficient count */
-    csc_real_t *iir_state_buf;  /**< Caller buffer of size (num_b + num_a) for IIR history */
+    temsys_real_t *iir_state_buf;  /**< Caller buffer of size (num_b + num_a) for IIR history */
 
     /* Actuator nonlinearities (optional; 0 disables) */
-    csc_real_t u_min;           /**< Lower actuator limit */
-    csc_real_t u_max;           /**< Upper actuator limit (both 0 = unbounded) */
-    csc_real_t deadzone;        /**< Symmetric actuator deadzone half-width (>= 0) */
+    temsys_real_t u_min;           /**< Lower actuator limit */
+    temsys_real_t u_max;           /**< Upper actuator limit (both 0 = unbounded) */
+    temsys_real_t deadzone;        /**< Symmetric actuator deadzone half-width (>= 0) */
 
     /* Transport delay (optional; 0 disables) */
     size_t delay_samples;       /**< Pure delay in samples */
-    csc_real_t *delay_buffer;   /**< Caller buffer of size delay_samples (required when delay_samples > 0) */
+    temsys_real_t *delay_buffer;   /**< Caller buffer of size delay_samples (required when delay_samples > 0) */
 
     /* External load disturbance added before plant dynamics */
-    csc_real_t disturbance;
+    temsys_real_t disturbance;
     sim_schedule_t disturbance_schedule;
 } sim_plant_config_t;
 
@@ -84,21 +84,21 @@ typedef struct {
 
 typedef struct sim_plant_t *sim_plant_handle_t;
 
-csc_status_t sim_plant_init(sim_plant_storage_t *storage,
+temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
                             const sim_plant_config_t *config,
                             sim_plant_handle_t *ret_plant);
 
-csc_status_t sim_plant_reset(sim_plant_handle_t plant);
+temsys_status_t sim_plant_reset(sim_plant_handle_t plant);
 
-csc_status_t sim_plant_set_disturbance(sim_plant_handle_t plant,
-                                       csc_real_t disturbance,
+temsys_status_t sim_plant_set_disturbance(sim_plant_handle_t plant,
+                                       temsys_real_t disturbance,
                                        sim_schedule_t schedule);
 
-csc_status_t sim_plant_step(sim_plant_handle_t plant,
-                            csc_real_t control_input,
-                            csc_real_t *out_y_clean);
+temsys_status_t sim_plant_step(sim_plant_handle_t plant,
+                            temsys_real_t control_input,
+                            temsys_real_t *out_y_clean);
 
-csc_status_t sim_plant_get_output(sim_plant_handle_t plant, csc_real_t *out_y_clean);
+temsys_status_t sim_plant_get_output(sim_plant_handle_t plant, temsys_real_t *out_y_clean);
 
 #ifdef __cplusplus
 }

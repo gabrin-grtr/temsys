@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "csc_types.h"
+#include "temsys_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,38 +19,38 @@ typedef enum {
 
 typedef struct {
     sim_schedule_mode_t mode;
-    csc_real_t start_s;      /**< Activation start time [s] (>= 0) */
-    csc_real_t duration_s;   /**< Active window [s] (<= 0 means unbounded for ALWAYS/ONCE) */
-    csc_real_t period_s;     /**< Repetition period [s] (> 0 for PERIODIC) */
+    temsys_real_t start_s;      /**< Activation start time [s] (>= 0) */
+    temsys_real_t duration_s;   /**< Active window [s] (<= 0 means unbounded for ALWAYS/ONCE) */
+    temsys_real_t period_s;     /**< Repetition period [s] (> 0 for PERIODIC) */
 } sim_schedule_t;
 
 /**
  * @brief Return true if the schedule is active at time t_s.
  */
-static inline bool sim_schedule_active(const sim_schedule_t *sched, csc_real_t t_s)
+static inline bool sim_schedule_active(const sim_schedule_t *sched, temsys_real_t t_s)
 {
     if (sched == NULL || t_s < sched->start_s) {
         return false;
     }
 
-    const csc_real_t elapsed = t_s - sched->start_s;
+    const temsys_real_t elapsed = t_s - sched->start_s;
 
     if (sched->mode == SIM_SCHEDULE_ALWAYS) {
         return true;
     }
 
     if (sched->mode == SIM_SCHEDULE_ONCE) {
-        if (sched->duration_s <= (csc_real_t)0.0) {
+        if (sched->duration_s <= (temsys_real_t)0.0) {
             return true;
         }
         return elapsed < sched->duration_s;
     }
 
     if (sched->mode == SIM_SCHEDULE_PERIODIC) {
-        if (sched->period_s <= (csc_real_t)0.0 || sched->duration_s <= (csc_real_t)0.0) {
+        if (sched->period_s <= (temsys_real_t)0.0 || sched->duration_s <= (temsys_real_t)0.0) {
             return false;
         }
-        const csc_real_t phase = elapsed - (sched->period_s * (csc_real_t)((uint64_t)(elapsed / sched->period_s)));
+        const temsys_real_t phase = elapsed - (sched->period_s * (temsys_real_t)((uint64_t)(elapsed / sched->period_s)));
         return phase < sched->duration_s;
     }
 

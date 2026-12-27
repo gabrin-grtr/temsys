@@ -32,9 +32,9 @@ static sim_schedule_t to_schedule(const sim_bridge_schedule_t *src)
 {
     sim_schedule_t s = {
         .mode = (sim_schedule_mode_t)src->mode,
-        .start_s = (csc_real_t)src->start_s,
-        .duration_s = (csc_real_t)src->duration_s,
-        .period_s = (csc_real_t)src->period_s
+        .start_s = (temsys_real_t)src->start_s,
+        .duration_s = (temsys_real_t)src->duration_s,
+        .period_s = (temsys_real_t)src->period_s
     };
     return s;
 }
@@ -65,48 +65,48 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
 {
     if (req == NULL || t_out == NULL || ref_out == NULL || y_clean_out == NULL ||
         y_meas_out == NULL || u_out == NULL || fault_out == NULL || summary_out == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     const uint32_t n = (req->num_samples < max_samples) ? req->num_samples : max_samples;
     if (n == 0u || req->plant_delay_samples > BRIDGE_MAX_DELAY) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
-    const csc_real_t dt = (csc_real_t)req->dt_s;
+    const temsys_real_t dt = (temsys_real_t)req->dt_s;
 
     sim_signal_config_t sig_cfg = {
         .type = (sim_signal_type_t)req->signal_type,
         .sample_period_s = dt,
-        .amplitude = (csc_real_t)req->signal_amp,
-        .offset = (csc_real_t)req->signal_offset,
-        .start_s = (csc_real_t)req->signal_start_s,
-        .freq_hz = (csc_real_t)req->signal_freq_hz
+        .amplitude = (temsys_real_t)req->signal_amp,
+        .offset = (temsys_real_t)req->signal_offset,
+        .start_s = (temsys_real_t)req->signal_start_s,
+        .freq_hz = (temsys_real_t)req->signal_freq_hz
     };
-    if (sim_signal_validate(&sig_cfg) != CSC_OK) {
-        return CSC_ERR_INVALID_ARG;
+    if (sim_signal_validate(&sig_cfg) != TEMSYS_OK) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
-    csc_real_t delay_buf[BRIDGE_MAX_DELAY] = {0};
+    temsys_real_t delay_buf[BRIDGE_MAX_DELAY] = {0};
     sim_plant_storage_t plant_mem;
     sim_plant_handle_t plant = NULL;
     sim_plant_config_t plant_cfg = {
         .type = (sim_plant_type_t)req->plant_type,
         .sample_period_s = dt,
-        .gain = (csc_real_t)req->plant_gain,
-        .tau_s = (csc_real_t)req->plant_tau_s,
-        .natural_freq_rad_s = (csc_real_t)req->plant_wn,
-        .damping_ratio = (csc_real_t)req->plant_zeta,
-        .u_min = (csc_real_t)req->out_min,
-        .u_max = (csc_real_t)req->out_max,
-        .deadzone = (csc_real_t)req->plant_deadzone,
+        .gain = (temsys_real_t)req->plant_gain,
+        .tau_s = (temsys_real_t)req->plant_tau_s,
+        .natural_freq_rad_s = (temsys_real_t)req->plant_wn,
+        .damping_ratio = (temsys_real_t)req->plant_zeta,
+        .u_min = (temsys_real_t)req->out_min,
+        .u_max = (temsys_real_t)req->out_max,
+        .deadzone = (temsys_real_t)req->plant_deadzone,
         .delay_samples = req->plant_delay_samples,
         .delay_buffer = (req->plant_delay_samples > 0u) ? delay_buf : NULL,
-        .disturbance = (csc_real_t)req->plant_disturbance,
+        .disturbance = (temsys_real_t)req->plant_disturbance,
         .disturbance_schedule = to_schedule(&req->disturbance_schedule)
     };
-    csc_status_t st = sim_plant_init(&plant_mem, &plant_cfg, &plant);
-    if (st != CSC_OK) {
+    temsys_status_t st = sim_plant_init(&plant_mem, &plant_cfg, &plant);
+    if (st != TEMSYS_OK) {
         return st;
     }
 
@@ -115,39 +115,39 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     sim_sensor_config_t sensor_cfg = {
         .sample_period_s = dt,
         .seed = req->seed,
-        .noise_std = (csc_real_t)req->noise_std,
-        .bias = (csc_real_t)req->bias,
-        .drift_per_s = (csc_real_t)req->drift_per_s,
-        .quantization_step = (csc_real_t)req->quantization_step,
-        .outlier_magnitude = (csc_real_t)req->outlier_magnitude,
-        .outlier_prob = (csc_real_t)req->outlier_prob,
+        .noise_std = (temsys_real_t)req->noise_std,
+        .bias = (temsys_real_t)req->bias,
+        .drift_per_s = (temsys_real_t)req->drift_per_s,
+        .quantization_step = (temsys_real_t)req->quantization_step,
+        .outlier_magnitude = (temsys_real_t)req->outlier_magnitude,
+        .outlier_prob = (temsys_real_t)req->outlier_prob,
         .enable_non_finite = (req->enable_non_finite != 0),
         .non_finite_schedule = to_schedule(&req->non_finite_schedule)
     };
     st = sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor);
-    if (st != CSC_OK) {
+    if (st != TEMSYS_OK) {
         return st;
     }
 
     ctrl_pid_storage_t pid_mem;
-    csc_real_t pid_buf[CTRL_PID_BUFFER_SIZE(1)] = {0};
+    temsys_real_t pid_buf[CTRL_PID_BUFFER_SIZE(1)] = {0};
     ctrl_pid_handle_t pid = NULL;
 
     ctrl_imc_storage_t imc_mem;
-    csc_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)] = {0};
+    temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)] = {0};
     ctrl_imc_handle_t imc = NULL;
 
     if (req->controller_type == 0) {
         ctrl_pid_config_t pid_cfg = {
             .dim = 1u,
             .sample_period_s = dt,
-            .kp = (csc_real_t)req->pid_kp,
-            .ki = (csc_real_t)req->pid_ki,
-            .kd = (csc_real_t)req->pid_kd,
-            .out_min = (csc_real_t)req->out_min,
-            .out_max = (csc_real_t)req->out_max,
-            .max_rate_per_s = (csc_real_t)req->max_rate_per_s,
-            .safe_output = (csc_real_t)req->safe_output,
+            .kp = (temsys_real_t)req->pid_kp,
+            .ki = (temsys_real_t)req->pid_ki,
+            .kd = (temsys_real_t)req->pid_kd,
+            .out_min = (temsys_real_t)req->out_min,
+            .out_max = (temsys_real_t)req->out_max,
+            .max_rate_per_s = (temsys_real_t)req->max_rate_per_s,
+            .safe_output = (temsys_real_t)req->safe_output,
             .memory_buffer = pid_buf
         };
         st = ctrl_pid_init(&pid_mem, &pid_cfg, &pid);
@@ -155,18 +155,18 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
         ctrl_imc_config_t imc_cfg = {
             .dim = 1u,
             .sample_period_s = dt,
-            .plant_gain = (csc_real_t)req->imc_kp,
-            .plant_time_constant_s = (csc_real_t)req->imc_tau_p,
-            .control_time_constant_s = (csc_real_t)req->imc_tau_c,
-            .out_min = (csc_real_t)req->out_min,
-            .out_max = (csc_real_t)req->out_max,
-            .max_rate_per_s = (csc_real_t)req->max_rate_per_s,
-            .safe_output = (csc_real_t)req->safe_output,
+            .plant_gain = (temsys_real_t)req->imc_kp,
+            .plant_time_constant_s = (temsys_real_t)req->imc_tau_p,
+            .control_time_constant_s = (temsys_real_t)req->imc_tau_c,
+            .out_min = (temsys_real_t)req->out_min,
+            .out_max = (temsys_real_t)req->out_max,
+            .max_rate_per_s = (temsys_real_t)req->max_rate_per_s,
+            .safe_output = (temsys_real_t)req->safe_output,
             .memory_buffer = imc_buf
         };
         st = ctrl_imc_init(&imc_mem, &imc_cfg, &imc);
     }
-    if (st != CSC_OK) {
+    if (st != TEMSYS_OK) {
         return st;
     }
 
@@ -174,28 +174,28 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     sim_metrics_handle_t metrics = NULL;
     sim_metrics_config_t metrics_cfg = {
         .sample_period_s = dt,
-        .initial_value = (csc_real_t)req->signal_offset,
-        .target_value = (csc_real_t)(req->signal_offset + req->signal_amp),
-        .settling_band_ratio = (csc_real_t)0.02
+        .initial_value = (temsys_real_t)req->signal_offset,
+        .target_value = (temsys_real_t)(req->signal_offset + req->signal_amp),
+        .settling_band_ratio = (temsys_real_t)0.02
     };
     st = sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics);
-    if (st != CSC_OK) {
+    if (st != TEMSYS_OK) {
         return st;
     }
 
-    csc_real_t y_clean = (csc_real_t)0.0;
+    temsys_real_t y_clean = (temsys_real_t)0.0;
     uint32_t cumulative_faults = 0u;
 
     for (uint32_t k = 0u; k < n; ++k) {
-        const csc_real_t ref = sim_signal_sample(&sig_cfg, k);
-        csc_real_t y_meas = (csc_real_t)0.0;
-        csc_real_t u = (csc_real_t)0.0;
-        csc_fault_flags_t step_flags = CSC_FAULT_NONE;
+        const temsys_real_t ref = sim_signal_sample(&sig_cfg, k);
+        temsys_real_t y_meas = (temsys_real_t)0.0;
+        temsys_real_t u = (temsys_real_t)0.0;
+        temsys_fault_flags_t step_flags = TEMSYS_FAULT_NONE;
 
         sim_sensor_apply(sensor, y_clean, &y_meas);
 
         if (req->controller_type == 0) {
-            ctrl_pid_process_scalar(pid, ref, y_meas, (csc_real_t)0.0, NULL, &u);
+            ctrl_pid_process_scalar(pid, ref, y_meas, (temsys_real_t)0.0, NULL, &u);
             ctrl_pid_get_fault_flags(pid, &step_flags);
         } else {
             ctrl_imc_process_scalar(imc, ref, y_meas, &u);
@@ -217,7 +217,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     sim_metrics_report_t report;
     sim_metrics_get_report(metrics, &report);
     fill_summary(&report, cumulative_faults, summary_out);
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
 int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
@@ -231,27 +231,27 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
 {
     if (req == NULL || t_out == NULL || y_clean_out == NULL || y_meas_out == NULL ||
         y_filt_out == NULL || vel_out == NULL || summary_out == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     const uint32_t n = (req->num_samples < max_samples) ? req->num_samples : max_samples;
     if (n == 0u) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
-    const csc_real_t dt = (csc_real_t)req->dt_s;
-    const csc_real_t total_s = (csc_real_t)n * dt;
+    const temsys_real_t dt = (temsys_real_t)req->dt_s;
+    const temsys_real_t total_s = (temsys_real_t)n * dt;
 
     sim_signal_config_t sig_cfg = {
         .type = (sim_signal_type_t)req->signal_type,
         .sample_period_s = dt,
-        .amplitude = (csc_real_t)req->signal_amp,
-        .freq_hz = (csc_real_t)req->signal_freq_hz,
-        .end_freq_hz = (csc_real_t)req->signal_end_freq_hz,
+        .amplitude = (temsys_real_t)req->signal_amp,
+        .freq_hz = (temsys_real_t)req->signal_freq_hz,
+        .end_freq_hz = (temsys_real_t)req->signal_end_freq_hz,
         .duration_s = total_s
     };
-    if (sim_signal_validate(&sig_cfg) != CSC_OK) {
-        return CSC_ERR_INVALID_ARG;
+    if (sim_signal_validate(&sig_cfg) != TEMSYS_OK) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     sim_sensor_storage_t sensor_mem;
@@ -259,56 +259,56 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
     sim_sensor_config_t sensor_cfg = {
         .sample_period_s = dt,
         .seed = req->seed,
-        .noise_std = (csc_real_t)req->noise_std,
-        .quantization_step = (csc_real_t)req->quantization_step,
-        .outlier_magnitude = (csc_real_t)req->outlier_magnitude,
-        .outlier_prob = (csc_real_t)req->outlier_prob
+        .noise_std = (temsys_real_t)req->noise_std,
+        .quantization_step = (temsys_real_t)req->quantization_step,
+        .outlier_magnitude = (temsys_real_t)req->outlier_magnitude,
+        .outlier_prob = (temsys_real_t)req->outlier_prob
     };
-    csc_status_t st = sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor);
-    if (st != CSC_OK) {
+    temsys_status_t st = sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor);
+    if (st != TEMSYS_OK) {
         return st;
     }
 
     filter_lpf_storage_t lpf_mem;
-    csc_real_t lpf_buf[FILTER_LPF_BUFFER_SIZE(1)] = {0};
+    temsys_real_t lpf_buf[FILTER_LPF_BUFFER_SIZE(1)] = {0};
     filter_lpf_handle_t lpf = NULL;
 
     filter_ema_storage_t ema_mem;
-    csc_real_t ema_buf[FILTER_EMA_BUFFER_SIZE(1)] = {0};
+    temsys_real_t ema_buf[FILTER_EMA_BUFFER_SIZE(1)] = {0};
     filter_ema_handle_t ema = NULL;
 
     filter_abg_storage_t abg_mem;
-    csc_real_t abg_buf[FILTER_ABG_BUFFER_SIZE(1)] = {0};
+    temsys_real_t abg_buf[FILTER_ABG_BUFFER_SIZE(1)] = {0};
     filter_abg_handle_t abg = NULL;
 
     if (req->filter_type == 0) {
-        filter_lpf_config_t cfg = FILTER_LPF_CONFIG_CUTOFF(1u, (csc_real_t)req->lpf_cutoff_hz, dt, lpf_buf);
+        filter_lpf_config_t cfg = FILTER_LPF_CONFIG_CUTOFF(1u, (temsys_real_t)req->lpf_cutoff_hz, dt, lpf_buf);
         st = filter_lpf_init(&lpf_mem, &cfg, &lpf);
     } else if (req->filter_type == 1) {
         filter_ema_config_t cfg = FILTER_EMA_CONFIG_WINDOW(1u, req->ema_window, ema_buf);
         st = filter_ema_init(&ema_mem, &cfg, &ema);
     } else {
         filter_abg_config_t cfg = FILTER_ABG_CONFIG_DEFAULT(1u, dt,
-                                                            (csc_real_t)req->abg_alpha,
-                                                            (csc_real_t)req->abg_beta,
-                                                            (csc_real_t)req->abg_gamma,
+                                                            (temsys_real_t)req->abg_alpha,
+                                                            (temsys_real_t)req->abg_beta,
+                                                            (temsys_real_t)req->abg_gamma,
                                                             abg_buf);
         st = filter_abg_init(&abg_mem, &cfg, &abg);
     }
-    if (st != CSC_OK) {
+    if (st != TEMSYS_OK) {
         return st;
     }
 
     sim_metrics_storage_t metrics_mem;
     sim_metrics_handle_t metrics = NULL;
-    sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(dt, (csc_real_t)0.0);
+    sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(dt, (temsys_real_t)0.0);
     sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics);
 
     for (uint32_t k = 0u; k < n; ++k) {
-        const csc_real_t y_clean = sim_signal_sample(&sig_cfg, k);
-        csc_real_t y_meas = (csc_real_t)0.0;
-        csc_real_t y_filt = (csc_real_t)0.0;
-        csc_real_t vel = (csc_real_t)0.0;
+        const temsys_real_t y_clean = sim_signal_sample(&sig_cfg, k);
+        temsys_real_t y_meas = (temsys_real_t)0.0;
+        temsys_real_t y_filt = (temsys_real_t)0.0;
+        temsys_real_t vel = (temsys_real_t)0.0;
 
         sim_sensor_apply(sensor, y_clean, &y_meas);
 
@@ -323,7 +323,7 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
             vel = abg_out.velocity;
         }
 
-        sim_metrics_update(metrics, y_clean, y_clean, y_meas, y_filt, (csc_real_t)0.0);
+        sim_metrics_update(metrics, y_clean, y_clean, y_meas, y_filt, (temsys_real_t)0.0);
 
         t_out[k] = (double)k * req->dt_s;
         y_clean_out[k] = (double)y_clean;
@@ -335,7 +335,7 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
     sim_metrics_report_t report;
     sim_metrics_get_report(metrics, &report);
     fill_summary(&report, 0u, summary_out);
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
 int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
@@ -346,26 +346,26 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
                                 double *yaw_out)
 {
     if (req == NULL || t_out == NULL || roll_out == NULL || pitch_out == NULL || yaw_out == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     const uint32_t n = (req->num_samples < max_samples) ? req->num_samples : max_samples;
     if (n == 0u || req->dt_s <= 0.0) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     att_madgwick_storage_t ahrs_mem;
     att_madgwick_handle_t ahrs = NULL;
     att_madgwick_config_t cfg = ATT_MADGWICK_CONFIG_DEFAULT((float)req->dt_s);
     cfg.beta = (float)req->beta;
-    if (att_madgwick_init(&ahrs_mem, &cfg, &ahrs) != CSC_OK) {
-        return CSC_ERR_INVALID_ARG;
+    if (att_madgwick_init(&ahrs_mem, &cfg, &ahrs) != TEMSYS_OK) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     sim_sensor_storage_t gx_noise_mem;
     sim_sensor_handle_t gx_noise = NULL;
-    sim_sensor_config_t n_cfg = SIM_SENSOR_DEFAULT((csc_real_t)req->dt_s, req->seed);
-    n_cfg.noise_std = (csc_real_t)req->gyro_noise_rad_s;
+    sim_sensor_config_t n_cfg = SIM_SENSOR_DEFAULT((temsys_real_t)req->dt_s, req->seed);
+    n_cfg.noise_std = (temsys_real_t)req->gyro_noise_rad_s;
     sim_sensor_init(&gx_noise_mem, &n_cfg, &gx_noise);
 
     const double w = 2.0 * M_PI * req->motion_freq_hz;
@@ -379,9 +379,9 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
         const double gx_clean = roll_amp_rad * w * cos(w * t);
         const double gy_clean = -pitch_amp_rad * w * sin(w * t);
 
-        csc_real_t gx_meas = (csc_real_t)gx_clean;
+        temsys_real_t gx_meas = (temsys_real_t)gx_clean;
         if (req->gyro_noise_rad_s > 0.0) {
-            sim_sensor_apply(gx_noise, (csc_real_t)gx_clean, &gx_meas);
+            sim_sensor_apply(gx_noise, (temsys_real_t)gx_clean, &gx_meas);
         }
 
         /* Gravity vector in body frame for roll/pitch excitation */
@@ -400,5 +400,5 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
         yaw_out[k] = (double)euler.yaw;
     }
 
-    return CSC_OK;
+    return TEMSYS_OK;
 }

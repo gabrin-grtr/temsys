@@ -8,96 +8,96 @@
 
 struct sim_plant_t {
     sim_plant_type_t type;
-    csc_real_t dt;
-    csc_real_t gain;
-    csc_real_t zoh_a;
-    csc_real_t zoh_b;
-    csc_real_t wn;
-    csc_real_t zeta;
+    temsys_real_t dt;
+    temsys_real_t gain;
+    temsys_real_t zoh_a;
+    temsys_real_t zoh_b;
+    temsys_real_t wn;
+    temsys_real_t zeta;
 
-    const csc_real_t *b_coeffs;
+    const temsys_real_t *b_coeffs;
     size_t num_b;
-    const csc_real_t *a_coeffs;
+    const temsys_real_t *a_coeffs;
     size_t num_a;
-    csc_real_t *iir_u_hist;
-    csc_real_t *iir_y_hist;
+    temsys_real_t *iir_u_hist;
+    temsys_real_t *iir_y_hist;
 
-    csc_real_t u_min;
-    csc_real_t u_max;
+    temsys_real_t u_min;
+    temsys_real_t u_max;
     bool has_limits;
-    csc_real_t deadzone;
+    temsys_real_t deadzone;
 
     size_t delay_samples;
-    csc_real_t *delay_buffer;
+    temsys_real_t *delay_buffer;
     size_t delay_idx;
 
-    csc_real_t disturbance;
+    temsys_real_t disturbance;
     sim_schedule_t disturbance_schedule;
 
-    csc_real_t state_y;
-    csc_real_t state_ydot;
+    temsys_real_t state_y;
+    temsys_real_t state_ydot;
     size_t step_count;
     bool is_initialized;
 };
 
-CSC_STATIC_ASSERT(sizeof(((sim_plant_storage_t *)0)->bytes) >= sizeof(struct sim_plant_t), sim_plant_storage_size);
+TEMSYS_STATIC_ASSERT(sizeof(((sim_plant_storage_t *)0)->bytes) >= sizeof(struct sim_plant_t), sim_plant_storage_size);
 
-static csc_real_t step_rk4_second_order(struct sim_plant_t *p, csc_real_t u)
+static temsys_real_t step_rk4_second_order(struct sim_plant_t *p, temsys_real_t u)
 {
-    const csc_real_t dt = p->dt;
-    const csc_real_t wn2 = p->wn * p->wn;
-    const csc_real_t two_z_wn = (csc_real_t)2.0 * p->zeta * p->wn;
-    const csc_real_t gain_u = p->gain * wn2 * u;
+    const temsys_real_t dt = p->dt;
+    const temsys_real_t wn2 = p->wn * p->wn;
+    const temsys_real_t two_z_wn = (temsys_real_t)2.0 * p->zeta * p->wn;
+    const temsys_real_t gain_u = p->gain * wn2 * u;
 
-    const csc_real_t y0 = p->state_y;
-    const csc_real_t v0 = p->state_ydot;
+    const temsys_real_t y0 = p->state_y;
+    const temsys_real_t v0 = p->state_ydot;
 
-    const csc_real_t k1_y = v0;
-    const csc_real_t k1_v = gain_u - (two_z_wn * v0) - (wn2 * y0);
+    const temsys_real_t k1_y = v0;
+    const temsys_real_t k1_v = gain_u - (two_z_wn * v0) - (wn2 * y0);
 
-    const csc_real_t y1 = y0 + ((csc_real_t)0.5 * dt * k1_y);
-    const csc_real_t v1 = v0 + ((csc_real_t)0.5 * dt * k1_v);
-    const csc_real_t k2_y = v1;
-    const csc_real_t k2_v = gain_u - (two_z_wn * v1) - (wn2 * y1);
+    const temsys_real_t y1 = y0 + ((temsys_real_t)0.5 * dt * k1_y);
+    const temsys_real_t v1 = v0 + ((temsys_real_t)0.5 * dt * k1_v);
+    const temsys_real_t k2_y = v1;
+    const temsys_real_t k2_v = gain_u - (two_z_wn * v1) - (wn2 * y1);
 
-    const csc_real_t y2 = y0 + ((csc_real_t)0.5 * dt * k2_y);
-    const csc_real_t v2 = v0 + ((csc_real_t)0.5 * dt * k2_v);
-    const csc_real_t k3_y = v2;
-    const csc_real_t k3_v = gain_u - (two_z_wn * v2) - (wn2 * y2);
+    const temsys_real_t y2 = y0 + ((temsys_real_t)0.5 * dt * k2_y);
+    const temsys_real_t v2 = v0 + ((temsys_real_t)0.5 * dt * k2_v);
+    const temsys_real_t k3_y = v2;
+    const temsys_real_t k3_v = gain_u - (two_z_wn * v2) - (wn2 * y2);
 
-    const csc_real_t y3 = y0 + (dt * k3_y);
-    const csc_real_t v3 = v0 + (dt * k3_v);
-    const csc_real_t k4_y = v3;
-    const csc_real_t k4_v = gain_u - (two_z_wn * v3) - (wn2 * y3);
+    const temsys_real_t y3 = y0 + (dt * k3_y);
+    const temsys_real_t v3 = v0 + (dt * k3_v);
+    const temsys_real_t k4_y = v3;
+    const temsys_real_t k4_v = gain_u - (two_z_wn * v3) - (wn2 * y3);
 
-    p->state_y = y0 + ((dt / (csc_real_t)6.0) * (k1_y + ((csc_real_t)2.0 * k2_y) + ((csc_real_t)2.0 * k3_y) + k4_y));
-    p->state_ydot = v0 + ((dt / (csc_real_t)6.0) * (k1_v + ((csc_real_t)2.0 * k2_v) + ((csc_real_t)2.0 * k3_v) + k4_v));
+    p->state_y = y0 + ((dt / (temsys_real_t)6.0) * (k1_y + ((temsys_real_t)2.0 * k2_y) + ((temsys_real_t)2.0 * k3_y) + k4_y));
+    p->state_ydot = v0 + ((dt / (temsys_real_t)6.0) * (k1_v + ((temsys_real_t)2.0 * k2_v) + ((temsys_real_t)2.0 * k3_v) + k4_v));
 
     return p->state_y;
 }
 
-csc_status_t sim_plant_init(sim_plant_storage_t *storage,
+temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
                             const sim_plant_config_t *config,
                             sim_plant_handle_t *ret_plant)
 {
     if (storage == NULL || config == NULL || ret_plant == NULL ||
-        !CSC_ISFINITE(config->sample_period_s) || config->sample_period_s <= (csc_real_t)0.0) {
-        return CSC_ERR_INVALID_ARG;
+        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
-    if (!CSC_ISFINITE(config->u_min) || !CSC_ISFINITE(config->u_max) ||
-        !CSC_ISFINITE(config->deadzone) || config->deadzone < (csc_real_t)0.0 ||
-        !CSC_ISFINITE(config->disturbance)) {
-        return CSC_ERR_INVALID_ARG;
+    if (!TEMSYS_ISFINITE(config->u_min) || !TEMSYS_ISFINITE(config->u_max) ||
+        !TEMSYS_ISFINITE(config->deadzone) || config->deadzone < (temsys_real_t)0.0 ||
+        !TEMSYS_ISFINITE(config->disturbance)) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
-    const bool unbounded = (config->u_min == (csc_real_t)0.0 && config->u_max == (csc_real_t)0.0);
+    const bool unbounded = (config->u_min == (temsys_real_t)0.0 && config->u_max == (temsys_real_t)0.0);
     if (!unbounded && config->u_max <= config->u_min) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     if (config->delay_samples > 0u && config->delay_buffer == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     memset(storage, 0, sizeof(*storage));
@@ -107,19 +107,19 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
 
     switch (config->type) {
     case SIM_PLANT_FIRST_ORDER:
-        if (!CSC_ISFINITE(config->gain) || !CSC_ISFINITE(config->tau_s) || config->tau_s <= (csc_real_t)0.0) {
-            return CSC_ERR_INVALID_ARG;
+        if (!TEMSYS_ISFINITE(config->gain) || !TEMSYS_ISFINITE(config->tau_s) || config->tau_s <= (temsys_real_t)0.0) {
+            return TEMSYS_ERR_INVALID_ARG;
         }
         p->gain = config->gain;
-        p->zoh_a = CSC_EXP(-config->sample_period_s / config->tau_s);
-        p->zoh_b = config->gain * ((csc_real_t)1.0 - p->zoh_a);
+        p->zoh_a = TEMSYS_EXP(-config->sample_period_s / config->tau_s);
+        p->zoh_b = config->gain * ((temsys_real_t)1.0 - p->zoh_a);
         break;
 
     case SIM_PLANT_SECOND_ORDER:
-        if (!CSC_ISFINITE(config->gain) || !CSC_ISFINITE(config->natural_freq_rad_s) ||
-            config->natural_freq_rad_s <= (csc_real_t)0.0 ||
-            !CSC_ISFINITE(config->damping_ratio) || config->damping_ratio < (csc_real_t)0.0) {
-            return CSC_ERR_INVALID_ARG;
+        if (!TEMSYS_ISFINITE(config->gain) || !TEMSYS_ISFINITE(config->natural_freq_rad_s) ||
+            config->natural_freq_rad_s <= (temsys_real_t)0.0 ||
+            !TEMSYS_ISFINITE(config->damping_ratio) || config->damping_ratio < (temsys_real_t)0.0) {
+            return TEMSYS_ERR_INVALID_ARG;
         }
         p->gain = config->gain;
         p->wn = config->natural_freq_rad_s;
@@ -127,8 +127,8 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
         break;
 
     case SIM_PLANT_INTEGRATOR:
-        if (!CSC_ISFINITE(config->gain)) {
-            return CSC_ERR_INVALID_ARG;
+        if (!TEMSYS_ISFINITE(config->gain)) {
+            return TEMSYS_ERR_INVALID_ARG;
         }
         p->gain = config->gain;
         break;
@@ -136,7 +136,7 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
     case SIM_PLANT_DISCRETE_IIR:
         if (config->b_coeffs == NULL || config->num_b == 0u || config->iir_state_buf == NULL ||
             (config->num_a > 0u && config->a_coeffs == NULL)) {
-            return CSC_ERR_INVALID_ARG;
+            return TEMSYS_ERR_INVALID_ARG;
         }
         p->b_coeffs = config->b_coeffs;
         p->num_b = config->num_b;
@@ -144,11 +144,11 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
         p->num_a = config->num_a;
         p->iir_u_hist = &config->iir_state_buf[0];
         p->iir_y_hist = &config->iir_state_buf[config->num_b];
-        memset(config->iir_state_buf, 0, sizeof(csc_real_t) * (config->num_b + config->num_a));
+        memset(config->iir_state_buf, 0, sizeof(temsys_real_t) * (config->num_b + config->num_a));
         break;
 
     default:
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     p->u_min = config->u_min;
@@ -159,7 +159,7 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
     p->delay_samples = config->delay_samples;
     p->delay_buffer = config->delay_buffer;
     if (p->delay_samples > 0u) {
-        memset(p->delay_buffer, 0, sizeof(csc_real_t) * p->delay_samples);
+        memset(p->delay_buffer, 0, sizeof(temsys_real_t) * p->delay_samples);
     }
 
     p->disturbance = config->disturbance;
@@ -167,91 +167,91 @@ csc_status_t sim_plant_init(sim_plant_storage_t *storage,
     p->is_initialized = true;
 
     *ret_plant = p;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t sim_plant_reset(sim_plant_handle_t plant)
+temsys_status_t sim_plant_reset(sim_plant_handle_t plant)
 {
     if (plant == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!plant->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
-    plant->state_y = (csc_real_t)0.0;
-    plant->state_ydot = (csc_real_t)0.0;
+    plant->state_y = (temsys_real_t)0.0;
+    plant->state_ydot = (temsys_real_t)0.0;
     plant->delay_idx = 0u;
     plant->step_count = 0u;
 
     if (plant->delay_samples > 0u && plant->delay_buffer != NULL) {
-        memset(plant->delay_buffer, 0, sizeof(csc_real_t) * plant->delay_samples);
+        memset(plant->delay_buffer, 0, sizeof(temsys_real_t) * plant->delay_samples);
     }
     if (plant->type == SIM_PLANT_DISCRETE_IIR && plant->iir_u_hist != NULL) {
-        memset(plant->iir_u_hist, 0, sizeof(csc_real_t) * (plant->num_b + plant->num_a));
+        memset(plant->iir_u_hist, 0, sizeof(temsys_real_t) * (plant->num_b + plant->num_a));
     }
 
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t sim_plant_set_disturbance(sim_plant_handle_t plant,
-                                       csc_real_t disturbance,
+temsys_status_t sim_plant_set_disturbance(sim_plant_handle_t plant,
+                                       temsys_real_t disturbance,
                                        sim_schedule_t schedule)
 {
-    if (plant == NULL || !CSC_ISFINITE(disturbance)) {
-        return CSC_ERR_INVALID_ARG;
+    if (plant == NULL || !TEMSYS_ISFINITE(disturbance)) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!plant->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     plant->disturbance = disturbance;
     plant->disturbance_schedule = schedule;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t sim_plant_step(sim_plant_handle_t plant,
-                            csc_real_t control_input,
-                            csc_real_t *out_y_clean)
+temsys_status_t sim_plant_step(sim_plant_handle_t plant,
+                            temsys_real_t control_input,
+                            temsys_real_t *out_y_clean)
 {
     if (plant == NULL || out_y_clean == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!plant->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
-    if (!CSC_ISFINITE(control_input)) {
-        return CSC_ERR_NON_FINITE;
+    if (!TEMSYS_ISFINITE(control_input)) {
+        return TEMSYS_ERR_NON_FINITE;
     }
 
-    csc_real_t u = control_input;
+    temsys_real_t u = control_input;
     if (plant->has_limits) {
-        u = CSC_CLAMP(u, plant->u_min, plant->u_max);
+        u = TEMSYS_CLAMP(u, plant->u_min, plant->u_max);
     }
 
-    if (plant->deadzone > (csc_real_t)0.0) {
-        if (CSC_FABS(u) <= plant->deadzone) {
-            u = (csc_real_t)0.0;
-        } else if (u > (csc_real_t)0.0) {
+    if (plant->deadzone > (temsys_real_t)0.0) {
+        if (TEMSYS_FABS(u) <= plant->deadzone) {
+            u = (temsys_real_t)0.0;
+        } else if (u > (temsys_real_t)0.0) {
             u -= plant->deadzone;
         } else {
             u += plant->deadzone;
         }
     }
 
-    const csc_real_t t_s = (csc_real_t)plant->step_count * plant->dt;
-    if (plant->disturbance != (csc_real_t)0.0 && sim_schedule_active(&plant->disturbance_schedule, t_s)) {
+    const temsys_real_t t_s = (temsys_real_t)plant->step_count * plant->dt;
+    if (plant->disturbance != (temsys_real_t)0.0 && sim_schedule_active(&plant->disturbance_schedule, t_s)) {
         u += plant->disturbance;
     }
 
     if (plant->delay_samples > 0u) {
-        const csc_real_t delayed = plant->delay_buffer[plant->delay_idx];
+        const temsys_real_t delayed = plant->delay_buffer[plant->delay_idx];
         plant->delay_buffer[plant->delay_idx] = u;
         plant->delay_idx = (plant->delay_idx + 1u) % plant->delay_samples;
         u = delayed;
     }
 
-    csc_real_t y = (csc_real_t)0.0;
+    temsys_real_t y = (temsys_real_t)0.0;
     switch (plant->type) {
     case SIM_PLANT_FIRST_ORDER:
         plant->state_y = (plant->zoh_a * plant->state_y) + (plant->zoh_b * u);
@@ -273,7 +273,7 @@ csc_status_t sim_plant_step(sim_plant_handle_t plant,
         }
         plant->iir_u_hist[0] = u;
 
-        csc_real_t acc = (csc_real_t)0.0;
+        temsys_real_t acc = (temsys_real_t)0.0;
         for (size_t i = 0u; i < plant->num_b; ++i) {
             acc += plant->b_coeffs[i] * plant->iir_u_hist[i];
         }
@@ -293,23 +293,23 @@ csc_status_t sim_plant_step(sim_plant_handle_t plant,
     }
 
     default:
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     plant->step_count++;
     *out_y_clean = y;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t sim_plant_get_output(sim_plant_handle_t plant, csc_real_t *out_y_clean)
+temsys_status_t sim_plant_get_output(sim_plant_handle_t plant, temsys_real_t *out_y_clean)
 {
     if (plant == NULL || out_y_clean == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!plant->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     *out_y_clean = plant->state_y;
-    return CSC_OK;
+    return TEMSYS_OK;
 }

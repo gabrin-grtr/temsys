@@ -10,21 +10,21 @@ TEST_CASE("filter_lpf N-D initialization and process", "[dsp][lpf]")
 {
     filter_lpf_storage_t storage;
     filter_lpf_handle_t filter = NULL;
-    csc_real_t mem_buf[FILTER_LPF_BUFFER_SIZE(3)];
+    temsys_real_t mem_buf[FILTER_LPF_BUFFER_SIZE(3)];
     filter_lpf_config_t config = FILTER_LPF_CONFIG_DEFAULT(3, 0.25f, mem_buf);
 
-    TEST_ASSERT_EQUAL(CSC_OK, filter_lpf_init(&storage, &config, &filter));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, filter_lpf_init(&storage, &config, &filter));
 
-    csc_real_t in[3] = { 10.0f, 20.0f, 30.0f };
-    csc_real_t out[3] = { 0 };
-    TEST_ASSERT_EQUAL(CSC_OK, filter_lpf_process(filter, in, out));
+    temsys_real_t in[3] = { 10.0f, 20.0f, 30.0f };
+    temsys_real_t out[3] = { 0 };
+    TEST_ASSERT_EQUAL(TEMSYS_OK, filter_lpf_process(filter, in, out));
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.5f, out[0]);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 5.0f, out[1]);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 7.5f, out[2]);
 
-    TEST_ASSERT_EQUAL(CSC_OK, filter_lpf_reset(filter));
-    TEST_ASSERT_EQUAL(CSC_OK, filter_lpf_get_output(filter, out));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, filter_lpf_reset(filter));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, filter_lpf_get_output(filter, out));
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, out[0]);
 
-    TEST_ASSERT_EQUAL(CSC_OK, filter_lpf_deinit(filter));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, filter_lpf_deinit(filter));
 }

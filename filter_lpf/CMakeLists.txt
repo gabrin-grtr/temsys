@@ -8,13 +8,13 @@ else()
     project(filter_lpf C)
 
     add_library(filter_lpf STATIC src/filter_lpf.c)
-    add_library(csc::filter_lpf ALIAS filter_lpf)
+    add_library(temsys::filter_lpf ALIAS filter_lpf)
 
     target_include_directories(filter_lpf PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
     set_target_properties(filter_lpf PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-    if(TARGET csc_core)
-        target_link_libraries(filter_lpf PUBLIC csc::core)
+    if(TARGET temsys_core)
+        target_link_libraries(filter_lpf PUBLIC temsys::core)
     else()
         target_include_directories(filter_lpf PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../core/include")
         target_link_libraries(filter_lpf PUBLIC m)

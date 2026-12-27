@@ -14,10 +14,10 @@ jobs:
       - name: Configure (Static + Simulation + Strict Warnings + Sanitizers)
         run: >
           cmake -S . -B build-static
-          -DCSC_ENABLE_DYNAMIC_ALLOC=OFF
-          -DCSC_BUILD_SIM=ON
-          -DCSC_STRICT_WARNINGS=ON
-          -DCSC_ENABLE_SANITIZERS=ON
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF
+          -DTEMSYS_BUILD_SIM=ON
+          -DTEMSYS_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_SANITIZERS=ON
       - name: Build
         run: cmake --build build-static
       - name: Test
@@ -30,8 +30,8 @@ jobs:
       - name: Configure (Dynamic + Strict Warnings)
         run: >
           cmake -S . -B build-dynamic
-          -DCSC_ENABLE_DYNAMIC_ALLOC=ON
-          -DCSC_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON
+          -DTEMSYS_STRICT_WARNINGS=ON
       - name: Build
         run: cmake --build build-dynamic
       - name: Test

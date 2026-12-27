@@ -9,12 +9,12 @@
 
 struct filter_ema_t {
     size_t dim;
-    csc_real_t *alpha;
-    csc_real_t *average;
-    csc_real_t *internal_buffer;
-    csc_fault_flags_t fault_flags;
+    temsys_real_t *alpha;
+    temsys_real_t *average;
+    temsys_real_t *internal_buffer;
+    temsys_fault_flags_t fault_flags;
     bool is_initialized;
     bool owns_struct;
 };
 
-CSC_STATIC_ASSERT(sizeof(filter_ema_storage_t) >= sizeof(struct filter_ema_t), filter_ema_storage_size);
+TEMSYS_STATIC_ASSERT(sizeof(filter_ema_storage_t) >= sizeof(struct filter_ema_t), filter_ema_storage_size);

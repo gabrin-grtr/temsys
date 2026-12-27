@@ -5,11 +5,11 @@
 
 #include "att_madgwick.h"
 #include "att_madgwick_priv.h"
-#include "csc_port.h"
+#include "temsys_port.h"
 #include <math.h>
 #include <string.h>
 
-#if CSC_ENABLE_DYNAMIC_ALLOC
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
 #include <stdlib.h>
 #endif
 
@@ -22,14 +22,14 @@ static inline float clampf(float val, float min_val, float max_val)
     return val;
 }
 
-static csc_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
+static temsys_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
                                                 const att_madgwick_config_t *config)
 {
-    if (!CSC_ISFINITE(config->sample_period_s) || config->sample_period_s <= 0.0f) {
-        return CSC_ERR_INVALID_ARG;
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= 0.0f) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
-    if (!CSC_ISFINITE(config->beta) || config->beta < 0.0f) {
-        return CSC_ERR_INVALID_ARG;
+    if (!TEMSYS_ISFINITE(config->beta) || config->beta < 0.0f) {
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     ahrs->sample_period_s = config->sample_period_s;
@@ -50,124 +50,124 @@ static csc_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
     ahrs->q.q1 = 0.0f;
     ahrs->q.q2 = 0.0f;
     ahrs->q.q3 = 0.0f;
-    ahrs->fault_flags = CSC_FAULT_NONE;
+    ahrs->fault_flags = TEMSYS_FAULT_NONE;
     ahrs->is_initialized = true;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t att_madgwick_init(att_madgwick_storage_t *storage,
+temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
                                const att_madgwick_config_t *config,
                                att_madgwick_handle_t *ret_ahrs)
 {
     if (storage == NULL || config == NULL || ret_ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     memset(storage, 0, sizeof(*storage));
     struct att_madgwick_t *ahrs = (struct att_madgwick_t *)(void *)storage->bytes;
     ahrs->owns_struct = false;
 
-    const csc_status_t status = att_madgwick_setup_instance(ahrs, config);
-    if (status != CSC_OK) {
+    const temsys_status_t status = att_madgwick_setup_instance(ahrs, config);
+    if (status != TEMSYS_OK) {
         memset(storage, 0, sizeof(*storage));
         return status;
     }
 
     *ret_ahrs = ahrs;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t att_madgwick_deinit(att_madgwick_handle_t ahrs)
+temsys_status_t att_madgwick_deinit(att_madgwick_handle_t ahrs)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
     ahrs->is_initialized = false;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-#if CSC_ENABLE_DYNAMIC_ALLOC
-csc_status_t att_madgwick_create(const att_madgwick_config_t *config, att_madgwick_handle_t *ret_ahrs)
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t att_madgwick_create(const att_madgwick_config_t *config, att_madgwick_handle_t *ret_ahrs)
 {
     if (config == NULL || ret_ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     struct att_madgwick_t *ahrs = (struct att_madgwick_t *)calloc(1u, sizeof(struct att_madgwick_t));
     if (ahrs == NULL) {
-        return CSC_ERR_NO_MEM;
+        return TEMSYS_ERR_NO_MEM;
     }
 
     ahrs->owns_struct = true;
-    const csc_status_t status = att_madgwick_setup_instance(ahrs, config);
-    if (status != CSC_OK) {
+    const temsys_status_t status = att_madgwick_setup_instance(ahrs, config);
+    if (status != TEMSYS_OK) {
         free(ahrs);
         return status;
     }
 
     *ret_ahrs = ahrs;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t att_madgwick_destroy(att_madgwick_handle_t ahrs)
+temsys_status_t att_madgwick_destroy(att_madgwick_handle_t ahrs)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->owns_struct) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
     ahrs->is_initialized = false;
     free(ahrs);
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 #endif
 
-csc_status_t att_madgwick_reset(att_madgwick_handle_t ahrs)
+temsys_status_t att_madgwick_reset(att_madgwick_handle_t ahrs)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     ahrs->q.q0 = 1.0f;
     ahrs->q.q1 = 0.0f;
     ahrs->q.q2 = 0.0f;
     ahrs->q.q3 = 0.0f;
-    ahrs->fault_flags = CSC_FAULT_NONE;
+    ahrs->fault_flags = TEMSYS_FAULT_NONE;
 
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t att_madgwick_get_fault_flags(att_madgwick_handle_t ahrs, csc_fault_flags_t *out_flags)
+temsys_status_t att_madgwick_get_fault_flags(att_madgwick_handle_t ahrs, temsys_fault_flags_t *out_flags)
 {
     if (ahrs == NULL || out_flags == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     *out_flags = ahrs->fault_flags;
-    return CSC_OK;
+    return TEMSYS_OK;
 }
 
-csc_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs)
+temsys_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
-    ahrs->fault_flags = CSC_FAULT_NONE;
-    return CSC_OK;
+    ahrs->fault_flags = TEMSYS_FAULT_NONE;
+    return TEMSYS_OK;
 }
 
 att_madgwick_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
@@ -201,16 +201,16 @@ att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
                                                float ax, float ay, float az)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
-    if (!CSC_ISFINITE(gx) || !CSC_ISFINITE(gy) || !CSC_ISFINITE(gz) ||
-        !CSC_ISFINITE(ax) || !CSC_ISFINITE(ay) || !CSC_ISFINITE(az)) {
-        ahrs->fault_flags |= CSC_FAULT_NON_FINITE_INPUT;
-        csc_port_notify_fault("att_madgwick", ahrs->fault_flags);
-        return CSC_ERR_NON_FINITE;
+    if (!TEMSYS_ISFINITE(gx) || !TEMSYS_ISFINITE(gy) || !TEMSYS_ISFINITE(gz) ||
+        !TEMSYS_ISFINITE(ax) || !TEMSYS_ISFINITE(ay) || !TEMSYS_ISFINITE(az)) {
+        ahrs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+        temsys_port_notify_fault("att_madgwick", ahrs->fault_flags);
+        return TEMSYS_ERR_NON_FINITE;
     }
 
     const float raw_gyro[3] = { gx, gy, gz };
@@ -304,17 +304,17 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
                                                float mx, float my, float mz)
 {
     if (ahrs == NULL) {
-        return CSC_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return CSC_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
-    if (!CSC_ISFINITE(gx) || !CSC_ISFINITE(gy) || !CSC_ISFINITE(gz) ||
-        !CSC_ISFINITE(ax) || !CSC_ISFINITE(ay) || !CSC_ISFINITE(az) ||
-        !CSC_ISFINITE(mx) || !CSC_ISFINITE(my) || !CSC_ISFINITE(mz)) {
-        ahrs->fault_flags |= CSC_FAULT_NON_FINITE_INPUT;
-        csc_port_notify_fault("att_madgwick", ahrs->fault_flags);
-        return CSC_ERR_NON_FINITE;
+    if (!TEMSYS_ISFINITE(gx) || !TEMSYS_ISFINITE(gy) || !TEMSYS_ISFINITE(gz) ||
+        !TEMSYS_ISFINITE(ax) || !TEMSYS_ISFINITE(ay) || !TEMSYS_ISFINITE(az) ||
+        !TEMSYS_ISFINITE(mx) || !TEMSYS_ISFINITE(my) || !TEMSYS_ISFINITE(mz)) {
+        ahrs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+        temsys_port_notify_fault("att_madgwick", ahrs->fault_flags);
+        return TEMSYS_ERR_NON_FINITE;
     }
 
     const float raw_gyro[3] = { gx, gy, gz };

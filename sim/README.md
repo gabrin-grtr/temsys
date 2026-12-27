@@ -2,7 +2,7 @@
 
 Host-only simulation engine for validating controllers, filters, and observers in closed loop without external runtime dependencies.
 
-Use `sim` during development and automated testing to model physical plants, inject scheduled load disturbances or sensor faults, and compute quantitative control and DSP metrics. It is compiled only when `CSC_BUILD_SIM=ON` and is never included in production firmware builds.
+Use `sim` during development and automated testing to model physical plants, inject scheduled load disturbances or sensor faults, and compute quantitative control and DSP metrics. It is compiled only when `TEMSYS_BUILD_SIM=ON` and is never included in production firmware builds.
 
 ## Architecture
 
@@ -23,8 +23,8 @@ Use `sim` during development and automated testing to model physical plants, inj
 | Property | Details |
 | :--- | :--- |
 | Headers | `include/sim_schedule.h`, `include/sim_signal.h`, `include/sim_plant.h`, `include/sim_sensor.h`, `include/sim_metrics.h` |
-| Standard | C99 (`core/include/csc_types.h`) |
-| Numeric type | `csc_real_t` (`float` by default, `double` if `CSC_USE_DOUBLE=ON`) |
+| Standard | C99 (`core/include/temsys_types.h`) |
+| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
 | Memory model | Static caller-owned storage (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) |
 
 ## Quick Start
@@ -39,7 +39,7 @@ static sim_plant_storage_t plant_mem;
 static sim_sensor_storage_t sensor_mem;
 static sim_metrics_storage_t metrics_mem;
 static ctrl_imc_storage_t imc_mem;
-static csc_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
+static temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
 
 sim_plant_config_t plant_cfg = SIM_PLANT_DEFAULT_FOPDT(0.01f, 2.0f, 0.5f, 0u, NULL);
 sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(0.01f, 42u);
@@ -58,7 +58,7 @@ sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor);
 sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics);
 ctrl_imc_init(&imc_mem, &imc_cfg, &imc);
 
-csc_real_t y_clean = 0.0f, y_meas = 0.0f, u = 0.0f;
+temsys_real_t y_clean = 0.0f, y_meas = 0.0f, u = 0.0f;
 for (size_t k = 0; k < 300; ++k) {
     sim_sensor_apply(sensor, y_clean, &y_meas);
     ctrl_imc_process_scalar(imc, 5.0f, y_meas, &u);
@@ -75,7 +75,7 @@ sim_metrics_get_report(metrics, &report);
 From the repository root:
 
 ```bash
-cmake -S . -B build -DCSC_BUILD_SIM=ON
+cmake -S . -B build -DTEMSYS_BUILD_SIM=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```

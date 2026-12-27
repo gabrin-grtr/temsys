@@ -18,13 +18,13 @@
 
 #pragma once
 
-#include "csc_types.h"
+#include "temsys_types.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* Number of csc_real_t elements required in config->memory_buffer. */
+/* Number of temsys_real_t elements required in config->memory_buffer. */
 #define FILTER_EMA_BUFFER_SIZE(dim) ((dim) * 2u)
 #define FILTER_EMA_STORAGE_BYTES    64u
 
@@ -45,17 +45,17 @@ extern "C" {
     }
 
 /* Backward-compatibility aliases for v0.1 callers. */
-typedef csc_status_t filter_ema_status_t;
-#define FILTER_EMA_OK                CSC_OK
-#define FILTER_EMA_ERR_INVALID_ARG   CSC_ERR_INVALID_ARG
-#define FILTER_EMA_ERR_INVALID_STATE CSC_ERR_INVALID_STATE
-#define FILTER_EMA_ERR_NO_MEM        CSC_ERR_NO_MEM
+typedef temsys_status_t filter_ema_status_t;
+#define FILTER_EMA_OK                TEMSYS_OK
+#define FILTER_EMA_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
+#define FILTER_EMA_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
+#define FILTER_EMA_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
     union {
         void *align_ptr;
-        csc_real_t align_real;
+        temsys_real_t align_real;
         uint64_t align_u64;
     } _align;
     uint8_t bytes[FILTER_EMA_STORAGE_BYTES];
@@ -71,8 +71,8 @@ typedef struct {
     filter_ema_init_mode_t mode;          /**< Initialization mode (default: ALPHA) */
 
     /* Alpha mode parameters */
-    const csc_real_t *alpha_array;        /**< Per-channel alpha in (0, 1] (size dim, may be NULL) */
-    csc_real_t alpha;                     /**< Scalar alpha in (0, 1] */
+    const temsys_real_t *alpha_array;        /**< Per-channel alpha in (0, 1] (size dim, may be NULL) */
+    temsys_real_t alpha;                     /**< Scalar alpha in (0, 1] */
 
     /* Window mode parameters: alpha = 2 / (N + 1) */
     const uint32_t *window_samples_array; /**< Per-channel window length N >= 1 (size dim, may be NULL) */
@@ -80,27 +80,27 @@ typedef struct {
 
     /* Caller-allocated array of FILTER_EMA_BUFFER_SIZE(dim) elements.
      * Required for filter_ema_init(); may be NULL in filter_ema_create(). */
-    csc_real_t *memory_buffer;
+    temsys_real_t *memory_buffer;
 } filter_ema_config_t;
 
 typedef struct filter_ema_t *filter_ema_handle_t;
 
-csc_status_t filter_ema_init(filter_ema_storage_t *storage,
+temsys_status_t filter_ema_init(filter_ema_storage_t *storage,
                              const filter_ema_config_t *config,
                              filter_ema_handle_t *ret_filter);
 
-csc_status_t filter_ema_deinit(filter_ema_handle_t filter);
+temsys_status_t filter_ema_deinit(filter_ema_handle_t filter);
 
-#if CSC_ENABLE_DYNAMIC_ALLOC
-csc_status_t filter_ema_create(const filter_ema_config_t *config, filter_ema_handle_t *ret_filter);
-csc_status_t filter_ema_destroy(filter_ema_handle_t filter);
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t filter_ema_create(const filter_ema_config_t *config, filter_ema_handle_t *ret_filter);
+temsys_status_t filter_ema_destroy(filter_ema_handle_t filter);
 #endif
 
-csc_status_t filter_ema_reset(filter_ema_handle_t filter);
-csc_status_t filter_ema_set_state(filter_ema_handle_t filter, const csc_real_t *initial_values);
-csc_status_t filter_ema_get_average(filter_ema_handle_t filter, csc_real_t *out_averages);
-csc_status_t filter_ema_get_fault_flags(filter_ema_handle_t filter, csc_fault_flags_t *out_flags);
-csc_status_t filter_ema_clear_fault_flags(filter_ema_handle_t filter);
+temsys_status_t filter_ema_reset(filter_ema_handle_t filter);
+temsys_status_t filter_ema_set_state(filter_ema_handle_t filter, const temsys_real_t *initial_values);
+temsys_status_t filter_ema_get_average(filter_ema_handle_t filter, temsys_real_t *out_averages);
+temsys_status_t filter_ema_get_fault_flags(filter_ema_handle_t filter, temsys_fault_flags_t *out_flags);
+temsys_status_t filter_ema_clear_fault_flags(filter_ema_handle_t filter);
 
 /**
  * @brief Filter an N-dimensional sample vector.
@@ -109,12 +109,12 @@ csc_status_t filter_ema_clear_fault_flags(filter_ema_handle_t filter);
  * @param[in]  samples      Input samples (size dim).
  * @param[out] out_averages Filtered outputs (size dim, may be NULL to update state only).
  */
-csc_status_t filter_ema_process(filter_ema_handle_t filter, const csc_real_t *samples, csc_real_t *out_averages);
+temsys_status_t filter_ema_process(filter_ema_handle_t filter, const temsys_real_t *samples, temsys_real_t *out_averages);
 
 /**
  * @brief Single-channel variant of filter_ema_process() (requires dim == 1).
  */
-csc_status_t filter_ema_process_scalar(filter_ema_handle_t filter, csc_real_t sample, csc_real_t *out_average);
+temsys_status_t filter_ema_process_scalar(filter_ema_handle_t filter, temsys_real_t sample, temsys_real_t *out_average);
 
 #ifdef __cplusplus
 }

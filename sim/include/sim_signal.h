@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "csc_types.h"
+#include "temsys_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,14 +20,14 @@ typedef enum {
 
 typedef struct {
     sim_signal_type_t type;
-    csc_real_t sample_period_s; /**< Sampling period [s] (> 0) */
-    csc_real_t amplitude;       /**< Step height, ramp slope [units/s], or wave amplitude */
-    csc_real_t offset;          /**< Initial / DC offset */
-    csc_real_t start_s;         /**< Start time [s] (>= 0) */
-    csc_real_t freq_hz;         /**< Base or start frequency [Hz] (> 0 for SINE/CHIRP) */
-    csc_real_t end_freq_hz;     /**< End frequency [Hz] (> 0 for CHIRP) */
-    csc_real_t duration_s;      /**< Sweep duration [s] (> 0 for CHIRP) */
-    csc_real_t phase_rad;       /**< Initial phase [rad] */
+    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
+    temsys_real_t amplitude;       /**< Step height, ramp slope [units/s], or wave amplitude */
+    temsys_real_t offset;          /**< Initial / DC offset */
+    temsys_real_t start_s;         /**< Start time [s] (>= 0) */
+    temsys_real_t freq_hz;         /**< Base or start frequency [Hz] (> 0 for SINE/CHIRP) */
+    temsys_real_t end_freq_hz;     /**< End frequency [Hz] (> 0 for CHIRP) */
+    temsys_real_t duration_s;      /**< Sweep duration [s] (> 0 for CHIRP) */
+    temsys_real_t phase_rad;       /**< Initial phase [rad] */
 } sim_signal_config_t;
 
 #define SIM_SIGNAL_DEFAULT_STEP(dt_s, step_amp) \
@@ -45,8 +45,8 @@ typedef struct {
         .freq_hz = (f_hz)                        \
     }
 
-csc_status_t sim_signal_validate(const sim_signal_config_t *config);
-csc_real_t sim_signal_sample(const sim_signal_config_t *config, size_t step_index);
+temsys_status_t sim_signal_validate(const sim_signal_config_t *config);
+temsys_real_t sim_signal_sample(const sim_signal_config_t *config, size_t step_index);
 
 #ifdef __cplusplus
 }

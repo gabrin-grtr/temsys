@@ -8,13 +8,13 @@ else()
     project(att_madgwick C)
 
     add_library(att_madgwick STATIC src/att_madgwick.c)
-    add_library(csc::att_madgwick ALIAS att_madgwick)
+    add_library(temsys::att_madgwick ALIAS att_madgwick)
 
     target_include_directories(att_madgwick PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
     set_target_properties(att_madgwick PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-    if(TARGET csc_core)
-        target_link_libraries(att_madgwick PUBLIC csc::core)
+    if(TARGET temsys_core)
+        target_link_libraries(att_madgwick PUBLIC temsys::core)
     else()
         target_include_directories(att_madgwick PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../core/include")
         target_link_libraries(att_madgwick PUBLIC m)

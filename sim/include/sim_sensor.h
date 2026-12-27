@@ -19,35 +19,35 @@ extern "C" {
 typedef struct {
     union {
         void *align_ptr;
-        csc_real_t align_real;
+        temsys_real_t align_real;
         uint64_t align_u64;
     } _align;
     uint8_t bytes[SIM_SENSOR_STORAGE_BYTES];
 } sim_sensor_storage_t;
 
 typedef struct {
-    csc_real_t sample_period_s; /**< Sampling period [s] (> 0) */
+    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
     uint32_t seed;              /**< PRNG seed (0 uses a fixed non-zero default seed) */
 
     /* Additive bias and linear thermal drift */
-    csc_real_t bias;
-    csc_real_t drift_per_s;     /**< Drift rate [units/s] */
+    temsys_real_t bias;
+    temsys_real_t drift_per_s;     /**< Drift rate [units/s] */
 
     /* Gaussian white noise */
-    csc_real_t noise_std;       /**< Standard deviation (>= 0; 0 disables) */
+    temsys_real_t noise_std;       /**< Standard deviation (>= 0; 0 disables) */
     sim_schedule_t noise_schedule;
 
     /* Uniform quantization step (0 disables; e.g. 3.3f / 4096.0f for 12-bit ADC) */
-    csc_real_t quantization_step;
+    temsys_real_t quantization_step;
 
     /* Impulsive outliers (random via outlier_prob or deterministic via outlier_schedule) */
-    csc_real_t outlier_magnitude;
-    csc_real_t outlier_prob;    /**< Per-sample probability in [0, 1] */
+    temsys_real_t outlier_magnitude;
+    temsys_real_t outlier_prob;    /**< Per-sample probability in [0, 1] */
     bool enable_scheduled_outlier;
     sim_schedule_t outlier_schedule;
 
     /* Sample freeze / packet dropout (holds last valid output) */
-    csc_real_t dropout_prob;    /**< Per-sample probability in [0, 1] */
+    temsys_real_t dropout_prob;    /**< Per-sample probability in [0, 1] */
     bool enable_scheduled_dropout;
     sim_schedule_t dropout_schedule;
 
@@ -64,15 +64,15 @@ typedef struct {
 
 typedef struct sim_sensor_t *sim_sensor_handle_t;
 
-csc_status_t sim_sensor_init(sim_sensor_storage_t *storage,
+temsys_status_t sim_sensor_init(sim_sensor_storage_t *storage,
                              const sim_sensor_config_t *config,
                              sim_sensor_handle_t *ret_sensor);
 
-csc_status_t sim_sensor_reset(sim_sensor_handle_t sensor);
+temsys_status_t sim_sensor_reset(sim_sensor_handle_t sensor);
 
-csc_status_t sim_sensor_apply(sim_sensor_handle_t sensor,
-                              csc_real_t y_clean,
-                              csc_real_t *out_y_meas);
+temsys_status_t sim_sensor_apply(sim_sensor_handle_t sensor,
+                              temsys_real_t y_clean,
+                              temsys_real_t *out_y_meas);
 
 #ifdef __cplusplus
 }

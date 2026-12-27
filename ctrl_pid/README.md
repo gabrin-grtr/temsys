@@ -27,7 +27,7 @@ $$
 * **Anti-windup clamping:** pauses integral accumulation whenever the output saturates in the same direction as the error, preventing overshoot after sustained saturation.
 * **Derivative on measurement:** differentiates $-y[k]$ instead of $e[k]$ so sudden setpoint steps do not cause derivative spikes.
 * **Slew-rate limiting:** when `max_rate_per_s > 0`, clamps output changes between samples to `±max_rate_per_s * dt`.
-* **Non-finite protection:** if any input (`setpoints`, `measurements`, `feedforwards`, or `observer_derivatives`) is `NaN` or `Inf`, `ctrl_pid_process()` emits `safe_output` clamped to `[out_min, out_max]`, sets `CSC_FAULT_NON_FINITE_INPUT`, and returns `CSC_ERR_NON_FINITE` without corrupting internal state.
+* **Non-finite protection:** if any input (`setpoints`, `measurements`, `feedforwards`, or `observer_derivatives`) is `NaN` or `Inf`, `ctrl_pid_process()` emits `safe_output` clamped to `[out_min, out_max]`, sets `TEMSYS_FAULT_NON_FINITE_INPUT`, and returns `TEMSYS_ERR_NON_FINITE` without corrupting internal state.
 * **Safe state:** `ctrl_pid_enter_safe_state()` zeros integral accumulators and forces `safe_output` until `ctrl_pid_clear_safe_state()` or `ctrl_pid_reset()` is called.
 
 ## Specifications & Configuration
@@ -35,9 +35,9 @@ $$
 | Property | Details |
 | :--- | :--- |
 | Header | `include/ctrl_pid.h` |
-| Standard | C99 (`core/include/csc_types.h`) |
-| Numeric type | `csc_real_t` (`float` by default, `double` if `CSC_USE_DOUBLE=ON`) |
-| State buffer | `CTRL_PID_BUFFER_SIZE(dim)` elements of `csc_real_t` |
+| Standard | C99 (`core/include/temsys_types.h`) |
+| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
+| State buffer | `CTRL_PID_BUFFER_SIZE(dim)` elements of `temsys_real_t` |
 | Static storage | `ctrl_pid_storage_t` (caller-owned, zero heap by default) |
 
 ### Parameters, Units, and Domains
@@ -58,9 +58,9 @@ $$
 
 ### Lifecycle
 
-* `ctrl_pid_init(storage, config, &pid)` — initializes a PID instance in caller-owned `ctrl_pid_storage_t` and `config->memory_buffer` (zero heap). Returns `CSC_OK` or an error code.
+* `ctrl_pid_init(storage, config, &pid)` — initializes a PID instance in caller-owned `ctrl_pid_storage_t` and `config->memory_buffer` (zero heap). Returns `TEMSYS_OK` or an error code.
 * `ctrl_pid_deinit(pid)` — marks a statically initialized instance as uninitialized without freeing memory.
-* `ctrl_pid_create(config, &pid)` / `ctrl_pid_destroy(pid)` — optional heap-allocated lifecycle available when `CSC_ENABLE_DYNAMIC_ALLOC=1`.
+* `ctrl_pid_create(config, &pid)` / `ctrl_pid_destroy(pid)` — optional heap-allocated lifecycle available when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
 * `ctrl_pid_reset(pid)` — zeros integral accumulators, measurement history, previous outputs, and active fault flags.
 
 ### Execution
@@ -74,7 +74,7 @@ $$
 * `ctrl_pid_set_limits(pid, out_min, out_max)` / `ctrl_pid_set_limits_channel(pid, ch, out_min, out_max)` — updates output saturation limits at runtime.
 * `ctrl_pid_set_rate_limit(pid, max_rate_per_s)` / `ctrl_pid_set_safe_output(pid, safe_output)` — updates safety limits at runtime.
 * `ctrl_pid_enter_safe_state(pid)` / `ctrl_pid_clear_safe_state(pid)` — latches or clears explicit safe-state mode.
-* `ctrl_pid_get_fault_flags(pid, &flags)` / `ctrl_pid_clear_fault_flags(pid)` — reads or clears sticky `csc_fault_flags_t` telemetry.
+* `ctrl_pid_get_fault_flags(pid, &flags)` / `ctrl_pid_clear_fault_flags(pid)` — reads or clears sticky `temsys_fault_flags_t` telemetry.
 * `ctrl_pid_get_last_output(pid, ch, &val)`, `ctrl_pid_get_integral(pid, ch, &val)`, `ctrl_pid_is_saturated(pid, ch, &sat)` — read-only per-channel diagnostics.
 
 ## Quick Start
@@ -87,15 +87,15 @@ Allocate static storage and a `CTRL_PID_BUFFER_SIZE(1)` array, populate minimal 
 #include "ctrl_pid.h"
 
 static ctrl_pid_storage_t pid_storage;
-static csc_real_t pid_buffer[CTRL_PID_BUFFER_SIZE(1)];
+static temsys_real_t pid_buffer[CTRL_PID_BUFFER_SIZE(1)];
 
 ctrl_pid_config_t cfg = CTRL_PID_CONFIG_DEFAULT(1, 0.01f, 1.5f, 0.4f, 0.05f, pid_buffer);
 cfg.out_min = -100.0f;
 cfg.out_max = 100.0f;
 
 ctrl_pid_handle_t pid = NULL;
-if (ctrl_pid_init(&pid_storage, &cfg, &pid) == CSC_OK) {
-    csc_real_t u = 0.0f;
+if (ctrl_pid_init(&pid_storage, &cfg, &pid) == TEMSYS_OK) {
+    temsys_real_t u = 0.0f;
     ctrl_pid_process_scalar(pid, 10.0f, 8.2f, 0.0f, NULL, &u);
     ctrl_pid_deinit(pid);
 }
@@ -107,11 +107,11 @@ Use per-channel gain arrays (`kp_array`, `ki_array`, `kd_array`) when different 
 
 ```c
 static ctrl_pid_storage_t pid_2d_storage;
-static csc_real_t pid_2d_buffer[CTRL_PID_BUFFER_SIZE(2)];
+static temsys_real_t pid_2d_buffer[CTRL_PID_BUFFER_SIZE(2)];
 
-const csc_real_t kp[2] = { 1.5f, 2.0f };
-const csc_real_t ki[2] = { 0.4f, 0.6f };
-const csc_real_t kd[2] = { 0.05f, 0.02f };
+const temsys_real_t kp[2] = { 1.5f, 2.0f };
+const temsys_real_t ki[2] = { 0.4f, 0.6f };
+const temsys_real_t kd[2] = { 0.05f, 0.02f };
 
 ctrl_pid_config_t cfg_2d = {
     .dim = 2,
@@ -127,9 +127,9 @@ ctrl_pid_config_t cfg_2d = {
 ctrl_pid_handle_t pid_2d = NULL;
 ctrl_pid_init(&pid_2d_storage, &cfg_2d, &pid_2d);
 
-const csc_real_t ref[2]  = { 10.0f, -5.0f };
-const csc_real_t meas[2] = { 8.2f, -4.1f };
-csc_real_t u_2d[2] = {0};
+const temsys_real_t ref[2]  = { 10.0f, -5.0f };
+const temsys_real_t meas[2] = { 8.2f, -4.1f };
+temsys_real_t u_2d[2] = {0};
 ctrl_pid_process(pid_2d, ref, meas, NULL, NULL, u_2d);
 ```
 
@@ -143,6 +143,6 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-* **CMake:** link `csc::ctrl_pid` to include only this module, or `csc::all` for the full collection.
+* **CMake:** link `temsys::ctrl_pid` to include only this module, or `temsys::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `ctrl_pid` inside `components/`.
 * **Direct source integration:** add `core/include/`, `ctrl_pid/include/`, and `ctrl_pid/src/ctrl_pid.c` to your build.

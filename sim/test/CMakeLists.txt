@@ -8,10 +8,10 @@ add_executable(test_sim_host
 )
 
 target_link_libraries(test_sim_host PRIVATE
-    csc::sim
-    csc::ctrl_pid
-    csc::ctrl_imc
-    csc::filter_lpf
+    temsys::sim
+    temsys::ctrl_pid
+    temsys::ctrl_imc
+    temsys::filter_lpf
 )
 
 enable_testing()

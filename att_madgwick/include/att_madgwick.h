@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "csc_types.h"
+#include "temsys_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,17 +33,17 @@ extern "C" {
     }
 
 /* Backward-compatibility aliases for v0.1 callers. */
-typedef csc_status_t att_madgwick_status_t;
-#define ATT_MADGWICK_OK                CSC_OK
-#define ATT_MADGWICK_ERR_INVALID_ARG   CSC_ERR_INVALID_ARG
-#define ATT_MADGWICK_ERR_INVALID_STATE CSC_ERR_INVALID_STATE
-#define ATT_MADGWICK_ERR_NO_MEM        CSC_ERR_NO_MEM
+typedef temsys_status_t att_madgwick_status_t;
+#define ATT_MADGWICK_OK                TEMSYS_OK
+#define ATT_MADGWICK_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
+#define ATT_MADGWICK_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
+#define ATT_MADGWICK_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
     union {
         void *align_ptr;
-        csc_real_t align_real;
+        temsys_real_t align_real;
         uint64_t align_u64;
     } _align;
     uint8_t bytes[ATT_MADGWICK_STORAGE_BYTES];
@@ -87,37 +87,37 @@ typedef struct {
 
 typedef struct att_madgwick_t *att_madgwick_handle_t;
 
-csc_status_t att_madgwick_init(att_madgwick_storage_t *storage,
+temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
                                const att_madgwick_config_t *config,
                                att_madgwick_handle_t *ret_ahrs);
 
-csc_status_t att_madgwick_deinit(att_madgwick_handle_t ahrs);
+temsys_status_t att_madgwick_deinit(att_madgwick_handle_t ahrs);
 
-#if CSC_ENABLE_DYNAMIC_ALLOC
-csc_status_t att_madgwick_create(const att_madgwick_config_t *config, att_madgwick_handle_t *ret_ahrs);
-csc_status_t att_madgwick_destroy(att_madgwick_handle_t ahrs);
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t att_madgwick_create(const att_madgwick_config_t *config, att_madgwick_handle_t *ret_ahrs);
+temsys_status_t att_madgwick_destroy(att_madgwick_handle_t ahrs);
 #endif
 
-csc_status_t att_madgwick_reset(att_madgwick_handle_t ahrs);
-csc_status_t att_madgwick_get_fault_flags(att_madgwick_handle_t ahrs, csc_fault_flags_t *out_flags);
-csc_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs);
+temsys_status_t att_madgwick_reset(att_madgwick_handle_t ahrs);
+temsys_status_t att_madgwick_get_fault_flags(att_madgwick_handle_t ahrs, temsys_fault_flags_t *out_flags);
+temsys_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs);
 
-csc_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
+temsys_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
                                        const float in_vec[3],
                                        float out_vec[3]);
 
-csc_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
+temsys_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
                                       float gx, float gy, float gz,
                                       float ax, float ay, float az);
 
-csc_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
+temsys_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
                                       float gx, float gy, float gz,
                                       float ax, float ay, float az,
                                       float mx, float my, float mz);
 
-csc_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_madgwick_quaternion_t *q);
-csc_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
-csc_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
+temsys_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_madgwick_quaternion_t *q);
+temsys_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
+temsys_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
 
 #ifdef __cplusplus
 }
