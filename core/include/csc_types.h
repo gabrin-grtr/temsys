@@ -30,6 +30,11 @@ typedef double csc_real_t;
 #define CSC_FABS(x)      fabs(x)
 #define CSC_FMIN(a, b)   fmin((a), (b))
 #define CSC_FMAX(a, b)   fmax((a), (b))
+#define CSC_SIN(x)       sin(x)
+#define CSC_COS(x)       cos(x)
+#define CSC_EXP(x)       exp(x)
+#define CSC_LOG(x)       log(x)
+#define CSC_ROUND(x)     round(x)
 #else
 typedef float csc_real_t;
 #define CSC_REAL_EPSILON FLT_EPSILON
@@ -38,6 +43,11 @@ typedef float csc_real_t;
 #define CSC_FABS(x)      fabsf(x)
 #define CSC_FMIN(a, b)   fminf((a), (b))
 #define CSC_FMAX(a, b)   fmaxf((a), (b))
+#define CSC_SIN(x)       sinf(x)
+#define CSC_COS(x)       cosf(x)
+#define CSC_EXP(x)       expf(x)
+#define CSC_LOG(x)       logf(x)
+#define CSC_ROUND(x)     roundf(x)
 #endif
 
 #define CSC_ISFINITE(x) isfinite(x)
