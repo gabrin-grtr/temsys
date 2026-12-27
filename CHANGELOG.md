@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+* Host-only simulation and SIL evaluation module (`sim/`, enabled via `-DCSC_BUILD_SIM=ON`) with caller-owned static storage and zero external runtime dependencies.
+* Unified time-window scheduler (`sim_schedule.h`) supporting `ALWAYS`, `ONCE`, and `PERIODIC` modes for disturbances and sensor faults.
+* Deterministic excitation generator (`sim_signal`) supporting `STEP`, `RAMP`, `SINE`, and `CHIRP` waveforms.
+* Discrete plant models (`sim_plant`): first-order ZOH, second-order RK4, pure integrator, and general discrete IIR ($B(z)/A(z)$) with transport delay, actuator clamping, deadzone, and scheduled load disturbances.
+* Sensor degradation model (`sim_sensor`) with deterministic `xorshift32` PRNG, Gaussian noise, bias, linear drift, quantization, outliers, frozen-sample dropouts, and scheduled `NaN` injection.
+* Constant-memory online metrics evaluator (`sim_metrics`) computing IAE, ITAE, overshoot, settling time, steady-state error, control total variation (TV), RMSE, SNR gain, and optional CSV export.
+* Shared C ABI bridge (`sim_bridge.h`, `sim_bridge.c`, target `csc_studio`) with explicit binary contract versioning (`sim_bridge_abi_version()`) for external analysis tools.
+* Host integration test suite (`test_sim_host`) covering all plant, sensor, disturbance, fault, and metric paths.
+
+### Changed
+
+* Enabled `CSC_BUILD_SIM=ON` under sanitizers in `.github/workflows/ci.yml` to verify simulation and bridge targets alongside the core library.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

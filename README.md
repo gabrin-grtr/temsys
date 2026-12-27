@@ -13,6 +13,7 @@ Modular C library collection for signal filtering, state estimation, and dynamic
 | `att_madgwick` | Attitude Estimation | Computes 3D orientation from inertial and magnetic sensors |
 | `ctrl_pid` | Control | Regulates physical variables toward a reference using PID control |
 | `ctrl_imc` | Control | Regulates first-order systems from physical plant parameters |
+| `sim` | Simulation (Host) | Models plants, sensor faults, and closed-loop metrics for SIL testing (`CSC_BUILD_SIM=ON`) |
 
 ## Specifications
 
@@ -39,6 +40,7 @@ ctest --test-dir build --output-on-failure
 | `CSC_USE_DOUBLE` | `OFF` | Use `double` instead of `float` for `csc_real_t` |
 | `CSC_STRICT_WARNINGS` | `ON` | Enable `-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion` |
 | `CSC_ENABLE_SANITIZERS` | `OFF` | Enable ASan and UBSan on host builds |
+| `CSC_BUILD_SIM` | `OFF` | Build the host-only `sim` module, `csc_studio` bridge, and SIL tests |
 | `CSC_BUILD_<MODULE>` | `ON` | Enable or disable individual module targets |
 
 ### Integration in Specific Environments

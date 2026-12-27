@@ -11,10 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (Static + Strict Warnings + Sanitizers)
+      - name: Configure (Static + Simulation + Strict Warnings + Sanitizers)
         run: >
           cmake -S . -B build-static
           -DCSC_ENABLE_DYNAMIC_ALLOC=OFF
+          -DCSC_BUILD_SIM=ON
           -DCSC_STRICT_WARNINGS=ON
           -DCSC_ENABLE_SANITIZERS=ON
       - name: Build
