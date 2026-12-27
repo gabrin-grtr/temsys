@@ -8,13 +8,13 @@ else()
     project(ctrl_imc C)
 
     add_library(ctrl_imc STATIC src/ctrl_imc.c)
-    add_library(csc::ctrl_imc ALIAS ctrl_imc)
+    add_library(temsys::ctrl_imc ALIAS ctrl_imc)
 
     target_include_directories(ctrl_imc PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
     set_target_properties(ctrl_imc PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-    if(TARGET csc_core)
-        target_link_libraries(ctrl_imc PUBLIC csc::core)
+    if(TARGET temsys_core)
+        target_link_libraries(ctrl_imc PUBLIC temsys::core)
     else()
         target_include_directories(ctrl_imc PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../core/include")
         target_link_libraries(ctrl_imc PUBLIC m)

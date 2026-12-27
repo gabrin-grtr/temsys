@@ -32,14 +32,14 @@ $$
 * **9-DOF MARG (`att_madgwick_update_9dof`):** fuses gyroscope, accelerometer, and magnetometer; automatically falls back to 6-DOF if the magnetic vector norm is near zero (`< 1e-6`).
 * **Free-fall guard:** skips accelerometer gradient correction when $\|\mathbf{a}\|^2 \le 10^{-6}$ to prevent division by zero.
 * **PCB axis remapping (`att_madgwick_axis_remap_t`):** maps physical sensor axes (`ATT_MADGWICK_AXIS_X/Y/Z` with sign `+1` or `-1`) into your vehicle's body frame before fusion.
-* **Non-finite protection:** rejects `NaN`/`Inf` sensor readings with `CSC_ERR_NON_FINITE` and sets `CSC_FAULT_NON_FINITE_INPUT` without corrupting $\mathbf{q}$.
+* **Non-finite protection:** rejects `NaN`/`Inf` sensor readings with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting $\mathbf{q}$.
 
 ## Specifications & Configuration
 
 | Property | Details |
 | :--- | :--- |
 | Header | `include/att_madgwick.h` |
-| Standard | C99 (`core/include/csc_types.h`) |
+| Standard | C99 (`core/include/temsys_types.h`) |
 | Numeric type | `float` |
 | Static storage | `att_madgwick_storage_t` (caller-owned, zero heap by default) |
 | Quaternion layout | `[q0, q1, q2, q3] = [w, x, y, z]` (unit norm, identity `[1, 0, 0, 0]`) |
@@ -62,7 +62,7 @@ $$
 
 * `att_madgwick_init(storage, config, &ahrs)` — initializes an estimator instance in caller-owned `att_madgwick_storage_t` (zero heap).
 * `att_madgwick_deinit(ahrs)` — marks a statically initialized instance as uninitialized.
-* `att_madgwick_create(config, &ahrs)` / `att_madgwick_destroy(ahrs)` — optional heap-allocated lifecycle when `CSC_ENABLE_DYNAMIC_ALLOC=1`.
+* `att_madgwick_create(config, &ahrs)` / `att_madgwick_destroy(ahrs)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
 * `att_madgwick_reset(ahrs)` — resets orientation to identity `[1, 0, 0, 0]` and clears fault flags.
 
 ### Updates & Remapping
@@ -75,7 +75,7 @@ $$
 
 * `att_madgwick_get_quaternion(ahrs, &q)` — retrieves the current normalized quaternion.
 * `att_madgwick_get_euler_rad(ahrs, &euler)` / `att_madgwick_get_euler_deg(ahrs, &euler)` — converts current orientation to Euler angles in radians or degrees.
-* `att_madgwick_get_fault_flags(ahrs, &flags)` / `att_madgwick_clear_fault_flags(ahrs)` — reads or clears sticky `csc_fault_flags_t`.
+* `att_madgwick_get_fault_flags(ahrs, &flags)` / `att_madgwick_clear_fault_flags(ahrs)` — reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 
@@ -90,7 +90,7 @@ static att_madgwick_storage_t ahrs_storage;
 att_madgwick_config_t cfg = ATT_MADGWICK_CONFIG_DEFAULT(0.01f);
 
 att_madgwick_handle_t ahrs = NULL;
-if (att_madgwick_init(&ahrs_storage, &cfg, &ahrs) == CSC_OK) {
+if (att_madgwick_init(&ahrs_storage, &cfg, &ahrs) == TEMSYS_OK) {
     att_madgwick_update_6dof(ahrs, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 9.81f);
 
     att_madgwick_euler_t euler = {0};
@@ -125,6 +125,6 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-* **CMake:** link `csc::att_madgwick` for this module alone, or `csc::all` for the full collection.
+* **CMake:** link `temsys::att_madgwick` for this module alone, or `temsys::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `att_madgwick` inside `components/`.
 * **Direct source integration:** add `core/include/`, `att_madgwick/include/`, and `att_madgwick/src/att_madgwick.c` to your build.

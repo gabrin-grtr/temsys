@@ -10,13 +10,13 @@ else()
     project(ctrl_pid C)
 
     add_library(ctrl_pid STATIC src/ctrl_pid.c)
-    add_library(csc::ctrl_pid ALIAS ctrl_pid)
+    add_library(temsys::ctrl_pid ALIAS ctrl_pid)
 
     target_include_directories(ctrl_pid PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
     set_target_properties(ctrl_pid PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-    if(TARGET csc_core)
-        target_link_libraries(ctrl_pid PUBLIC csc::core)
+    if(TARGET temsys_core)
+        target_link_libraries(ctrl_pid PUBLIC temsys::core)
     else()
         target_include_directories(ctrl_pid PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../core/include")
         target_link_libraries(ctrl_pid PUBLIC m)

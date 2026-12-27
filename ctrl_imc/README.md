@@ -31,17 +31,17 @@ $$
 ## Runtime Behavior, Safety & Scope
 
 * **Incremental anti-windup:** uses the saturated previous output $u[k-1]$ directly in the recurrence, preventing integral windup when actuators saturate.
-* **Slew-rate limiting & safe state:** supports `max_rate_per_s` clamping, explicit `ctrl_imc_enter_safe_state()`, and atomic rejection of `NaN`/`Inf` inputs (`CSC_ERR_NON_FINITE`).
-* **Model scope:** supports first-order plants without dead time; higher-order models and transport delays are not supported in `v0.2.0`.
+* **Slew-rate limiting & safe state:** supports `max_rate_per_s` clamping, explicit `ctrl_imc_enter_safe_state()`, and atomic rejection of `NaN`/`Inf` inputs (`TEMSYS_ERR_NON_FINITE`).
+* **Model scope:** supports first-order plants without dead time; higher-order models and transport delays are not supported in `v0.3.0`.
 
 ## Specifications & Configuration
 
 | Property | Details |
 | :--- | :--- |
 | Header | `include/ctrl_imc.h` |
-| Standard | C99 (`core/include/csc_types.h`) |
-| Numeric type | `csc_real_t` (`float` by default, `double` if `CSC_USE_DOUBLE=ON`) |
-| State buffer | `CTRL_IMC_BUFFER_SIZE(dim)` elements of `csc_real_t` |
+| Standard | C99 (`core/include/temsys_types.h`) |
+| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
+| State buffer | `CTRL_IMC_BUFFER_SIZE(dim)` elements of `temsys_real_t` |
 | Static storage | `ctrl_imc_storage_t` (caller-owned, zero heap by default) |
 
 ### Parameters, Units, and Domains
@@ -64,7 +64,7 @@ $$
 
 * `ctrl_imc_init(storage, config, &imc)` — initializes an IMC instance using caller-owned `ctrl_imc_storage_t` and `config->memory_buffer`.
 * `ctrl_imc_deinit(imc)` — marks a statically initialized instance as uninitialized.
-* `ctrl_imc_create(config, &imc)` / `ctrl_imc_destroy(imc)` — optional heap-allocated lifecycle when `CSC_ENABLE_DYNAMIC_ALLOC=1`.
+* `ctrl_imc_create(config, &imc)` / `ctrl_imc_destroy(imc)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
 * `ctrl_imc_reset(imc)` — zeros stored previous output, previous error, and fault flags.
 
 ### Execution
@@ -77,7 +77,7 @@ $$
 * `ctrl_imc_set_limits(imc, out_min, out_max)` — updates saturation bounds uniformly across channels.
 * `ctrl_imc_set_rate_limit(imc, max_rate_per_s)` / `ctrl_imc_set_safe_output(imc, safe_output)` — updates safety parameters at runtime.
 * `ctrl_imc_enter_safe_state(imc)` / `ctrl_imc_clear_safe_state(imc)` — latches or clears safe-state output mode.
-* `ctrl_imc_get_fault_flags(imc, &flags)` / `ctrl_imc_clear_fault_flags(imc)` — reads or clears sticky `csc_fault_flags_t`.
+* `ctrl_imc_get_fault_flags(imc, &flags)` / `ctrl_imc_clear_fault_flags(imc)` — reads or clears sticky `temsys_fault_flags_t`.
 * `ctrl_imc_get_last_output(imc, ch, &val)` / `ctrl_imc_is_saturated(imc, ch, &sat)` — read-only channel diagnostics.
 
 ## Quick Start
@@ -90,15 +90,15 @@ Initialize a 1D controller for a plant with gain $K_p = 1.2$, time constant $\ta
 #include "ctrl_imc.h"
 
 static ctrl_imc_storage_t imc_storage;
-static csc_real_t imc_buffer[CTRL_IMC_BUFFER_SIZE(1)];
+static temsys_real_t imc_buffer[CTRL_IMC_BUFFER_SIZE(1)];
 
 ctrl_imc_config_t cfg = CTRL_IMC_CONFIG_DEFAULT(1, 0.01f, 1.2f, 0.25f, 0.10f, imc_buffer);
 cfg.out_min = -10.0f;
 cfg.out_max = 10.0f;
 
 ctrl_imc_handle_t imc = NULL;
-if (ctrl_imc_init(&imc_storage, &cfg, &imc) == CSC_OK) {
-    csc_real_t u = 0.0f;
+if (ctrl_imc_init(&imc_storage, &cfg, &imc) == TEMSYS_OK) {
+    temsys_real_t u = 0.0f;
     ctrl_imc_process_scalar(imc, 5.0f, 2.3f, &u);
     ctrl_imc_deinit(imc);
 }
@@ -110,11 +110,11 @@ Provide per-channel parameter arrays when multiple independent first-order loops
 
 ```c
 static ctrl_imc_storage_t imc_2d_storage;
-static csc_real_t imc_2d_buffer[CTRL_IMC_BUFFER_SIZE(2)];
+static temsys_real_t imc_2d_buffer[CTRL_IMC_BUFFER_SIZE(2)];
 
-const csc_real_t kp[2]    = { 1.2f, 0.8f };
-const csc_real_t tau_p[2] = { 0.25f, 0.40f };
-const csc_real_t tau_c[2] = { 0.10f, 0.15f };
+const temsys_real_t kp[2]    = { 1.2f, 0.8f };
+const temsys_real_t tau_p[2] = { 0.25f, 0.40f };
+const temsys_real_t tau_c[2] = { 0.10f, 0.15f };
 
 ctrl_imc_config_t cfg_2d = {
     .dim = 2,
@@ -130,9 +130,9 @@ ctrl_imc_config_t cfg_2d = {
 ctrl_imc_handle_t imc_2d = NULL;
 ctrl_imc_init(&imc_2d_storage, &cfg_2d, &imc_2d);
 
-const csc_real_t ref[2]  = { 5.0f, 3.0f };
-const csc_real_t meas[2] = { 2.3f, 1.1f };
-csc_real_t u_2d[2] = {0};
+const temsys_real_t ref[2]  = { 5.0f, 3.0f };
+const temsys_real_t meas[2] = { 2.3f, 1.1f };
+temsys_real_t u_2d[2] = {0};
 ctrl_imc_process(imc_2d, ref, meas, u_2d);
 ```
 
@@ -146,6 +146,6 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-* **CMake:** link `csc::ctrl_imc` for this module alone, or `csc::all` for the full collection.
+* **CMake:** link `temsys::ctrl_imc` for this module alone, or `temsys::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `ctrl_imc` inside `components/`.
 * **Direct source integration:** add `core/include/`, `ctrl_imc/include/`, and `ctrl_imc/src/ctrl_imc.c` to your build.

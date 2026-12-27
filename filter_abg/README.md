@@ -30,16 +30,16 @@ $$
 * **Direct mode (`FILTER_ABG_INIT_DIRECT`):** supply $\alpha, \beta, \gamma$ directly within the stability region $\alpha \in (0, 1)$, $\beta > 0$, $\gamma > 0$, and $2\alpha + \beta + 0.5\gamma < 4$.
 * **Statistical mode (`FILTER_ABG_INIT_STATISTICAL`):** derive optimal steady-state gains automatically from process `maneuverability` and `measurement_noise`.
 * **Flexible outputs:** in N-D mode, `filter_abg_output_t` holds caller-owned arrays `position`, `velocity`, and `acceleration`; any pointer may be `NULL` if that derivative is not needed. Scalar mode fills `filter_abg_output_scalar_t` directly.
-* **Non-finite protection:** rejects `NaN`/`Inf` position measurements with `CSC_ERR_NON_FINITE` and sets `CSC_FAULT_NON_FINITE_INPUT` without corrupting state estimates.
+* **Non-finite protection:** rejects `NaN`/`Inf` position measurements with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting state estimates.
 
 ## Specifications & Configuration
 
 | Property | Details |
 | :--- | :--- |
 | Header | `include/filter_abg.h` |
-| Standard | C99 (`core/include/csc_types.h`) |
-| Numeric type | `csc_real_t` (`float` by default, `double` if `CSC_USE_DOUBLE=ON`) |
-| State buffer | `FILTER_ABG_BUFFER_SIZE(dim)` elements of `csc_real_t` |
+| Standard | C99 (`core/include/temsys_types.h`) |
+| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
+| State buffer | `FILTER_ABG_BUFFER_SIZE(dim)` elements of `temsys_real_t` |
 | Static storage | `filter_abg_storage_t` (caller-owned, zero heap by default) |
 
 ### Parameters, Units, and Domains
@@ -60,7 +60,7 @@ $$
 
 * `filter_abg_init(storage, config, &filter)` — initializes the observer in caller-owned `filter_abg_storage_t` and `config->memory_buffer`.
 * `filter_abg_deinit(filter)` — marks a statically initialized observer as uninitialized.
-* `filter_abg_create(config, &filter)` / `filter_abg_destroy(filter)` — optional heap-allocated lifecycle when `CSC_ENABLE_DYNAMIC_ALLOC=1`.
+* `filter_abg_create(config, &filter)` / `filter_abg_destroy(filter)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
 * `filter_abg_reset(filter)` — zeros position, velocity, acceleration, and active fault flags.
 
 ### Execution & State
@@ -70,7 +70,7 @@ $$
 * `filter_abg_set_state(filter, pos, vel, acc)` / `filter_abg_set_state_scalar(...)` — seeds initial kinematic states (`NULL` pointers keep current values).
 * `filter_abg_get_state(filter, &out_state)` / `filter_abg_get_state_scalar(...)` — retrieves current estimates without advancing a sample.
 * `filter_abg_get_coefficients(filter, alpha, beta, gamma)` — retrieves computed $\alpha, \beta, \gamma$ per channel (any pointer may be `NULL`).
-* `filter_abg_get_fault_flags(filter, &flags)` / `filter_abg_clear_fault_flags(filter)` — reads or clears sticky `csc_fault_flags_t`.
+* `filter_abg_get_fault_flags(filter, &flags)` / `filter_abg_clear_fault_flags(filter)` — reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 
@@ -82,12 +82,12 @@ Initialize a 1D ABG observer with `FILTER_ABG_CONFIG_DEFAULT` and read filtered 
 #include "filter_abg.h"
 
 static filter_abg_storage_t abg_storage;
-static csc_real_t abg_buffer[FILTER_ABG_BUFFER_SIZE(1)];
+static temsys_real_t abg_buffer[FILTER_ABG_BUFFER_SIZE(1)];
 
 filter_abg_config_t cfg = FILTER_ABG_CONFIG_DEFAULT(1, 0.01f, 0.4f, 0.1f, 0.01f, abg_buffer);
 filter_abg_handle_t abg = NULL;
 
-if (filter_abg_init(&abg_storage, &cfg, &abg) == CSC_OK) {
+if (filter_abg_init(&abg_storage, &cfg, &abg) == TEMSYS_OK) {
     filter_abg_output_scalar_t out = {0};
     filter_abg_process_scalar(abg, 1.25f, &out);
     filter_abg_deinit(abg);
@@ -100,14 +100,14 @@ Track two axes simultaneously using `filter_abg_output_t` backed by caller-owned
 
 ```c
 static filter_abg_storage_t abg_2d_storage;
-static csc_real_t abg_2d_buffer[FILTER_ABG_BUFFER_SIZE(2)];
+static temsys_real_t abg_2d_buffer[FILTER_ABG_BUFFER_SIZE(2)];
 
 filter_abg_config_t cfg_2d = FILTER_ABG_CONFIG_DEFAULT(2, 0.01f, 0.4f, 0.1f, 0.01f, abg_2d_buffer);
 filter_abg_handle_t abg_2d = NULL;
 filter_abg_init(&abg_2d_storage, &cfg_2d, &abg_2d);
 
-const csc_real_t pos_in[2] = { 1.2f, -0.5f };
-csc_real_t pos[2] = {0}, vel[2] = {0}, acc[2] = {0};
+const temsys_real_t pos_in[2] = { 1.2f, -0.5f };
+temsys_real_t pos[2] = {0}, vel[2] = {0}, acc[2] = {0};
 filter_abg_output_t out_2d = { .position = pos, .velocity = vel, .acceleration = acc };
 filter_abg_process(abg_2d, pos_in, &out_2d);
 ```
@@ -122,6 +122,6 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-* **CMake:** link `csc::filter_abg` for this module alone, or `csc::all` for the full collection.
+* **CMake:** link `temsys::filter_abg` for this module alone, or `temsys::all` for the full collection.
 * **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `filter_abg` inside `components/`.
 * **Direct source integration:** add `core/include/`, `filter_abg/include/`, and `filter_abg/src/filter_abg.c` to your build.

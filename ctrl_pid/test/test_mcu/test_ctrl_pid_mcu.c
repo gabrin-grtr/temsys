@@ -10,7 +10,7 @@ TEST_CASE("ctrl_pid N-D initialization and execution", "[control][pid]")
 {
     ctrl_pid_storage_t storage;
     ctrl_pid_handle_t pid = NULL;
-    csc_real_t mem_buf[CTRL_PID_BUFFER_SIZE(2)];
+    temsys_real_t mem_buf[CTRL_PID_BUFFER_SIZE(2)];
     ctrl_pid_config_t config = {
         .dim = 2,
         .kp = 2.0f,
@@ -22,16 +22,16 @@ TEST_CASE("ctrl_pid N-D initialization and execution", "[control][pid]")
         .memory_buffer = mem_buf
     };
 
-    TEST_ASSERT_EQUAL(CSC_OK, ctrl_pid_init(&storage, &config, &pid));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, ctrl_pid_init(&storage, &config, &pid));
 
-    csc_real_t sp[2] = { 1.0f, 2.0f };
-    csc_real_t meas[2] = { 0.0f, 0.0f };
-    csc_real_t u[2] = { 0 };
+    temsys_real_t sp[2] = { 1.0f, 2.0f };
+    temsys_real_t meas[2] = { 0.0f, 0.0f };
+    temsys_real_t u[2] = { 0 };
 
-    TEST_ASSERT_EQUAL(CSC_OK, ctrl_pid_process(pid, sp, meas, NULL, NULL, u));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, ctrl_pid_process(pid, sp, meas, NULL, NULL, u));
     TEST_ASSERT_FLOAT_WITHIN(1e-2f, 2.01000f, u[0]);
     TEST_ASSERT_FLOAT_WITHIN(1e-2f, 4.01990f, u[1]);
 
-    TEST_ASSERT_EQUAL(CSC_OK, ctrl_pid_reset(pid));
-    TEST_ASSERT_EQUAL(CSC_OK, ctrl_pid_deinit(pid));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, ctrl_pid_reset(pid));
+    TEST_ASSERT_EQUAL(TEMSYS_OK, ctrl_pid_deinit(pid));
 }

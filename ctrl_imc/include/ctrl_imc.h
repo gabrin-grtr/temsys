@@ -24,13 +24,13 @@
 
 #pragma once
 
-#include "csc_types.h"
+#include "temsys_types.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* Number of csc_real_t elements required in config->memory_buffer. */
+/* Number of temsys_real_t elements required in config->memory_buffer. */
 #define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 6u)
 #define CTRL_IMC_STORAGE_BYTES    128u
 
@@ -46,17 +46,17 @@ extern "C" {
     }
 
 /* Backward-compatibility aliases for v0.1 callers. */
-typedef csc_status_t ctrl_imc_status_t;
-#define CTRL_IMC_OK                CSC_OK
-#define CTRL_IMC_ERR_INVALID_ARG   CSC_ERR_INVALID_ARG
-#define CTRL_IMC_ERR_INVALID_STATE CSC_ERR_INVALID_STATE
-#define CTRL_IMC_ERR_NO_MEM        CSC_ERR_NO_MEM
+typedef temsys_status_t ctrl_imc_status_t;
+#define CTRL_IMC_OK                TEMSYS_OK
+#define CTRL_IMC_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
+#define CTRL_IMC_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
+#define CTRL_IMC_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
     union {
         void *align_ptr;
-        csc_real_t align_real;
+        temsys_real_t align_real;
         uint64_t align_u64;
     } _align;
     uint8_t bytes[CTRL_IMC_STORAGE_BYTES];
@@ -64,29 +64,29 @@ typedef struct {
 
 typedef struct {
     size_t dim;                                       /**< Channel count (> 0) */
-    csc_real_t sample_period_s;                       /**< Sampling period in seconds (> 0) */
+    temsys_real_t sample_period_s;                       /**< Sampling period in seconds (> 0) */
 
     /* Per-channel plant parameters (optional; NULL uses scalar values) */
-    const csc_real_t *plant_gain_array;               /**< Plant static gains [y/u] (size dim, may be NULL) */
-    const csc_real_t *plant_time_constant_s_array;    /**< Plant time constants [s] (size dim, may be NULL) */
-    const csc_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s] (size dim, may be NULL) */
-    csc_real_t plant_gain;                            /**< Scalar plant static gain [y/u] (!= 0) */
-    csc_real_t plant_time_constant_s;                 /**< Scalar plant time constant [s] (> 0) */
-    csc_real_t control_time_constant_s;               /**< Scalar closed-loop time constant [s] (> 0) */
+    const temsys_real_t *plant_gain_array;               /**< Plant static gains [y/u] (size dim, may be NULL) */
+    const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s] (size dim, may be NULL) */
+    const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s] (size dim, may be NULL) */
+    temsys_real_t plant_gain;                            /**< Scalar plant static gain [y/u] (!= 0) */
+    temsys_real_t plant_time_constant_s;                 /**< Scalar plant time constant [s] (> 0) */
+    temsys_real_t control_time_constant_s;               /**< Scalar closed-loop time constant [s] (> 0) */
 
     /* Output limits (optional; NULL uses scalar values).
-     * When both out_min and out_max are 0, saturation is disabled [-CSC_REAL_MAX, +CSC_REAL_MAX]. */
-    const csc_real_t *out_min_array;                  /**< Lower limits (size dim, may be NULL) */
-    const csc_real_t *out_max_array;                  /**< Upper limits (size dim, may be NULL) */
-    csc_real_t out_min;                               /**< Scalar lower limit */
-    csc_real_t out_max;                               /**< Scalar upper limit (> out_min, or both 0 for unbounded) */
+     * When both out_min and out_max are 0, saturation is disabled [-TEMSYS_REAL_MAX, +TEMSYS_REAL_MAX]. */
+    const temsys_real_t *out_min_array;                  /**< Lower limits (size dim, may be NULL) */
+    const temsys_real_t *out_max_array;                  /**< Upper limits (size dim, may be NULL) */
+    temsys_real_t out_min;                               /**< Scalar lower limit */
+    temsys_real_t out_max;                               /**< Scalar upper limit (> out_min, or both 0 for unbounded) */
 
-    csc_real_t max_rate_per_s;                        /**< Slew-rate limit [units/s]; <= 0 disables */
-    csc_real_t safe_output;                           /**< Output emitted in safe state or on non-finite input */
+    temsys_real_t max_rate_per_s;                        /**< Slew-rate limit [units/s]; <= 0 disables */
+    temsys_real_t safe_output;                           /**< Output emitted in safe state or on non-finite input */
 
     /* Caller-allocated array of CTRL_IMC_BUFFER_SIZE(dim) elements.
      * Required for ctrl_imc_init(); may be NULL in ctrl_imc_create(). */
-    csc_real_t *memory_buffer;
+    temsys_real_t *memory_buffer;
 } ctrl_imc_config_t;
 
 typedef struct ctrl_imc_t *ctrl_imc_handle_t;
@@ -94,39 +94,39 @@ typedef struct ctrl_imc_t *ctrl_imc_handle_t;
 /**
  * @brief Initialize an IMC instance using caller-owned storage.
  */
-csc_status_t ctrl_imc_init(ctrl_imc_storage_t *storage,
+temsys_status_t ctrl_imc_init(ctrl_imc_storage_t *storage,
                            const ctrl_imc_config_t *config,
                            ctrl_imc_handle_t *ret_imc);
 
-csc_status_t ctrl_imc_deinit(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_deinit(ctrl_imc_handle_t imc);
 
-#if CSC_ENABLE_DYNAMIC_ALLOC
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
 /**
  * @brief Allocate and initialize an IMC instance on the heap.
  */
-csc_status_t ctrl_imc_create(const ctrl_imc_config_t *config, ctrl_imc_handle_t *ret_imc);
-csc_status_t ctrl_imc_destroy(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_create(const ctrl_imc_config_t *config, ctrl_imc_handle_t *ret_imc);
+temsys_status_t ctrl_imc_destroy(ctrl_imc_handle_t imc);
 #endif
 
 /**
  * @brief Zero historical states and fault flags.
  */
-csc_status_t ctrl_imc_reset(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_reset(ctrl_imc_handle_t imc);
 
-csc_status_t ctrl_imc_set_limits(ctrl_imc_handle_t imc, csc_real_t out_min, csc_real_t out_max);
-csc_status_t ctrl_imc_set_rate_limit(ctrl_imc_handle_t imc, csc_real_t max_rate_per_s);
-csc_status_t ctrl_imc_set_safe_output(ctrl_imc_handle_t imc, csc_real_t safe_output);
+temsys_status_t ctrl_imc_set_limits(ctrl_imc_handle_t imc, temsys_real_t out_min, temsys_real_t out_max);
+temsys_status_t ctrl_imc_set_rate_limit(ctrl_imc_handle_t imc, temsys_real_t max_rate_per_s);
+temsys_status_t ctrl_imc_set_safe_output(ctrl_imc_handle_t imc, temsys_real_t safe_output);
 
 /**
  * @brief Latch safe state, zero history, and emit safe_output until cleared.
  */
-csc_status_t ctrl_imc_enter_safe_state(ctrl_imc_handle_t imc);
-csc_status_t ctrl_imc_clear_safe_state(ctrl_imc_handle_t imc);
-csc_status_t ctrl_imc_clear_fault_flags(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_enter_safe_state(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_clear_safe_state(ctrl_imc_handle_t imc);
+temsys_status_t ctrl_imc_clear_fault_flags(ctrl_imc_handle_t imc);
 
-csc_status_t ctrl_imc_get_fault_flags(ctrl_imc_handle_t imc, csc_fault_flags_t *out_flags);
-csc_status_t ctrl_imc_get_last_output(ctrl_imc_handle_t imc, size_t channel, csc_real_t *out_value);
-csc_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, bool *out_saturated);
+temsys_status_t ctrl_imc_get_fault_flags(ctrl_imc_handle_t imc, temsys_fault_flags_t *out_flags);
+temsys_status_t ctrl_imc_get_last_output(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value);
+temsys_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, bool *out_saturated);
 
 /**
  * @brief Compute N-dimensional IMC control outputs for one sample.
@@ -136,18 +136,18 @@ csc_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, bool *
  * @param[in]  measurements        Current process measurements (size dim).
  * @param[out] out_control_signals Computed control outputs (size dim).
  */
-csc_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
-                              const csc_real_t *references,
-                              const csc_real_t *measurements,
-                              csc_real_t *out_control_signals);
+temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
+                              const temsys_real_t *references,
+                              const temsys_real_t *measurements,
+                              temsys_real_t *out_control_signals);
 
 /**
  * @brief Single-channel variant of ctrl_imc_process() (requires dim == 1).
  */
-csc_status_t ctrl_imc_process_scalar(ctrl_imc_handle_t imc,
-                                     csc_real_t reference,
-                                     csc_real_t measurement,
-                                     csc_real_t *out_control_signal);
+temsys_status_t ctrl_imc_process_scalar(ctrl_imc_handle_t imc,
+                                     temsys_real_t reference,
+                                     temsys_real_t measurement,
+                                     temsys_real_t *out_control_signal);
 
 #ifdef __cplusplus
 }
