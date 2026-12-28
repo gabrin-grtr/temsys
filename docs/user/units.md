@@ -2,7 +2,7 @@
 
 Temsys modules operate on physical quantities without hardcoding specific SI prefixes for process or actuator signals. All documentation and public headers use the closed set of unit tokens below.
 
-## Canonical Unit Tokens
+## Standard Unit Tokens
 
 | Token | Meaning | Examples |
 | :--- | :--- | :--- |
@@ -17,12 +17,13 @@ Temsys modules operate on physical quantities without hardcoding specific SI pre
 | `samples` | Discrete sample count or window length | Ring buffer length, delay steps |
 | `stages` | Cascaded filter section count | Biquad section count |
 | `dimensionless` | Unitless gain, ratio, or normalized parameter | `alpha`, `beta`, `Q`, `gate_sigma` |
-
-Non-physical configuration fields use `enum` (mode selector), `struct` (nested configuration or mapping rule), or `array` (normalized coefficient table).
+| `enum` | Mode selector | Model or initialization mode |
+| `struct` | Nested configuration or mapping rule | Axis remapping |
+| `array` | Normalized coefficient table | Biquad sections |
 
 ## Compound Notation
 
-Compound units omit internal spaces and use middot (`·`) for multiplication and Unicode superscripts (`²`, `³`, `⁵`) for powers.
+Compound units omit internal spaces. They use middot (`·`) for multiplication and Unicode superscripts (`²`, `³`, and `⁵`) for powers.
 
 | Unit | Meaning | Typical Field |
 | :--- | :--- | :--- |

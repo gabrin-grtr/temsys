@@ -4,7 +4,7 @@ Connect independent modules in sequence to build control and signal-processing l
 
 ## Delayed Closed-Loop Control
 
-Pair `ctrl_ramp`, `ctrl_pid` or `ctrl_imc`, and `ctrl_dtc` to regulate plants with dominant transport delay:
+Pair `ctrl_ramp`, a feedback controller (`ctrl_pid` or `ctrl_imc`), and `ctrl_dtc` to regulate plants with dominant transport delay:
 
 ```mermaid
 flowchart LR

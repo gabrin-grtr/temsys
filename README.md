@@ -34,7 +34,9 @@ ctest --test-dir build --output-on-failure
 
 ## Contributors
 
-* **Author and Maintainer:** Gabriel Rincon (Gartur) — `gabrin.grtr@gmail.com` · https://github.com/gabrin-grtr
+* **Author and Maintainer:** Gabriel Rincon (Gartur)
+  * Email: `gabrin.grtr@gmail.com`
+  * GitHub: https://github.com/gabrin-grtr
 * **AI Collaboration:** Gemini Antigravity (Google DeepMind)
 
 ## License
