@@ -1,21 +1,32 @@
 # `sim`
 
-Host-only simulation engine for closed-loop validation of controllers, filters, and observers without external runtime dependencies.
+## Summary
 
-## Components
+Host-only simulation suite for closed-loop validation, fault injection, metrics evaluation, and external host bridging.
 
-* `sim_schedule`: time-window scheduler supporting `ALWAYS`, `ONCE`, and `PERIODIC` modes
-* `sim_signal`: deterministic generator for step, ramp, sine, and chirp signals
-* `sim_plant`: first-order ZOH, second-order RK4, integrator, and discrete IIR plants with optional transport delay, clamping, deadzone, and load disturbances
-* `sim_sensor`: deterministic `xorshift32` PRNG, Gaussian noise, bias, drift, quantization, outliers, frozen-sample dropouts, and `NaN` injection
-* `sim_metrics`: online evaluator for IAE, ITAE, overshoot, settling time, steady-state error, control total variation, RMSE, and SNR gain with optional CSV export
-* `sim_rls`: recursive least squares estimator for one or two parameters
-* `sim_bridge`: shared C ABI bridge built as `temsys_studio` with versioned contract `sim_bridge_abi_version()`
+## Storage
 
-## Building and Running Tests
+Each simulator component uses its own opaque caller-allocated storage struct (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) plus caller buffers for transport delays or IIR state.
 
-```bash
-cmake -S . -B build -DTEMSYS_BUILD_SIM=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+## Parameters
+
+See Doxygen output generated from `sim/include/` for per-component configuration structs.
+
+## Constraints
+
+* Targets host environments only and is excluded from ESP-IDF builds.
+* Built only when `TEMSYS_BUILD_SIM` is `ON`.
+
+## Core Functions
+
+* Scheduler: `sim_schedule_active`
+* Signals: `sim_signal_sample`
+* Plant: `sim_plant_init`, `sim_plant_reset`, `sim_plant_set_disturbance`, `sim_plant_step`, `sim_plant_get_output`
+* Sensor: `sim_sensor_init`, `sim_sensor_reset`, `sim_sensor_apply`
+* Metrics: `sim_metrics_init`, `sim_metrics_reset`, `sim_metrics_update`, `sim_metrics_get_report`
+* Identification: `sim_rls_init`, `sim_rls_update`, `sim_rls_get_params`
+* Bridge: `sim_bridge_abi_version`
+
+## Minimal Example
+
+See [Simulation Guide](../docs/user/simulation.md) and `sim/test/test_sim_host.c`.

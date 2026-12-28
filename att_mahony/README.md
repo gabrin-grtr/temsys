@@ -1,18 +1,44 @@
 # `att_mahony`
 
-Mahony AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG measurements with proportional-integral gyroscope bias correction.
+## Summary
 
-## Specifications
+Mahony AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG sensors with PI gyroscope bias correction.
 
-* **Storage:** `att_mahony_storage_t`
-* **Shared math:** uses `att_quat_t`, `att_euler_t`, and conversion helpers from `core/include/att_math.h`
-* **Precision:** follows `temsys_real_t`
-* **Fallback:** `att_mahony_update_9dof()` falls back to 6-DOF when the magnetometer norm is near zero
+## Storage
 
-## Core API
+* Instance: `att_mahony_storage_t` (uses `temsys_real_t` and `core/include/att_math.h`)
 
-* `att_mahony_init`, `att_mahony_deinit`, `att_mahony_reset`: lifecycle management
-* `att_mahony_update_6dof`: advance one 6-DOF step
-* `att_mahony_update_9dof`: advance one 9-DOF step
-* `att_mahony_get_quaternion`, `att_mahony_get_euler_rad`, `att_mahony_get_euler_deg`: orientation getters
-* `att_mahony_get_fault_flags` and `att_mahony_clear_fault_flags`: sticky fault bitmask access
+## Parameters
+
+| Field | Unit | Domain | Default |
+| :--- | :--- | :--- | :--- |
+| `sample_period_s` | s | `> 0` | required |
+| `kp` | dimensionless | `>= 0` | `0` selects `1.0` |
+| `ki` | dimensionless | `>= 0` | `0` disables integral |
+
+## Constraints
+
+* Falls back to 6-DOF when magnetometer norm squared is at most `1e-12`.
+
+## Core Functions
+
+* Lifecycle: `att_mahony_init`, `att_mahony_deinit`, `att_mahony_reset`
+* Estimation: `att_mahony_update_6dof`, `att_mahony_update_9dof`
+* Outputs: `att_mahony_get_quaternion`, `att_mahony_get_euler_rad`, `att_mahony_get_euler_deg`
+* Faults: `att_mahony_get_fault_flags`, `att_mahony_clear_fault_flags`
+
+## Minimal Example
+
+```c
+#include "att_mahony.h"
+
+static att_mahony_storage_t storage;
+att_mahony_config_t cfg = ATT_MAHONY_CONFIG_DEFAULT(0.01f);
+att_mahony_handle_t ahrs = NULL;
+if (att_mahony_init(&storage, &cfg, &ahrs) == TEMSYS_OK) {
+    att_euler_t euler = {0};
+    att_mahony_update_6dof(ahrs, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+    att_mahony_get_euler_deg(ahrs, &euler);
+    att_mahony_deinit(ahrs);
+}
+```

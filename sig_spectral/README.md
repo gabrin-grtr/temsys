@@ -1,18 +1,41 @@
 # `sig_spectral`
 
-Goertzel single-tone detector and static radix-2 real FFT.
+## Summary
 
-## Specifications
+Provides a Goertzel single-tone detector and a static radix-2 real FFT.
 
-* **Goertzel storage:** `sig_spectral_goertzel_t`
-* **FFT storage:** `sig_spectral_rfft_t` and `SIG_SPECTRAL_RFFT_BUFFER_SIZE(n)` elements of type `temsys_real_t`
-* **FFT length:** power of 2, at least 4
-* **Safety:** non-finite checks honor `TEMSYS_ENABLE_SAFETY_CHECKS`
+## Storage
 
-## Core API
+* Goertzel: `sig_spectral_goertzel_t`
+* Real FFT: `sig_spectral_rfft_t` and `SIG_SPECTRAL_RFFT_BUFFER_SIZE(n)` elements of `temsys_real_t`
 
-* `sig_spectral_goertzel_init`, `sig_spectral_goertzel_reset`, `sig_spectral_goertzel_push`: accumulate samples over a block of length `block_size`
-* `sig_spectral_goertzel_get_power` and `sig_spectral_goertzel_get_magnitude`: read result after a block completes
-* `sig_spectral_rfft_init`: bind work buffer and optional Hann window
-* `sig_spectral_rfft_compute`: compute single-sided magnitude spectrum of length `n / 2 + 1`
-* `sig_spectral_rfft_peak_freq`: locate dominant peak bin excluding DC
+## Parameters
+
+| Field | Unit | Domain | Default |
+| :--- | :--- | :--- | :--- |
+| `target_freq_hz` | Hz | `[0, sample_rate_hz / 2)` | required |
+| `sample_rate_hz` | Hz | `> 0` | required |
+| `block_size` | samples | `> 0` | required |
+| `n` | samples | power of 2, `>= 4` | required |
+
+## Constraints
+
+* Goertzel results are available only after a full block completes.
+* `sig_spectral_rfft_peak_freq` excludes the DC bin at index 0.
+
+## Core Functions
+
+* Goertzel: `sig_spectral_goertzel_init`, `sig_spectral_goertzel_reset`, `sig_spectral_goertzel_push`, `sig_spectral_goertzel_get_power`, `sig_spectral_goertzel_get_magnitude`
+* Real FFT: `sig_spectral_rfft_init`, `sig_spectral_rfft_compute`, `sig_spectral_rfft_peak_freq`
+
+## Minimal Example
+
+```c
+#include "sig_spectral.h"
+
+sig_spectral_goertzel_t g;
+bool ready = false;
+if (sig_spectral_goertzel_init(&g, 50.0f, 1000.0f, 100u) == TEMSYS_OK) {
+    sig_spectral_goertzel_push(&g, 1.0f, &ready);
+}
+```

@@ -1,17 +1,47 @@
 # `ctrl_ramp`
 
+## Summary
+
 N-dimensional setpoint ramp limiter and trapezoidal profile generator.
 
-## Specifications
+## Storage
 
-* **Storage:** `ctrl_ramp_storage_t` and `CTRL_RAMP_BUFFER_SIZE(dim)` elements of type `temsys_real_t`
-* **Modes:** asymmetric linear ramp when `max_accel_per_s2 <= 0`, or trapezoidal profile when `max_accel_per_s2 > 0`
-* **Safety:** optional output bounds and non-finite input rejection
+* Instance: `ctrl_ramp_storage_t`
+* Working buffer: `CTRL_RAMP_BUFFER_SIZE(dim)` elements of `temsys_real_t`
 
-## Core API
+## Parameters
 
-* `ctrl_ramp_init`, `ctrl_ramp_deinit`, `ctrl_ramp_reset`: lifecycle management
-* `ctrl_ramp_set_value`: preload channel positions and zero velocities
-* `ctrl_ramp_process`: advance all channels toward targets
-* `ctrl_ramp_process_scalar`: single-channel variant for `dim == 1`
-* `ctrl_ramp_get_fault_flags` and `ctrl_ramp_clear_fault_flags`: sticky fault bitmask access
+| Field | Unit | Domain | Default |
+| :--- | :--- | :--- | :--- |
+| `dim` | channels | `> 0` | required |
+| `sample_period_s` | s | `> 0` | required |
+| `max_rise_rate_per_s` | `units/s` | `> 0` | required |
+| `max_fall_rate_per_s` | `units/s` | finite | defaults to `max_rise_rate_per_s` |
+| `max_accel_per_s2` | `units/s^2` | finite | `<= 0` selects linear ramp |
+| `out_min`, `out_max` | `units` | `max > min` or both `0` | unbounded |
+
+## Constraints
+
+* Rejects non-finite targets without modifying position or velocity when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
+
+## Core Functions
+
+* Lifecycle: `ctrl_ramp_init`, `ctrl_ramp_deinit`, `ctrl_ramp_reset`
+* Execution: `ctrl_ramp_process`, `ctrl_ramp_process_scalar`, `ctrl_ramp_set_value`
+* Faults: `ctrl_ramp_get_fault_flags`, `ctrl_ramp_clear_fault_flags`
+
+## Minimal Example
+
+```c
+#include "ctrl_ramp.h"
+
+static ctrl_ramp_storage_t storage;
+static temsys_real_t buf[CTRL_RAMP_BUFFER_SIZE(1)];
+ctrl_ramp_config_t cfg = { .dim = 1u, .sample_period_s = 0.01f, .max_rise_rate_per_s = 5.0f, .memory_buffer = buf };
+ctrl_ramp_handle_t ramp = NULL;
+if (ctrl_ramp_init(&storage, &cfg, &ramp) == TEMSYS_OK) {
+    temsys_real_t sp = 0.0f;
+    ctrl_ramp_process_scalar(ramp, 10.0f, &sp);
+    ctrl_ramp_deinit(ramp);
+}
+```

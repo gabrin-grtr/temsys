@@ -1,0 +1,39 @@
+PROJECT_NAME           = "Temsys"
+PROJECT_NUMBER         = "0.5.0"
+PROJECT_BRIEF          = "Signal conditioning, filtering, observation, attitude estimation, and control in C"
+OUTPUT_DIRECTORY       = build/doxygen
+CREATE_SUBDIRS         = NO
+OPTIMIZE_OUTPUT_FOR_C  = YES
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = NO
+JAVADOC_AUTOBRIEF      = YES
+INPUT                  = core/include \
+                         sig_utils/include \
+                         sig_spectral/include \
+                         flt_lpf/include \
+                         flt_ema/include \
+                         flt_abg/include \
+                         flt_median/include \
+                         flt_biquad/include \
+                         flt_notch/include \
+                         flt_complementary/include \
+                         flt_diff/include \
+                         obs_kalman/include \
+                         att_madgwick/include \
+                         att_mahony/include \
+                         ctrl_pid/include \
+                         ctrl_imc/include \
+                         ctrl_dtc/include \
+                         ctrl_onoff/include \
+                         ctrl_ramp/include \
+                         ctrl_leadlag/include \
+                         sim/include
+FILE_PATTERNS          = *.h
+RECURSIVE              = NO
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES

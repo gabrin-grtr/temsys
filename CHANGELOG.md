@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 * **BREAKING:** Standardized the 3–4 letter prefix registry by renaming `filter_lpf`, `filter_ema`, and `filter_abg` to `flt_lpf`, `flt_ema`, and `flt_abg`.
 * **BREAKING:** Migrated `att_madgwick` to `temsys_real_t` and shared `att_quat_t` / `att_euler_t` types from `core/include/att_math.h`.
 * **BREAKING:** Removed unused legacy `v0.1` status aliases (`*_status_t`, `*_OK`, `*_ERR_*`) and `flt_abg` typedef aliases (`flt_abg_*_nd_t`, `flt_abg_*_1d_t`).
+* Added decoupled documentation under `docs/user/` and `docs/dev/`, `Doxyfile`, `AGENTS.md`, `llms.txt`, and uniform module `README.md` sheets.
 * Removed duplicate module-level `LICENSE` and `.gitignore` files, standardized all `idf_component.yml` descriptions, and aligned code comments and module `README.md` files.
 * Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, and all `idf_component.yml` manifests to `0.5.0`.
 
