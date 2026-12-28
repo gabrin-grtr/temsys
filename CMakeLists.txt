@@ -6,6 +6,11 @@ if(DEFINED IDF_VER)
             "flt_lpf/src/flt_lpf.c"
             "flt_ema/src/flt_ema.c"
             "flt_abg/src/flt_abg.c"
+            "flt_median/src/flt_median.c"
+            "flt_biquad/src/flt_biquad.c"
+            "flt_notch/src/flt_notch.c"
+            "flt_complementary/src/flt_complementary.c"
+            "flt_diff/src/flt_diff.c"
             "att_madgwick/src/att_madgwick.c"
             "ctrl_pid/src/ctrl_pid.c"
             "ctrl_imc/src/ctrl_imc.c"
@@ -16,6 +21,11 @@ if(DEFINED IDF_VER)
             "flt_lpf/include"
             "flt_ema/include"
             "flt_abg/include"
+            "flt_median/include"
+            "flt_biquad/include"
+            "flt_notch/include"
+            "flt_complementary/include"
+            "flt_diff/include"
             "att_madgwick/include"
             "ctrl_pid/include"
             "ctrl_imc/include"
@@ -40,6 +50,11 @@ else()
     option(TEMSYS_BUILD_FLT_LPF "Build flt_lpf module" ON)
     option(TEMSYS_BUILD_FLT_EMA "Build flt_ema module" ON)
     option(TEMSYS_BUILD_FLT_ABG "Build flt_abg module" ON)
+    option(TEMSYS_BUILD_FLT_MEDIAN "Build flt_median module" ON)
+    option(TEMSYS_BUILD_FLT_BIQUAD "Build flt_biquad module" ON)
+    option(TEMSYS_BUILD_FLT_NOTCH "Build flt_notch module" ON)
+    option(TEMSYS_BUILD_FLT_COMPLEMENTARY "Build flt_complementary module" ON)
+    option(TEMSYS_BUILD_FLT_DIFF "Build flt_diff module" ON)
     option(TEMSYS_BUILD_ATT_MADGWICK "Build att_madgwick module" ON)
     option(TEMSYS_BUILD_CTRL_PID "Build ctrl_pid module" ON)
     option(TEMSYS_BUILD_CTRL_IMC "Build ctrl_imc module" ON)
@@ -101,6 +116,26 @@ else()
     if(TEMSYS_BUILD_FLT_ABG)
         add_subdirectory(flt_abg)
         target_link_libraries(temsys_all INTERFACE flt_abg)
+    endif()
+    if(TEMSYS_BUILD_FLT_MEDIAN)
+        add_subdirectory(flt_median)
+        target_link_libraries(temsys_all INTERFACE flt_median)
+    endif()
+    if(TEMSYS_BUILD_FLT_BIQUAD)
+        add_subdirectory(flt_biquad)
+        target_link_libraries(temsys_all INTERFACE flt_biquad)
+    endif()
+    if(TEMSYS_BUILD_FLT_NOTCH)
+        add_subdirectory(flt_notch)
+        target_link_libraries(temsys_all INTERFACE flt_notch)
+    endif()
+    if(TEMSYS_BUILD_FLT_COMPLEMENTARY)
+        add_subdirectory(flt_complementary)
+        target_link_libraries(temsys_all INTERFACE flt_complementary)
+    endif()
+    if(TEMSYS_BUILD_FLT_DIFF)
+        add_subdirectory(flt_diff)
+        target_link_libraries(temsys_all INTERFACE flt_diff)
     endif()
     if(TEMSYS_BUILD_ATT_MADGWICK)
         add_subdirectory(att_madgwick)
