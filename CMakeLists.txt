@@ -1,6 +1,8 @@
 if(DEFINED IDF_VER)
     idf_component_register(
         SRCS
+            "sig_utils/src/sig_utils.c"
+            "sig_spectral/src/sig_spectral.c"
             "flt_lpf/src/flt_lpf.c"
             "flt_ema/src/flt_ema.c"
             "flt_abg/src/flt_abg.c"
@@ -9,6 +11,8 @@ if(DEFINED IDF_VER)
             "ctrl_imc/src/ctrl_imc.c"
         INCLUDE_DIRS
             "core/include"
+            "sig_utils/include"
+            "sig_spectral/include"
             "flt_lpf/include"
             "flt_ema/include"
             "flt_abg/include"
@@ -31,6 +35,8 @@ else()
     option(TEMSYS_STRICT_WARNINGS "Enable strict compiler warnings" ON)
     option(TEMSYS_ENABLE_SANITIZERS "Enable ASan and UBSan on host builds" OFF)
 
+    option(TEMSYS_BUILD_SIG_UTILS "Build sig_utils module" ON)
+    option(TEMSYS_BUILD_SIG_SPECTRAL "Build sig_spectral module" ON)
     option(TEMSYS_BUILD_FLT_LPF "Build flt_lpf module" ON)
     option(TEMSYS_BUILD_FLT_EMA "Build flt_ema module" ON)
     option(TEMSYS_BUILD_FLT_ABG "Build flt_abg module" ON)
@@ -76,6 +82,14 @@ else()
     add_library(temsys::all ALIAS temsys_all)
     target_link_libraries(temsys_all INTERFACE temsys::core)
 
+    if(TEMSYS_BUILD_SIG_UTILS)
+        add_subdirectory(sig_utils)
+        target_link_libraries(temsys_all INTERFACE sig_utils)
+    endif()
+    if(TEMSYS_BUILD_SIG_SPECTRAL)
+        add_subdirectory(sig_spectral)
+        target_link_libraries(temsys_all INTERFACE sig_spectral)
+    endif()
     if(TEMSYS_BUILD_FLT_LPF)
         add_subdirectory(flt_lpf)
         target_link_libraries(temsys_all INTERFACE flt_lpf)
