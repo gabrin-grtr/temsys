@@ -20,7 +20,7 @@ int main(void)
     temsys_real_t y = 0.0f;
     for (int i = 0; i < 7; ++i) {
         assert(flt_median_process_scalar(flt, seq[i], &y) == TEMSYS_OK);
-        assert((float)TEMSYS_FABS(y - 10.0f) < 0.3f);
+        assert((float)TEMSYS_FABS(y - (temsys_real_t)10.0) < 0.3f);
     }
 
     assert(flt_median_process_scalar(flt, (temsys_real_t)NAN, &y) == TEMSYS_ERR_NON_FINITE);

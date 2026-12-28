@@ -1,0 +1,153 @@
+/**
+ * @file test_obs_ekf_host.c
+ * @brief Host unit and numerical stability tests for obs_ekf.
+ */
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include "obs_ekf.h"
+
+/* Nonlinear 2-state constant-velocity range tracker:
+ * x = [p, v], range measurement h(x) = sqrt(p^2 + height^2). */
+static temsys_status_t cv_predict_fn(const temsys_real_t *x,
+                                     const temsys_real_t *u,
+                                     temsys_real_t dt_s,
+                                     temsys_real_t *out_x_next,
+                                     temsys_real_t *out_f,
+                                     void *ctx)
+{
+    (void)u;
+    (void)ctx;
+    out_x_next[0] = x[0] + (x[1] * dt_s);
+    out_x_next[1] = x[1];
+    out_f[0] = (temsys_real_t)1.0;
+    out_f[1] = dt_s;
+    out_f[2] = (temsys_real_t)0.0;
+    out_f[3] = (temsys_real_t)1.0;
+    return TEMSYS_OK;
+}
+
+static temsys_status_t range_meas_fn(const temsys_real_t *x,
+                                     temsys_real_t *out_h,
+                                     temsys_real_t *out_h_row,
+                                     void *ctx)
+{
+    const temsys_real_t height = *(const temsys_real_t *)ctx;
+    const temsys_real_t r = TEMSYS_SQRT((x[0] * x[0]) + (height * height));
+    *out_h = r;
+    out_h_row[0] = x[0] / r;
+    out_h_row[1] = (temsys_real_t)0.0;
+    return TEMSYS_OK;
+}
+
+static void test_nonlinear_range_tracking_and_gating(void)
+{
+    const temsys_real_t dt = (temsys_real_t)0.05;
+    temsys_real_t height = (temsys_real_t)10.0;
+    const temsys_real_t q_std[2] = { (temsys_real_t)0.05, (temsys_real_t)0.2 };
+    const temsys_real_t init_std[2] = { (temsys_real_t)5.0, (temsys_real_t)2.0 };
+
+    obs_ekf_storage_t storage;
+    obs_ekf_handle_t ekf = NULL;
+    obs_ekf_config_t cfg = {
+        .dim = 2u,
+        .predict_fn = cv_predict_fn,
+        .user_ctx = NULL,
+        .process_noise_std = q_std,
+        .initial_std = init_std,
+        .gate_sigma = (temsys_real_t)5.0
+    };
+
+    assert(obs_ekf_init(&storage, &cfg, &ekf) == TEMSYS_OK);
+    const temsys_real_t x0[2] = { (temsys_real_t)5.0, (temsys_real_t)0.0 };
+    assert(obs_ekf_set_state(ekf, x0) == TEMSYS_OK);
+
+    /* True trajectory: p(t) = 5 + 2*t */
+    for (int k = 1; k <= 120; ++k) {
+        const temsys_real_t t = (temsys_real_t)k * dt;
+        const temsys_real_t p_true = (temsys_real_t)5.0 + ((temsys_real_t)2.0 * t);
+        const temsys_real_t z = TEMSYS_SQRT((p_true * p_true) + (height * height));
+        assert(obs_ekf_predict(ekf, NULL, dt) == TEMSYS_OK);
+        assert(obs_ekf_update_scalar(ekf, z, (temsys_real_t)0.05, range_meas_fn, &height) == TEMSYS_OK);
+    }
+
+    temsys_real_t est[2] = { 0 };
+    assert(obs_ekf_get_state(ekf, est) == TEMSYS_OK);
+    const temsys_real_t expected_p = (temsys_real_t)5.0 + ((temsys_real_t)2.0 * (temsys_real_t)120.0 * dt);
+    assert(TEMSYS_FABS(est[0] - expected_p) < (temsys_real_t)0.2);
+    assert(TEMSYS_FABS(est[1] - (temsys_real_t)2.0) < (temsys_real_t)0.2);
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    /* Outlier rejected by innovation gating without mutating state */
+    assert(obs_ekf_update_scalar(ekf, (temsys_real_t)500.0, (temsys_real_t)0.05, range_meas_fn, &height) ==
+           TEMSYS_ERR_FAULT_ACTIVE);
+    temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
+    assert(obs_ekf_get_fault_flags(ekf, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
+    temsys_real_t after[2] = { 0 };
+    assert(obs_ekf_get_state(ekf, after) == TEMSYS_OK);
+    assert(TEMSYS_FABS(after[0] - est[0]) < (temsys_real_t)1e-6);
+#endif
+
+    assert(obs_ekf_deinit(ekf) == TEMSYS_OK);
+    printf("[PASS] test_nonlinear_range_tracking_and_gating (p=%.3f vs %.3f, v=%.3f)\n",
+           (double)est[0], (double)expected_p, (double)est[1]);
+}
+
+static void test_ill_conditioned_float32_stability(void)
+{
+    /* Extreme conditioning: P0 = 1e6 (std = 1e3), R = 1e-4 (std = 1e-2) over 5000 steps. */
+    const temsys_real_t dt = (temsys_real_t)0.01;
+    temsys_real_t height = (temsys_real_t)2.0;
+
+    obs_ekf_storage_t storage;
+    obs_ekf_handle_t ekf = NULL;
+    obs_ekf_config_t cfg = {
+        .dim = 2u,
+        .predict_fn = cv_predict_fn,
+        .process_noise_std_scalar = (temsys_real_t)1e-3,
+        .initial_std_scalar = (temsys_real_t)1e3,
+        .gate_sigma = (temsys_real_t)0.0
+    };
+    assert(obs_ekf_init(&storage, &cfg, &ekf) == TEMSYS_OK);
+    const temsys_real_t x0[2] = { (temsys_real_t)1.0, (temsys_real_t)0.0 };
+    assert(obs_ekf_set_state(ekf, x0) == TEMSYS_OK);
+
+    for (int k = 0; k < 5000; ++k) {
+        const temsys_real_t z = TEMSYS_SQRT(((temsys_real_t)3.0 * (temsys_real_t)3.0) + (height * height));
+        assert(obs_ekf_predict(ekf, NULL, dt) == TEMSYS_OK);
+        assert(obs_ekf_update_scalar(ekf, z, (temsys_real_t)1e-2, range_meas_fn, &height) == TEMSYS_OK);
+    }
+
+    temsys_real_t p[4] = { 0 };
+    assert(obs_ekf_get_covariance(ekf, p) == TEMSYS_OK);
+    /* Symmetry and positive semi-definiteness must hold: P00 >= 0, P11 >= 0, det(P) >= 0. */
+    assert(TEMSYS_ISFINITE(p[0]) && TEMSYS_ISFINITE(p[3]));
+    assert(p[0] >= (temsys_real_t)0.0 && p[3] >= (temsys_real_t)0.0);
+    assert(TEMSYS_FABS(p[1] - p[2]) < (temsys_real_t)1e-6);
+    assert(((p[0] * p[3]) - (p[1] * p[2])) >= (temsys_real_t)-1e-9);
+
+    temsys_real_t est[2] = { 0 };
+    assert(obs_ekf_get_state(ekf, est) == TEMSYS_OK);
+    assert(TEMSYS_FABS(est[0] - (temsys_real_t)3.0) < (temsys_real_t)0.05);
+    assert(obs_ekf_deinit(ekf) == TEMSYS_OK);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+    obs_ekf_handle_t dyn = NULL;
+    assert(obs_ekf_create(&cfg, &dyn) == TEMSYS_OK);
+    assert(obs_ekf_destroy(dyn) == TEMSYS_OK);
+#endif
+
+    printf("[PASS] test_ill_conditioned_float32_stability (p00=%.3e, p11=%.3e, est=%.4f)\n",
+           (double)p[0], (double)p[3], (double)est[0]);
+}
+
+int main(void)
+{
+    printf("--- Running Host Tests for obs_ekf ---\n");
+    test_nonlinear_range_tracking_and_gating();
+    test_ill_conditioned_float32_stability();
+    printf("--- All obs_ekf host tests passed! ---\n");
+    return 0;
+}

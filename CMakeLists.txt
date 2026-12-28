@@ -12,6 +12,7 @@ if(DEFINED IDF_VER)
             "flt_complementary/src/flt_complementary.c"
             "flt_diff/src/flt_diff.c"
             "obs_kalman/src/obs_kalman.c"
+            "obs_ekf/src/obs_ekf.c"
             "att_madgwick/src/att_madgwick.c"
             "att_mahony/src/att_mahony.c"
             "ctrl_pid/src/ctrl_pid.c"
@@ -34,6 +35,7 @@ if(DEFINED IDF_VER)
             "flt_complementary/include"
             "flt_diff/include"
             "obs_kalman/include"
+            "obs_ekf/include"
             "att_madgwick/include"
             "att_mahony/include"
             "ctrl_pid/include"
@@ -46,7 +48,7 @@ if(DEFINED IDF_VER)
     )
 else()
     cmake_minimum_required(VERSION 3.16)
-    project(temsys VERSION 0.6.0 LANGUAGES C)
+    project(temsys VERSION 0.7.0 LANGUAGES C)
 
     option(BUILD_TESTING "Build host unit tests" ON)
     option(TEMSYS_BUILD_SIM "Build simulation and SIL evaluation module" ON)
@@ -70,6 +72,7 @@ else()
     option(TEMSYS_BUILD_FLT_COMPLEMENTARY "Build flt_complementary module" ON)
     option(TEMSYS_BUILD_FLT_DIFF "Build flt_diff module" ON)
     option(TEMSYS_BUILD_OBS_KALMAN "Build obs_kalman module" ON)
+    option(TEMSYS_BUILD_OBS_EKF "Build obs_ekf module" ON)
     option(TEMSYS_BUILD_ATT_MADGWICK "Build att_madgwick module" ON)
     option(TEMSYS_BUILD_ATT_MAHONY "Build att_mahony module" ON)
     option(TEMSYS_BUILD_CTRL_PID "Build ctrl_pid module" ON)
@@ -82,7 +85,7 @@ else()
 
     if(TEMSYS_STRICT_WARNINGS)
         if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-            add_compile_options(-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion)
+            add_compile_options(-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes)
         endif()
     endif()
 
@@ -161,6 +164,10 @@ else()
     if(TEMSYS_BUILD_OBS_KALMAN)
         add_subdirectory(obs_kalman)
         target_link_libraries(temsys_all INTERFACE obs_kalman)
+    endif()
+    if(TEMSYS_BUILD_OBS_EKF)
+        add_subdirectory(obs_ekf)
+        target_link_libraries(temsys_all INTERFACE obs_ekf)
     endif()
     if(TEMSYS_BUILD_ATT_MADGWICK)
         add_subdirectory(att_madgwick)

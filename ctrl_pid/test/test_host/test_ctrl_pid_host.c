@@ -70,18 +70,18 @@ static void test_anti_windup_clamping_scalar(void)
     temsys_real_t u = 0.0f;
     for (int i = 0; i < 500; ++i) {
         assert(ctrl_pid_process_scalar(pid, 1000.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-        assert(u <= 50.0f);
+        assert(u <= (temsys_real_t)50.0);
     }
 
     temsys_real_t integral = 0.0f;
     bool saturated = false;
     assert(ctrl_pid_get_integral(pid, 0, &integral) == TEMSYS_OK);
     assert(ctrl_pid_is_saturated(pid, 0, &saturated) == TEMSYS_OK);
-    assert(integral <= 50.0f);
+    assert(integral <= (temsys_real_t)50.0);
     assert(saturated == true);
 
     assert(ctrl_pid_process_scalar(pid, -1000.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-    assert(u <= 50.0f);
+    assert(u <= (temsys_real_t)50.0);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
     printf("[PASS] test_anti_windup_clamping_scalar\n");
@@ -111,14 +111,14 @@ static void test_multidimensional_3d_control(void)
     temsys_real_t u[3] = { 0 };
 
     assert(ctrl_pid_process(pid, sp, meas, NULL, NULL, u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u[0] - 20.0f) < 0.05f);
-    assert((float)TEMSYS_FABS(u[1] - 40.0f) < 0.05f);
-    assert((float)TEMSYS_FABS(u[2] - 60.0f) < 0.05f);
+    assert((float)TEMSYS_FABS(u[0] - (temsys_real_t)20.0) < 0.05f);
+    assert((float)TEMSYS_FABS(u[1] - (temsys_real_t)40.0) < 0.05f);
+    assert((float)TEMSYS_FABS(u[2] - (temsys_real_t)60.0) < 0.05f);
 
     assert(ctrl_pid_process(pid, sp, meas, NULL, NULL, u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u[0] - 20.1f) < 0.05f);
-    assert((float)TEMSYS_FABS(u[1] - 40.2f) < 0.05f);
-    assert((float)TEMSYS_FABS(u[2] - 60.3f) < 0.05f);
+    assert((float)TEMSYS_FABS(u[0] - (temsys_real_t)20.1) < 0.05f);
+    assert((float)TEMSYS_FABS(u[1] - (temsys_real_t)40.2) < 0.05f);
+    assert((float)TEMSYS_FABS(u[2] - (temsys_real_t)60.3) < 0.05f);
 
     temsys_real_t last_u2 = 0.0f;
     assert(ctrl_pid_get_last_output(pid, 2, &last_u2) == TEMSYS_OK);
@@ -158,13 +158,13 @@ static void test_multidimensional_distinct_parameters(void)
     temsys_real_t u[3] = { 0 };
 
     assert(ctrl_pid_process(pid, sp, meas, NULL, NULL, u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u[0] - 10.0f) < 1e-4f);
-    assert((float)TEMSYS_FABS(u[1] - 50.0f) < 1e-4f);
-    assert((float)TEMSYS_FABS(u[2] - 100.0f) < 1e-4f);
+    assert((float)TEMSYS_FABS(u[0] - (temsys_real_t)10.0) < 1e-4f);
+    assert((float)TEMSYS_FABS(u[1] - (temsys_real_t)50.0) < 1e-4f);
+    assert((float)TEMSYS_FABS(u[2] - (temsys_real_t)100.0) < 1e-4f);
 
     assert(ctrl_pid_set_gains_channel(pid, 0, 2.0f, 0.0f, 0.0f) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(pid->kp[0] - 2.0f) < 1e-6f);
-    assert((float)TEMSYS_FABS(pid->kp[1] - 5.0f) < 1e-6f);
+    assert((float)TEMSYS_FABS(pid->kp[0] - (temsys_real_t)2.0) < 1e-6f);
+    assert((float)TEMSYS_FABS(pid->kp[1] - (temsys_real_t)5.0) < 1e-6f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
     printf("[PASS] test_multidimensional_distinct_parameters\n");
@@ -192,24 +192,24 @@ static void test_safety_and_rate_limiter(void)
 
     temsys_real_t u = 0.0f;
     assert(ctrl_pid_process_scalar(pid, 1.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u - 10.0f) < 1e-4f);
+    assert((float)TEMSYS_FABS(u - (temsys_real_t)10.0) < 1e-4f);
 
     /* Slew-rate limit clamps delta to +5.0 per step. */
     assert(ctrl_pid_process_scalar(pid, 10.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u - 15.0f) < 1e-4f);
+    assert((float)TEMSYS_FABS(u - (temsys_real_t)15.0) < 1e-4f);
 
     temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
     assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_RATE_LIMITED) != 0u);
 
     assert(ctrl_pid_process_scalar(pid, 10.0f, NAN, 0.0f, NULL, &u) == TEMSYS_ERR_NON_FINITE);
-    assert((float)TEMSYS_FABS(u - (-1.0f)) < 1e-6f);
+    assert((float)TEMSYS_FABS(u - (-(temsys_real_t)1.0)) < 1e-6f);
     assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
 
     assert(ctrl_pid_enter_safe_state(pid) == TEMSYS_OK);
     assert(ctrl_pid_process_scalar(pid, 5.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_ERR_FAULT_ACTIVE);
-    assert((float)TEMSYS_FABS(u - (-1.0f)) < 1e-6f);
+    assert((float)TEMSYS_FABS(u - (-(temsys_real_t)1.0)) < 1e-6f);
 
     assert(ctrl_pid_clear_safe_state(pid) == TEMSYS_OK);
     assert(ctrl_pid_clear_fault_flags(pid) == TEMSYS_OK);
@@ -238,7 +238,7 @@ static void test_optional_dynamic_create(void)
     assert(ctrl_pid_create(&config, &pid) == TEMSYS_OK);
     temsys_real_t u = 0.0f;
     assert(ctrl_pid_process_scalar(pid, 3.0f, 1.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u - 2.0f) < 1e-5f);
+    assert((float)TEMSYS_FABS(u - (temsys_real_t)2.0) < 1e-5f);
     assert(ctrl_pid_destroy(pid) == TEMSYS_OK);
     printf("[PASS] test_optional_dynamic_create\n");
 }
@@ -255,7 +255,7 @@ static void test_minimal_default_config(void)
 
     temsys_real_t u = 0.0f;
     assert(ctrl_pid_process_scalar(pid, 1000.0f, 0.0f, 0.0f, NULL, &u) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(u - 2000.0f) < 1e-3f);
+    assert((float)TEMSYS_FABS(u - (temsys_real_t)2000.0) < 1e-3f);
 
     bool sat = true;
     assert(ctrl_pid_is_saturated(pid, 0, &sat) == TEMSYS_OK);
@@ -292,11 +292,11 @@ static void test_integral_limits(void)
 
     temsys_real_t integ = 0.0f;
     assert(ctrl_pid_get_integral(pid, 0, &integ) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(integ - 4.0f) < 1e-5f);
+    assert((float)TEMSYS_FABS(integ - (temsys_real_t)4.0) < 1e-5f);
 
     assert(ctrl_pid_set_integral_limits(pid, -2.0f, 2.0f) == TEMSYS_OK);
     assert(ctrl_pid_get_integral(pid, 0, &integ) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(integ - 2.0f) < 1e-5f);
+    assert((float)TEMSYS_FABS(integ - (temsys_real_t)2.0) < 1e-5f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
     printf("[PASS] test_integral_limits\n");
@@ -372,7 +372,7 @@ static void test_stale_and_range_faults(void)
     assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_OK);
     assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_OK);
     assert(ctrl_pid_process_scalar(pid, 1.0f, 2.0f, 0.0f, NULL, &u) == TEMSYS_ERR_FAULT_ACTIVE);
-    assert((float)TEMSYS_FABS(u - (-1.5f)) < 1e-5f);
+    assert((float)TEMSYS_FABS(u - (-(temsys_real_t)1.5)) < 1e-5f);
 
     temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
     assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
@@ -385,7 +385,7 @@ static void test_stale_and_range_faults(void)
 
     /* Out-of-range measurement. */
     assert(ctrl_pid_process_scalar(pid, 1.0f, 9.0f, 0.0f, NULL, &u) == TEMSYS_ERR_FAULT_ACTIVE);
-    assert((float)TEMSYS_FABS(u - (-1.5f)) < 1e-5f);
+    assert((float)TEMSYS_FABS(u - (-(temsys_real_t)1.5)) < 1e-5f);
     assert(ctrl_pid_get_fault_flags(pid, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
     assert((flags & TEMSYS_FAULT_SAFE_STATE) != 0u);

@@ -90,7 +90,7 @@ static void test_multidimensional_2d_simulation(void)
     assert(fabsf((float)(y[1] - sp[1])) < 0.05f);
 
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_2d_simulation (y0=%.3f, y1=%.3f)\n", y[0], y[1]);
+    printf("[PASS] test_multidimensional_2d_simulation (y0=%.3f, y1=%.3f)\n", (double)y[0], (double)y[1]);
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -140,7 +140,7 @@ static void test_safety_and_defaults(void)
 
     temsys_real_t u = 0.0f;
     assert(ctrl_imc_process_scalar(imc, 1.0f, 0.0f, &u) == TEMSYS_OK);
-    assert(u > 0.0f);
+    assert(u > (temsys_real_t)0.0);
 
     assert(ctrl_imc_process_scalar(imc, 1.0f, (temsys_real_t)NAN, &u) == TEMSYS_ERR_NON_FINITE);
     assert(fabsf((float)u) < 1e-6f);
@@ -188,8 +188,8 @@ static void test_bumpless_tuning_and_faults(void)
     assert(ctrl_imc_get_gains(imc, 0, &k1_before, &k2_before) == TEMSYS_OK);
     assert(ctrl_imc_set_control_time_constant(imc, 0.1f) == TEMSYS_OK);
     assert(ctrl_imc_get_gains(imc, 0, &k1_after, &k2_after) == TEMSYS_OK);
-    assert(fabsf((float)(k1_after - 2.0f * k1_before)) < 1e-4f);
-    assert(fabsf((float)(k2_after - 2.0f * k2_before)) < 1e-4f);
+    assert(fabsf((float)(k1_after - (temsys_real_t)2.0 * k1_before)) < 1e-4f);
+    assert(fabsf((float)(k2_after - (temsys_real_t)2.0 * k2_before)) < 1e-4f);
 
     /* Bumpless transfer: MANUAL -> track -> AUTO. */
     assert(ctrl_imc_set_mode(imc, CTRL_IMC_MODE_MANUAL) == TEMSYS_OK);
@@ -213,7 +213,7 @@ static void test_bumpless_tuning_and_faults(void)
     /* Stale sample triggers auto-safe state on the 3rd consecutive repeat after track_output. */
     assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_OK);
     assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_ERR_FAULT_ACTIVE);
-    assert(fabsf((float)(u - 0.5f)) < 1e-5f);
+    assert(fabsf((float)(u - (temsys_real_t)0.5)) < 1e-5f);
 
     temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
     assert(ctrl_imc_get_fault_flags(imc, &flags) == TEMSYS_OK);

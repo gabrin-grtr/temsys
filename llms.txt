@@ -21,7 +21,8 @@
 - [flt_notch/include/flt_notch.h](flt_notch/include/flt_notch.h): Biquad notch filter (`FLT_NOTCH_BUFFER_SIZE`)
 - [flt_complementary/include/flt_complementary.h](flt_complementary/include/flt_complementary.h): Two-source complementary filter (`FLT_COMPLEMENTARY_BUFFER_SIZE`)
 - [flt_diff/include/flt_diff.h](flt_diff/include/flt_diff.h): Filtered differentiator (`FLT_DIFF_BUFFER_SIZE`)
-- [obs_kalman/include/obs_kalman.h](obs_kalman/include/obs_kalman.h): Linear Kalman observer for 1D, CV, and CA models
+- [obs_kalman/include/obs_kalman.h](obs_kalman/include/obs_kalman.h): Linear Kalman observer for 1D, CV, and CA models with optional delayed fusion (`OBS_KALMAN_HISTORY_BUFFER_SIZE`)
+- [obs_ekf/include/obs_ekf.h](obs_ekf/include/obs_ekf.h): Square-root Extended Kalman Filter for nonlinear state estimation up to 6 states
 - [att_madgwick/include/att_madgwick.h](att_madgwick/include/att_madgwick.h): Madgwick 6-DOF and 9-DOF AHRS estimator
 - [att_mahony/include/att_mahony.h](att_mahony/include/att_mahony.h): Mahony 6-DOF and 9-DOF AHRS estimator
 - [ctrl_pid/include/ctrl_pid.h](ctrl_pid/include/ctrl_pid.h): Parallel PID controller (`CTRL_PID_BUFFER_SIZE`)

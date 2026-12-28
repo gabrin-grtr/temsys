@@ -25,7 +25,7 @@ int main(void)
     for (int i = 0; i < 60; ++i) {
         assert(flt_biquad_process_scalar(flt_fo, 5.0f, &y) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(y - 5.0f) < 1e-3f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)5.0) < 1e-3f);
     assert(flt_biquad_deinit(flt_fo) == TEMSYS_OK);
 
     /* Two-section unity-gain low-pass response to DC input. */
@@ -43,7 +43,7 @@ int main(void)
     for (int i = 0; i < 100; ++i) {
         assert(flt_biquad_process_scalar(flt_sos, 3.0f, &y) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(y - 3.0f) < 1e-2f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)3.0) < 1e-2f);
     assert(flt_biquad_process_scalar(flt_sos, (temsys_real_t)NAN, &y) == TEMSYS_ERR_NON_FINITE);
     assert(flt_biquad_deinit(flt_sos) == TEMSYS_OK);
     printf("[PASS] test_flt_biquad_host\n");

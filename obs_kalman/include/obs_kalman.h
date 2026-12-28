@@ -17,6 +17,8 @@ extern "C" {
 
 #define OBS_KALMAN_MAX_DIM       3u
 #define OBS_KALMAN_STORAGE_BYTES 256u
+/* Number of temsys_real_t elements required in config->history_buffer. */
+#define OBS_KALMAN_HISTORY_BUFFER_SIZE(history_len) ((history_len) * 16u)
 
 typedef struct {
     union {
@@ -34,10 +36,12 @@ typedef enum {
 } obs_kalman_model_t;
 
 typedef struct {
-    obs_kalman_model_t model;     /**< State transition model */
-    temsys_real_t process_noise;  /**< Process noise intensity [meas²/s] (1D), [meas²/s³] (CV), or [meas²/s⁵] (CA) */
-    temsys_real_t initial_cov;    /**< Initial diagonal covariance scalar ([meas²] for position; shared across P diagonal in CV/CA). Zero selects 1.0 */
-    temsys_real_t gate_sigma;     /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
+    obs_kalman_model_t model;      /**< State transition model */
+    temsys_real_t process_noise;   /**< Process noise intensity [meas²/s] (1D), [meas²/s³] (CV), or [meas²/s⁵] (CA) */
+    temsys_real_t initial_cov;     /**< Initial diagonal covariance scalar ([meas²] for position; shared across P diagonal in CV/CA). Zero selects 1.0 */
+    temsys_real_t gate_sigma;      /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
+    size_t history_len;            /**< Optional history capacity in recorded steps for delayed updates [samples]. Zero disables */
+    temsys_real_t *history_buffer; /**< Caller-owned buffer of OBS_KALMAN_HISTORY_BUFFER_SIZE(history_len) elements; NULL when history_len == 0 */
 } obs_kalman_config_t;
 
 typedef struct obs_kalman_t *obs_kalman_handle_t;
@@ -81,6 +85,19 @@ temsys_status_t obs_kalman_update_state(obs_kalman_handle_t obs,
                                         size_t state_index,
                                         temsys_real_t measurement,
                                         temsys_real_t meas_var_r);
+
+/**
+ * @brief Apply a delayed scalar measurement by rewinding to the closest stored snapshot and re-propagating.
+ *
+ * Requires history_len > 0 when delay_s > 0. Returns TEMSYS_ERR_NOT_SUPPORTED
+ * when history is disabled, or TEMSYS_ERR_FAULT_ACTIVE if delay_s exceeds the
+ * buffered time span or innovation gating rejects the measurement.
+ */
+temsys_status_t obs_kalman_update_delayed(obs_kalman_handle_t obs,
+                                          size_t state_index,
+                                          temsys_real_t measurement,
+                                          temsys_real_t meas_var_r,
+                                          temsys_real_t delay_s);
 
 #ifdef __cplusplus
 }

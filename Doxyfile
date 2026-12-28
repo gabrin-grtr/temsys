@@ -1,5 +1,5 @@
 PROJECT_NAME           = "Temsys"
-PROJECT_NUMBER         = "0.6.0"
+PROJECT_NUMBER         = "0.7.0"
 PROJECT_BRIEF          = "Signal conditioning, filtering, observation, attitude estimation, and control in C"
 OUTPUT_DIRECTORY       = build/doxygen
 CREATE_SUBDIRS         = NO
@@ -19,6 +19,7 @@ INPUT                  = core/include \
                          flt_complementary/include \
                          flt_diff/include \
                          obs_kalman/include \
+                         obs_ekf/include \
                          att_madgwick/include \
                          att_mahony/include \
                          ctrl_pid/include \
@@ -27,6 +28,7 @@ INPUT                  = core/include \
                          ctrl_onoff/include \
                          ctrl_ramp/include \
                          ctrl_leadlag/include \
+                         ctrl_autotune/include \
                          sim/include
 FILE_PATTERNS          = *.h
 RECURSIVE              = NO

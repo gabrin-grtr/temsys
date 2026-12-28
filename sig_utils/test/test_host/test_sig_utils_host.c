@@ -10,10 +10,10 @@
 
 static void test_conditioning_and_unwrap(void)
 {
-    assert((float)TEMSYS_FABS(sig_utils_clamp(15.0f, -10.0f, 10.0f) - 10.0f) < 1e-6f);
+    assert((float)TEMSYS_FABS(sig_utils_clamp((temsys_real_t)15.0, -(temsys_real_t)10.0, (temsys_real_t)10.0) - (temsys_real_t)10.0) < 1e-6f);
     assert((float)TEMSYS_FABS(sig_utils_deadzone(0.4f, 0.5f)) < 1e-6f);
-    assert((float)TEMSYS_FABS(sig_utils_deadzone(1.5f, 0.5f) - 1.0f) < 1e-6f);
-    assert((float)TEMSYS_FABS(sig_utils_deadzone(-1.5f, 0.5f) - (-1.0f)) < 1e-6f);
+    assert((float)TEMSYS_FABS(sig_utils_deadzone((temsys_real_t)1.5, (temsys_real_t)0.5) - (temsys_real_t)1.0) < 1e-6f);
+    assert((float)TEMSYS_FABS(sig_utils_deadzone(-(temsys_real_t)1.5, (temsys_real_t)0.5) - (-(temsys_real_t)1.0)) < 1e-6f);
     assert(sig_utils_hysteresis_step(1.2f, 0.5f, 1.0f, false) == true);
     assert(sig_utils_hysteresis_step(0.7f, 0.5f, 1.0f, true) == true);
     assert(sig_utils_hysteresis_step(0.4f, 0.5f, 1.0f, true) == false);
@@ -25,7 +25,7 @@ static void test_conditioning_and_unwrap(void)
     for (int i = 0; i < 4; ++i) {
         assert(sig_utils_unwrap_step(&u, wrapped[i], &out) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(out - (TEMSYS_TWO_PI - 2.7f)) < 1e-4f);
+    assert((float)TEMSYS_FABS(out - (TEMSYS_TWO_PI - (temsys_real_t)2.7)) < 1e-4f);
     assert(sig_utils_unwrap_step(&u, (temsys_real_t)NAN, &out) == TEMSYS_ERR_NON_FINITE);
     printf("[PASS] test_conditioning_and_unwrap\n");
 }
@@ -41,10 +41,10 @@ static void test_stats_and_cusum(void)
     sig_utils_stats_summary_t sum;
     assert(sig_utils_stats_get(&s, &sum) == TEMSYS_OK);
     assert(sum.count == 4u);
-    assert((float)TEMSYS_FABS(sum.mean - 4.0f) < 1e-5f);
-    assert((float)TEMSYS_FABS(sum.variance - (8.0f / 3.0f)) < 1e-4f);
-    assert((float)TEMSYS_FABS(sum.min_val - 2.0f) < 1e-5f);
-    assert((float)TEMSYS_FABS(sum.max_val - 6.0f) < 1e-5f);
+    assert((float)TEMSYS_FABS(sum.mean - (temsys_real_t)4.0) < 1e-5f);
+    assert((float)TEMSYS_FABS(sum.variance - ((temsys_real_t)8.0 / (temsys_real_t)3.0)) < 1e-4f);
+    assert((float)TEMSYS_FABS(sum.min_val - (temsys_real_t)2.0) < 1e-5f);
+    assert((float)TEMSYS_FABS(sum.max_val - (temsys_real_t)6.0) < 1e-5f);
 
     sig_utils_cusum_t c;
     assert(sig_utils_cusum_init(&c, 0.0f, 0.2f, 2.0f) == TEMSYS_OK);
@@ -77,7 +77,7 @@ static void test_voter_and_iq(void)
     temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
 
     assert(sig_utils_vote(&cfg, vals, vars, 3u, &voted, &flags) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(voted - 10.1f) < 1e-4f);
+    assert((float)TEMSYS_FABS(voted - (temsys_real_t)10.1) < 1e-4f);
     assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
 
     /* Instantaneous frequency from rotating I/Q vector at 10 Hz. */
@@ -89,10 +89,10 @@ static void test_voter_and_iq(void)
         const temsys_real_t ph = TEMSYS_TWO_PI * (temsys_real_t)10.0 * ((temsys_real_t)k * dt);
         const temsys_real_t iv = TEMSYS_COS(ph);
         const temsys_real_t qv = TEMSYS_SIN(ph);
-        assert((float)TEMSYS_FABS(sig_utils_envelope(iv, qv) - 1.0f) < 1e-5f);
+        assert((float)TEMSYS_FABS(sig_utils_envelope(iv, qv) - (temsys_real_t)1.0) < 1e-5f);
         assert(sig_utils_inst_freq_step(&u, iv, qv, dt, &freq) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(freq - 10.0f) < 1e-3f);
+    assert((float)TEMSYS_FABS(freq - (temsys_real_t)10.0) < 1e-3f);
     printf("[PASS] test_voter_and_iq\n");
 }
 

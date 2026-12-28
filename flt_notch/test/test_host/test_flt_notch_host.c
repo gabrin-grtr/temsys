@@ -36,7 +36,7 @@ int main(void)
     for (int k = 0; k < 300; ++k) {
         assert(flt_notch_process_scalar(flt, 2.5f, &y_dc) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(y_dc - 2.5f) < 1e-2f);
+    assert((float)TEMSYS_FABS(y_dc - (temsys_real_t)2.5) < 1e-2f);
     assert(flt_notch_deinit(flt) == TEMSYS_OK);
     printf("[PASS] test_flt_notch_host (60Hz residual=%.4f)\n", (double)max_notch_out);
     return 0;

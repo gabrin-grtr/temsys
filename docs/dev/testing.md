@@ -22,7 +22,8 @@ ctest --test-dir build -R test_<module>_host --output-on-failure
 
 `.github/workflows/ci.yml` runs these configurations:
 
-1. Static float build with `TEMSYS_BUILD_SIM=ON` and sanitizers enabled.
-2. Dynamic double build with `TEMSYS_BUILD_SIM=ON` and sanitizers enabled.
-3. Stripped build with `TEMSYS_ENABLE_SAFETY_CHECKS=OFF`, `TEMSYS_ENABLE_DIAGNOSTICS=OFF`, and `TEMSYS_ENABLE_LTO=ON`.
-4. Doxygen generation (`doxygen Doxyfile`).
+1. Static float build with `TEMSYS_BUILD_SIM=ON`, strict warnings (including `-Wdouble-promotion` and `-Wstrict-prototypes`), and sanitizers enabled.
+2. Dynamic double build with `TEMSYS_BUILD_SIM=ON`, strict warnings, and sanitizers enabled.
+3. Stripped build with `TEMSYS_ENABLE_SAFETY_CHECKS=OFF`, `TEMSYS_ENABLE_DIAGNOSTICS=OFF`, and `TEMSYS_ENABLE_LTO=ON`, plus an automated `nm -u` symbol check verifying zero heap allocation references (`malloc`, `calloc`, `realloc`, `free`) in static module archives.
+4. Static analysis with `cppcheck` (`warning`, `performance`, and `portability` checks under C99).
+5. Doxygen generation (`doxygen Doxyfile`).

@@ -73,7 +73,7 @@ static void test_multidimensional_3d_tracking(void)
 
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
     printf("[PASS] test_multidimensional_3d_tracking (acc_x=%.3f, acc_y=%.3f, acc_z=%.3f)\n",
-           acc[0], acc[1], acc[2]);
+           (double)acc[0], (double)acc[1], (double)acc[2]);
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -150,7 +150,7 @@ static void test_scalar_tracking_and_safety(void)
 
     assert(fabsf((float)(out_scalar.acceleration - true_acc)) < 0.2f);
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_scalar_tracking_and_safety (acc=%.3f)\n", out_scalar.acceleration);
+    printf("[PASS] test_scalar_tracking_and_safety (acc=%.3f)\n", (double)out_scalar.acceleration);
 }
 
 static void test_partial_optional_outputs(void)

@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-28
+
+### Added
+
+* `obs_ekf`: square-root Extended Kalman Filter up to six states using Householder QR covariance prediction, Potter's square-root sequential scalar update, and innovation gating.
+* Delayed measurement fusion in `obs_kalman` via `obs_kalman_update_delayed()` and optional circular history storage (`OBS_KALMAN_HISTORY_BUFFER_SIZE`).
+* Automated zero-heap symbol verification (`nm -u`) on static libraries and a `cppcheck` static analysis job in `.github/workflows/ci.yml`.
+* `obs_ekf` and `ctrl_autotune` benchmarks plus `--json` output in `sim/bench/bench_host.c`, and SIL tests for nonlinear EKF tracking and delayed Kalman fusion in `sim/test/test_sim_host.c`.
+
+### Changed
+
+* Added `-Wdouble-promotion` and `-Wstrict-prototypes` to `TEMSYS_STRICT_WARNINGS` and resolved float-to-double promotion warnings.
+* Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.7.0`.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

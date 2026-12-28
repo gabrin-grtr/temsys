@@ -141,7 +141,7 @@ static void test_optional_dynamic_create(void)
     temsys_real_t in[2] = { 1.0f, 2.0f };
     temsys_real_t out[2] = { 0 };
     assert(flt_lpf_process(filter, in, out) == TEMSYS_OK);
-    assert(out[0] > 0.0f && out[1] > out[0]);
+    assert(out[0] > (temsys_real_t)0.0 && out[1] > out[0]);
     assert(flt_lpf_destroy(filter) == TEMSYS_OK);
     printf("[PASS] test_optional_dynamic_create\n");
 }

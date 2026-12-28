@@ -24,7 +24,7 @@ int main(void)
     temsys_real_t rmat[9];
     att_math_quat_to_rotmat(&q_rt, rmat);
     const temsys_real_t col0_norm = (rmat[0] * rmat[0]) + (rmat[3] * rmat[3]) + (rmat[6] * rmat[6]);
-    assert((float)TEMSYS_FABS(col0_norm - 1.0f) < 1e-4f);
+    assert((float)TEMSYS_FABS(col0_norm - (temsys_real_t)1.0) < 1e-4f);
 
     /* Verify att_mahony 6-DOF convergence to tilted gravity vector and 9-DOF stability. */
     att_mahony_storage_t storage;

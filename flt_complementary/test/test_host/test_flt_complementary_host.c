@@ -28,7 +28,7 @@ int main(void)
         const temsys_real_t truth = (temsys_real_t)2.0 * ((temsys_real_t)k * (temsys_real_t)0.01);
         assert(flt_complementary_process_scalar(flt, truth, 2.0f, &y) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(y - 2.0f) < 1e-3f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)2.0) < 1e-3f);
     assert(flt_complementary_deinit(flt) == TEMSYS_OK);
     printf("[PASS] test_flt_complementary_host\n");
     return 0;

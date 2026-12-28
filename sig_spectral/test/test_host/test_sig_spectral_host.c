@@ -32,7 +32,7 @@ static void test_goertzel_tone(void)
     temsys_real_t mag_miss = 0.0f;
     assert(sig_spectral_goertzel_get_magnitude(&g_hit, &mag_hit) == TEMSYS_OK);
     assert(sig_spectral_goertzel_get_magnitude(&g_miss, &mag_miss) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(mag_hit - 2.0f) < 0.05f);
+    assert((float)TEMSYS_FABS(mag_hit - (temsys_real_t)2.0) < 0.05f);
     assert((float)mag_miss < 0.05f);
     printf("[PASS] test_goertzel_tone (hit=%.3f, miss=%.3f)\n", (double)mag_hit, (double)mag_miss);
 }
@@ -58,8 +58,8 @@ static void test_rfft_peak(void)
     temsys_real_t peak_mag = 0.0f;
     assert(sig_spectral_rfft_peak_freq(mag, N, fs, &peak_bin, &peak_freq, &peak_mag) == TEMSYS_OK);
     assert(peak_bin == 6u);
-    assert((float)TEMSYS_FABS(peak_freq - 60.0f) < 1e-4f);
-    assert((float)TEMSYS_FABS(peak_mag - 1.5f) < 0.05f);
+    assert((float)TEMSYS_FABS(peak_freq - (temsys_real_t)60.0) < 1e-4f);
+    assert((float)TEMSYS_FABS(peak_mag - (temsys_real_t)1.5) < 0.05f);
     printf("[PASS] test_rfft_peak (bin=%zu, freq=%.1f Hz, mag=%.3f)\n",
            peak_bin, (double)peak_freq, (double)peak_mag);
 }

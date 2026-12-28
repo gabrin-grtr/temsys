@@ -27,7 +27,7 @@ int main(void)
     for (int k = 0; k < 100; ++k) {
         assert(ctrl_leadlag_process_scalar(ctrl, 1.0f, &u) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(u - 2.0f) < 1e-3f);
+    assert((float)TEMSYS_FABS(u - (temsys_real_t)2.0) < 1e-3f);
     assert(ctrl_leadlag_deinit(ctrl) == TEMSYS_OK);
     printf("[PASS] test_ctrl_leadlag_host (u0=%.3f, u_ss=%.3f)\n", (double)u0, (double)u);
     return 0;

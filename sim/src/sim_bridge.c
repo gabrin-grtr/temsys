@@ -209,7 +209,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
         t_out[k] = (double)k * req->dt_s;
         ref_out[k] = (double)ref;
         y_clean_out[k] = (double)y_clean;
-        y_meas_out[k] = isfinite((double)y_meas) ? (double)y_meas : NAN;
+        y_meas_out[k] = isfinite((double)y_meas) ? (double)y_meas : (double)NAN;
         u_out[k] = (double)u;
         fault_out[k] = step_flags;
     }

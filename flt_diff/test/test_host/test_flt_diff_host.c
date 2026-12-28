@@ -23,7 +23,7 @@ int main(void)
         const temsys_real_t x = (temsys_real_t)3.5 * ((temsys_real_t)k * (temsys_real_t)0.01);
         assert(flt_diff_process_scalar(flt, x, &d) == TEMSYS_OK);
     }
-    assert((float)TEMSYS_FABS(d - 3.5f) < 0.05f);
+    assert((float)TEMSYS_FABS(d - (temsys_real_t)3.5) < 0.05f);
     assert(flt_diff_deinit(flt) == TEMSYS_OK);
     printf("[PASS] test_flt_diff_host (d=%.3f)\n", (double)d);
     return 0;

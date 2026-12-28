@@ -57,6 +57,55 @@ jobs:
           -DBUILD_TESTING=OFF
       - name: Build
         run: cmake --build build-min -j
+      - name: Verify Zero Heap Symbols (Static Non-LTO Build)
+        run: |
+          cmake -S . -B build-noheap \
+            -DTEMSYS_BUILD_SIM=OFF \
+            -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF \
+            -DTEMSYS_ENABLE_SANITIZERS=OFF \
+            -DTEMSYS_ENABLE_LTO=OFF \
+            -DBUILD_TESTING=OFF
+          cmake --build build-noheap -j
+          if nm -u build-noheap/*/lib*.a | grep -E ' U (malloc|calloc|realloc|free)$'; then
+            echo "ERROR: Heap allocation symbol detected in static library build."
+            exit 1
+          fi
+          echo "Verified zero heap allocation symbols across all static module archives."
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: Run Cppcheck
+        run: >
+          cppcheck
+          --error-exitcode=1
+          --enable=warning,performance,portability
+          --std=c99
+          --inline-suppr
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=0
+          -DTEMSYS_USE_DOUBLE=0
+          -DTEMSYS_ENABLE_SAFETY_CHECKS=1
+          -DTEMSYS_ENABLE_DIAGNOSTICS=1
+          -I core/include
+          -I sig_utils/include -I sig_spectral/include
+          -I flt_lpf/include -I flt_ema/include -I flt_abg/include -I flt_median/include
+          -I flt_biquad/include -I flt_notch/include -I flt_complementary/include -I flt_diff/include
+          -I obs_kalman/include -I obs_ekf/include
+          -I att_madgwick/include -I att_mahony/include
+          -I ctrl_pid/include -I ctrl_imc/include -I ctrl_dtc/include -I ctrl_onoff/include
+          -I ctrl_ramp/include -I ctrl_leadlag/include -I ctrl_autotune/include
+          -I sim/include
+          sig_utils/src sig_spectral/src
+          flt_lpf/src flt_ema/src flt_abg/src flt_median/src
+          flt_biquad/src flt_notch/src flt_complementary/src flt_diff/src
+          obs_kalman/src obs_ekf/src
+          att_madgwick/src att_mahony/src
+          ctrl_pid/src ctrl_imc/src ctrl_dtc/src ctrl_onoff/src
+          ctrl_ramp/src ctrl_leadlag/src ctrl_autotune/src
+          sim/src
 
   docs-doxygen:
     runs-on: ubuntu-latest

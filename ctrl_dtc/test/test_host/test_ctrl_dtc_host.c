@@ -53,7 +53,7 @@ int main(void)
 
     temsys_real_t ym = 0.0f;
     assert(ctrl_dtc_get_model_output(dtc, &ym) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(ym - 2.0f) < 0.02f);
+    assert((float)TEMSYS_FABS(ym - (temsys_real_t)2.0) < 0.02f);
     assert(ctrl_dtc_deinit(dtc) == TEMSYS_OK);
     printf("[PASS] test_ctrl_dtc_host (ym=%.3f)\n", (double)ym);
     return 0;

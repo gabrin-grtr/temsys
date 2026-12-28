@@ -6,7 +6,7 @@
 #pragma once
 
 #define TEMSYS_VERSION_MAJOR 0
-#define TEMSYS_VERSION_MINOR 6
+#define TEMSYS_VERSION_MINOR 7
 #define TEMSYS_VERSION_PATCH 0
 
 /* Optional heap-allocated create and destroy APIs. */

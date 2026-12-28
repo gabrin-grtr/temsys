@@ -21,9 +21,9 @@ int main(void)
     assert(ctrl_ramp_init(&st, &cfg, &ramp) == TEMSYS_OK);
     temsys_real_t y = 0.0f;
     assert(ctrl_ramp_process_scalar(ramp, 10.0f, &y) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(y - 0.2f) < 1e-5f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)0.2) < 1e-5f);
     assert(ctrl_ramp_process_scalar(ramp, -10.0f, &y) == TEMSYS_OK);
-    assert((float)TEMSYS_FABS(y - (-0.2f)) < 1e-5f);
+    assert((float)TEMSYS_FABS(y - (-(temsys_real_t)0.2)) < 1e-5f);
     assert(ctrl_ramp_deinit(ramp) == TEMSYS_OK);
 
     /* Trapezoidal profile without overshoot. */
@@ -39,7 +39,7 @@ int main(void)
         assert(ctrl_ramp_process_scalar(trap, 10.0f, &y) == TEMSYS_OK);
         assert((float)y <= 10.05f);
     }
-    assert((float)TEMSYS_FABS(y - 10.0f) < 0.02f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)10.0) < 0.02f);
     assert(ctrl_ramp_deinit(trap) == TEMSYS_OK);
     printf("[PASS] test_ctrl_ramp_host\n");
     return 0;
