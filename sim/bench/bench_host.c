@@ -32,8 +32,19 @@
 #include "obs_kalman.h"
 #include "sig_spectral.h"
 
-#define BENCH_OUTER 1000u
-#define BENCH_INNER 100u
+#define BENCH_OUTER    1000u
+#define BENCH_INNER    100u
+#define BENCH_MAX_ROWS 32u
+#define BENCH_COL_GAP  4u
+
+typedef struct {
+    const char *name;
+    size_t storage_bytes;
+    size_t buf_elems;
+    double p50_ns;
+    double p95_ns;
+    double p99_ns;
+} bench_row_t;
 
 static double now_ns(void)
 {
@@ -49,29 +60,108 @@ static int cmp_double(const void *a, const void *b)
     return (da > db) - (da < db);
 }
 
-static void report_bench(const char *name,
+static void record_bench(bench_row_t *rows,
+                         size_t *row_count,
+                         const char *name,
                          size_t storage_bytes,
                          size_t buf_elems,
-                         double *samples,
-                         bool json_mode,
-                         bool *first_json_item)
+                         double *samples)
 {
-    qsort(samples, BENCH_OUTER, sizeof(double), cmp_double);
-    const double p50 = samples[BENCH_OUTER / 2u];
-    const double p95 = samples[(BENCH_OUTER * 95u) / 100u];
-    const double p99 = samples[(BENCH_OUTER * 99u) / 100u];
-    if (json_mode) {
-        if (!*first_json_item) {
-            printf(",\n");
-        }
-        *first_json_item = false;
-        printf("    {\"name\": \"%s\", \"storage_bytes\": %zu, \"buf_elems\": %zu, "
-               "\"p50_ns\": %.1f, \"p95_ns\": %.1f, \"p99_ns\": %.1f}",
-               name, storage_bytes, buf_elems, p50, p95, p99);
-    } else {
-        printf("%-18s storage=%3zu B  buf=%3zu elems  p50=%6.1f ns  p95=%6.1f ns  p99=%6.1f ns\n",
-               name, storage_bytes, buf_elems, p50, p95, p99);
+    if (*row_count >= BENCH_MAX_ROWS) {
+        return;
     }
+    qsort(samples, BENCH_OUTER, sizeof(double), cmp_double);
+    bench_row_t *r = &rows[*row_count];
+    r->name = name;
+    r->storage_bytes = storage_bytes;
+    r->buf_elems = buf_elems;
+    r->p50_ns = samples[BENCH_OUTER / 2u];
+    r->p95_ns = samples[(BENCH_OUTER * 95u) / 100u];
+    r->p99_ns = samples[(BENCH_OUTER * 99u) / 100u];
+    (*row_count)++;
+}
+
+static size_t max_size(size_t a, size_t b)
+{
+    return (a > b) ? a : b;
+}
+
+static void print_rule(size_t width)
+{
+    for (size_t i = 0u; i < width; ++i) {
+        fputs("\xe2\x94\x80", stdout);
+    }
+    putchar('\n');
+}
+
+static void print_table(const bench_row_t *rows, size_t row_count)
+{
+    static const char *headers[6] = {
+        "Module", "Storage (B)", "Buffer (elems)", "p50 (ns)", "p95 (ns)", "p99 (ns)"
+    };
+    /* Minimum widths provide breathing room if numbers grow by several orders of magnitude. */
+    size_t w[6] = { 20u, 13u, 16u, 11u, 11u, 11u };
+    char cells[BENCH_MAX_ROWS][5][32];
+
+    for (size_t c = 0u; c < 6u; ++c) {
+        w[c] = max_size(w[c], strlen(headers[c]));
+    }
+
+    for (size_t i = 0u; i < row_count; ++i) {
+        w[0] = max_size(w[0], strlen(rows[i].name) + 2u);
+        (void)snprintf(cells[i][0], sizeof(cells[i][0]), "%zu", rows[i].storage_bytes);
+        (void)snprintf(cells[i][1], sizeof(cells[i][1]), "%zu", rows[i].buf_elems);
+        (void)snprintf(cells[i][2], sizeof(cells[i][2]), "%.1f", rows[i].p50_ns);
+        (void)snprintf(cells[i][3], sizeof(cells[i][3]), "%.1f", rows[i].p95_ns);
+        (void)snprintf(cells[i][4], sizeof(cells[i][4]), "%.1f", rows[i].p99_ns);
+
+        for (size_t c = 0u; c < 5u; ++c) {
+            w[c + 1u] = max_size(w[c + 1u], strlen(cells[i][c]) + 2u);
+        }
+    }
+
+    const size_t total_width = w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + (5u * BENCH_COL_GAP);
+
+    printf("Temsys Benchmark\n");
+    printf("Samples: %u \xc3\x97 %u \xe2\x94\x82 Real: %zu B \xe2\x94\x82 Safety checks: %s \xe2\x94\x82 Diagnostics: %s\n\n",
+           BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t),
+           TEMSYS_ENABLE_SAFETY_CHECKS ? "on" : "off",
+           TEMSYS_ENABLE_DIAGNOSTICS ? "on" : "off");
+
+    printf("%-*s%*s%*s%*s%*s%*s\n",
+           (int)w[0], headers[0],
+           (int)(w[1] + BENCH_COL_GAP), headers[1],
+           (int)(w[2] + BENCH_COL_GAP), headers[2],
+           (int)(w[3] + BENCH_COL_GAP), headers[3],
+           (int)(w[4] + BENCH_COL_GAP), headers[4],
+           (int)(w[5] + BENCH_COL_GAP), headers[5]);
+    print_rule(total_width);
+
+    for (size_t i = 0u; i < row_count; ++i) {
+        printf("%-*s%*s%*s%*s%*s%*s\n",
+               (int)w[0], rows[i].name,
+               (int)(w[1] + BENCH_COL_GAP), cells[i][0],
+               (int)(w[2] + BENCH_COL_GAP), cells[i][1],
+               (int)(w[3] + BENCH_COL_GAP), cells[i][2],
+               (int)(w[4] + BENCH_COL_GAP), cells[i][3],
+               (int)(w[5] + BENCH_COL_GAP), cells[i][4]);
+    }
+}
+
+static void print_json(const bench_row_t *rows, size_t row_count)
+{
+    printf("{\n  \"outer\": %u,\n  \"inner\": %u,\n  \"real_bytes\": %zu,\n"
+           "  \"safety_checks\": %d,\n  \"diagnostics\": %d,\n  \"benchmarks\": [\n",
+           BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t),
+           TEMSYS_ENABLE_SAFETY_CHECKS, TEMSYS_ENABLE_DIAGNOSTICS);
+    for (size_t i = 0u; i < row_count; ++i) {
+        printf("    {\"name\": \"%s\", \"storage_bytes\": %zu, \"buf_elems\": %zu, "
+               "\"p50_ns\": %.1f, \"p95_ns\": %.1f, \"p99_ns\": %.1f}%s\n",
+               rows[i].name, rows[i].storage_bytes, rows[i].buf_elems,
+               rows[i].p50_ns, rows[i].p95_ns, rows[i].p99_ns,
+               ((i + 1u) < row_count) ? "," : "");
+    }
+    printf("  ]\n}\n");
 }
 
 static temsys_status_t bench_ekf_predict(const temsys_real_t *x,
@@ -124,16 +214,8 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    bool first_json_item = true;
-    if (json_mode) {
-        printf("{\n  \"outer\": %u,\n  \"inner\": %u,\n  \"real_bytes\": %zu,\n"
-               "  \"safety_checks\": %d,\n  \"diagnostics\": %d,\n  \"benchmarks\": [\n",
-               BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t),
-               TEMSYS_ENABLE_SAFETY_CHECKS, TEMSYS_ENABLE_DIAGNOSTICS);
-    } else {
-        printf("Temsys Host Benchmark (%u x %u ops, real=%zu B, safety=%d, diag=%d)\n",
-               BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t), TEMSYS_ENABLE_SAFETY_CHECKS, TEMSYS_ENABLE_DIAGNOSTICS);
-    }
+    bench_row_t rows[BENCH_MAX_ROWS];
+    size_t row_count = 0u;
 
     /* flt_lpf */
     {
@@ -150,7 +232,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_lpf", sizeof(st), FLT_LPF_BUFFER_SIZE(1), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "flt_lpf", sizeof(st), FLT_LPF_BUFFER_SIZE(1), samples);
         flt_lpf_deinit(h);
     }
 
@@ -169,7 +251,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_abg", sizeof(st), FLT_ABG_BUFFER_SIZE(1), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "flt_abg", sizeof(st), FLT_ABG_BUFFER_SIZE(1), samples);
         flt_abg_deinit(h);
     }
 
@@ -188,7 +270,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_median(w=5)", sizeof(st), FLT_MEDIAN_BUFFER_SIZE(1, 5), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "flt_median(w=5)", sizeof(st), FLT_MEDIAN_BUFFER_SIZE(1, 5), samples);
         flt_median_deinit(h);
     }
 
@@ -211,7 +293,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_biquad(s=2)", sizeof(st), FLT_BIQUAD_BUFFER_SIZE(1, 2), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "flt_biquad(s=2)", sizeof(st), FLT_BIQUAD_BUFFER_SIZE(1, 2), samples);
         flt_biquad_deinit(h);
     }
 
@@ -236,7 +318,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_notch", sizeof(st), FLT_NOTCH_BUFFER_SIZE(1), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "flt_notch", sizeof(st), FLT_NOTCH_BUFFER_SIZE(1), samples);
         flt_notch_deinit(h);
     }
 
@@ -259,7 +341,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("obs_kalman(CA)", sizeof(st), 0u, samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "obs_kalman(CA)", sizeof(st), 0u, samples);
         obs_kalman_deinit(h);
     }
 
@@ -283,7 +365,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("obs_ekf(3D)", sizeof(st), 0u, samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "obs_ekf(3D)", sizeof(st), 0u, samples);
         obs_ekf_deinit(h);
     }
 
@@ -301,7 +383,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("att_madgwick(6)", sizeof(st), 0u, samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "att_madgwick(6)", sizeof(st), 0u, samples);
         att_madgwick_deinit(h);
     }
 
@@ -319,7 +401,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("att_mahony(6)", sizeof(st), 0u, samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "att_mahony(6)", sizeof(st), 0u, samples);
         att_mahony_deinit(h);
     }
 
@@ -338,7 +420,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_pid", sizeof(st), CTRL_PID_BUFFER_SIZE(1), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "ctrl_pid", sizeof(st), CTRL_PID_BUFFER_SIZE(1), samples);
         ctrl_pid_deinit(h);
     }
 
@@ -359,7 +441,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_imc(SO)", sizeof(st), CTRL_IMC_BUFFER_SIZE(1), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "ctrl_imc(SO)", sizeof(st), CTRL_IMC_BUFFER_SIZE(1), samples);
         ctrl_imc_deinit(h);
     }
 
@@ -387,7 +469,7 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_dtc(SO,d=8)", sizeof(st), CTRL_DTC_BUFFER_SIZE(8), samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "ctrl_dtc(SO,d=8)", sizeof(st), CTRL_DTC_BUFFER_SIZE(8), samples);
         ctrl_dtc_deinit(h);
     }
 
@@ -418,12 +500,14 @@ int main(int argc, char **argv)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_autotune", sizeof(st), 0u, samples, json_mode, &first_json_item);
+        record_bench(rows, &row_count, "ctrl_autotune", sizeof(st), 0u, samples);
         ctrl_autotune_deinit(h);
     }
 
     if (json_mode) {
-        printf("\n  ]\n}\n");
+        print_json(rows, row_count);
+    } else {
+        print_table(rows, row_count);
     }
 
     free(samples);

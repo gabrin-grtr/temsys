@@ -41,6 +41,6 @@ int main(void)
     }
     assert((float)TEMSYS_FABS(y - (temsys_real_t)10.0) < 0.02f);
     assert(ctrl_ramp_deinit(trap) == TEMSYS_OK);
-    printf("[PASS] test_ctrl_ramp\n");
+    printf("PASS  test_ctrl_ramp\n");
     return 0;
 }

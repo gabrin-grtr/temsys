@@ -38,6 +38,6 @@ int main(void)
     }
     assert((float)TEMSYS_FABS(y_dc - (temsys_real_t)2.5) < 1e-2f);
     assert(flt_notch_deinit(flt) == TEMSYS_OK);
-    printf("[PASS] test_flt_notch (60Hz residual=%.4f)\n", (double)max_notch_out);
+    printf("PASS  test_flt_notch \xe2\x94\x82 60 Hz residual=%.4f\n", (double)max_notch_out);
     return 0;
 }

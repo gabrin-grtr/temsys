@@ -49,7 +49,7 @@ static void test_schedule_modes(void)
     assert(!sim_schedule_active(&periodic, 1.30f));
     assert(sim_schedule_active(&periodic, 2.05f));
 
-    printf("[PASS] test_schedule_modes\n");
+    printf("PASS  test_schedule_modes\n");
 }
 
 static void test_signal_generator(void)
@@ -69,7 +69,7 @@ static void test_signal_generator(void)
     assert(sim_signal_validate(&chirp) == TEMSYS_OK);
     assert(TEMSYS_FABS(sim_signal_sample(&chirp, 0u)) < (temsys_real_t)1e-5);
 
-    printf("[PASS] test_signal_generator\n");
+    printf("PASS  test_signal_generator\n");
 }
 
 static void test_plant_models_and_delay(void)
@@ -124,7 +124,7 @@ static void test_plant_models_and_delay(void)
     assert(sim_plant_step(plant, 2.0f, &y) == TEMSYS_OK);
     assert(TEMSYS_FABS(y - (temsys_real_t)1.0) < (temsys_real_t)1e-5);
 
-    printf("[PASS] test_plant_models_and_delay\n");
+    printf("PASS  test_plant_models_and_delay\n");
 }
 
 static void test_sensor_noise_quantization_and_faults(void)
@@ -159,7 +159,7 @@ static void test_sensor_noise_quantization_and_faults(void)
         }
     }
 
-    printf("[PASS] test_sensor_noise_quantization_and_faults\n");
+    printf("PASS  test_sensor_noise_quantization_and_faults\n");
 }
 
 static void test_sil_closed_loop_pid_and_imc(void)
@@ -229,7 +229,7 @@ static void test_sil_closed_loop_pid_and_imc(void)
     assert(report.overshoot_pct < (temsys_real_t)5.0);
     assert(report.iae > (temsys_real_t)0.0);
 
-    printf("[PASS] test_sil_closed_loop_pid_and_imc (IAE=%.3f, SSE=%.4f, TV=%.3f)\n",
+    printf("PASS  test_sil_closed_loop_pid_and_imc                  \xe2\x94\x82 IAE=%.3f, SSE=%.4f, TV=%.3f\n",
            (double)report.iae, (double)report.steady_state_error, (double)report.control_tv);
 }
 
@@ -270,7 +270,7 @@ static void test_sil_flt_lpf_snr_gain(void)
     assert(sim_metrics_get_report(metrics, &report) == TEMSYS_OK);
     assert(report.snr_gain_db > (temsys_real_t)3.0);
 
-    printf("[PASS] test_sil_flt_lpf_snr_gain (RMSE=%.4f, SNR_gain=%.2f dB)\n",
+    printf("PASS  test_sil_flt_lpf_snr_gain                         \xe2\x94\x82 RMSE=%.4f, SNR_gain=%.2f dB\n",
            (double)report.rmse, (double)report.snr_gain_db);
 }
 
@@ -304,7 +304,7 @@ static void test_sim_rls_identification(void)
     assert(sim_rls_get_params(&rls, theta) == TEMSYS_OK);
     assert((float)TEMSYS_FABS(theta[0] - a_true) < 1e-2f);
     assert((float)TEMSYS_FABS(theta[1] - b_true) < 1e-2f);
-    printf("[PASS] test_sim_rls_identification (a=%.4f vs %.4f, b=%.4f vs %.4f)\n",
+    printf("PASS  test_sim_rls_identification                       \xe2\x94\x82 a=%.4f vs %.4f, b=%.4f vs %.4f\n",
            (double)theta[0], (double)a_true, (double)theta[1], (double)b_true);
 }
 
@@ -347,7 +347,7 @@ static void test_sil_median_and_kalman_against_outliers(void)
     assert(obs_kalman_get_state(kf, x_est) == TEMSYS_OK);
     assert((float)TEMSYS_FABS(x_est[0] - truth) < 0.25f);
     assert((float)TEMSYS_FABS(x_est[1] - (temsys_real_t)1.2) < 0.35f);
-    printf("[PASS] test_sil_median_and_kalman_against_outliers (pos=%.3f vs %.3f, vel=%.3f)\n",
+    printf("PASS  test_sil_median_and_kalman_against_outliers       \xe2\x94\x82 pos=%.3f vs %.3f, vel=%.3f\n",
            (double)x_est[0], (double)truth, (double)x_est[1]);
 }
 
@@ -482,7 +482,7 @@ static void test_sil_ramp_pid_dtc_and_imc_so(void)
     assert(sig_spectral_rfft_peak_freq(mag, FFT_N, fs, NULL, &peak_hz, NULL) == TEMSYS_OK);
     assert((float)TEMSYS_FABS(peak_hz - (temsys_real_t)40.0) < 1e-3f);
 
-    printf("[PASS] test_sil_ramp_pid_dtc_and_imc_so (y_pid=%.3f, y_imc2=%.3f, peak=%.1f Hz)\n",
+    printf("PASS  test_sil_ramp_pid_dtc_and_imc_so                  \xe2\x94\x82 y_pid=%.3f, y_imc2=%.3f, peak=%.1f Hz\n",
            (double)y, (double)y2, (double)peak_hz);
 }
 
@@ -573,7 +573,7 @@ static void test_sil_combined_fault_stress(void)
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
     assert(obs_kalman_deinit(kal) == TEMSYS_OK);
     assert(flt_median_deinit(med) == TEMSYS_OK);
-    printf("[PASS] test_sil_combined_fault_stress (final_y=%.3f, final_u=%.3f)\n", (double)y, (double)u);
+    printf("PASS  test_sil_combined_fault_stress                    \xe2\x94\x82 final_y=%.3f, final_u=%.3f\n", (double)y, (double)u);
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
@@ -671,7 +671,7 @@ static void test_dynamic_create_destroy_parity(void)
     assert(ctrl_autotune_create(&at_cfg, &at) == TEMSYS_OK);
     assert(ctrl_autotune_destroy(at) == TEMSYS_OK);
 
-    printf("[PASS] test_dynamic_create_destroy_parity (13/13 modules)\n");
+    printf("PASS  test_dynamic_create_destroy_parity                \xe2\x94\x82 13/13 modules\n");
 }
 #endif
 
@@ -816,7 +816,7 @@ static void test_sil_obs_ekf_and_delayed_kalman(void)
 
     assert(obs_kalman_deinit(kf_raw) == TEMSYS_OK);
     assert(obs_kalman_deinit(kf_del) == TEMSYS_OK);
-    printf("[PASS] test_sil_obs_ekf_and_delayed_kalman (ekf_x=%.3f vs %.3f, err_del=%.4f < err_raw=%.4f)\n",
+    printf("PASS  test_sil_obs_ekf_and_delayed_kalman               \xe2\x94\x82 ekf_x=%.3f vs %.3f, err_del=%.4f < err_raw=%.4f\n",
            (double)x_ekf[0], (double)x_true, (double)err_del, (double)err_raw);
 }
 
@@ -864,7 +864,7 @@ static void test_sensor_burst_dropout_and_latency(void)
         prev = y;
     }
     assert(max_run >= 3);
-    printf("[PASS] test_sensor_burst_dropout_and_latency (max_freeze_run=%d)\n", max_run);
+    printf("PASS  test_sensor_burst_dropout_and_latency             \xe2\x94\x82 max_freeze_run=%d\n", max_run);
 }
 
 typedef struct {
@@ -1105,13 +1105,13 @@ static void test_sil_commissioning_and_interchangeable_runner(void)
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
     assert(obs_kalman_deinit(kf) == TEMSYS_OK);
-    printf("[PASS] test_sil_commissioning_and_interchangeable_runner (PID_IAE=%.3f, IMC_DTC_IAE=%.3f)\n",
+    printf("PASS  test_sil_commissioning_and_interchangeable_runner \xe2\x94\x82 PID_IAE=%.3f, IMC_DTC_IAE=%.3f\n",
            (double)pid_rep.iae, (double)imc_rep.iae);
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for sim ---\n");
+    printf("sim\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_schedule_modes();
     test_signal_generator();
     test_plant_models_and_delay();
@@ -1128,6 +1128,5 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_dynamic_create_destroy_parity();
 #endif
-    printf("--- All sim unit tests passed! ---\n");
     return 0;
 }

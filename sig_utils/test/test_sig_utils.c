@@ -27,7 +27,7 @@ static void test_conditioning_and_unwrap(void)
     }
     assert((float)TEMSYS_FABS(out - (TEMSYS_TWO_PI - (temsys_real_t)2.7)) < 1e-4f);
     assert(sig_utils_unwrap_step(&u, (temsys_real_t)NAN, &out) == TEMSYS_ERR_NON_FINITE);
-    printf("[PASS] test_conditioning_and_unwrap\n");
+    printf("PASS  test_conditioning_and_unwrap\n");
 }
 
 static void test_stats_and_cusum(void)
@@ -62,7 +62,7 @@ static void test_stats_and_cusum(void)
         }
     }
     assert(triggered == 1);
-    printf("[PASS] test_stats_and_cusum\n");
+    printf("PASS  test_stats_and_cusum\n");
 }
 
 static void test_voter_and_iq(void)
@@ -93,15 +93,14 @@ static void test_voter_and_iq(void)
         assert(sig_utils_inst_freq_step(&u, iv, qv, dt, &freq) == TEMSYS_OK);
     }
     assert((float)TEMSYS_FABS(freq - (temsys_real_t)10.0) < 1e-3f);
-    printf("[PASS] test_voter_and_iq\n");
+    printf("PASS  test_voter_and_iq\n");
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for sig_utils ---\n");
+    printf("sig_utils\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_conditioning_and_unwrap();
     test_stats_and_cusum();
     test_voter_and_iq();
-    printf("--- All sig_utils unit tests passed! ---\n");
     return 0;
 }

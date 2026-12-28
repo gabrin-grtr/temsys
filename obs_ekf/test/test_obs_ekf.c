@@ -91,7 +91,7 @@ static void test_nonlinear_range_tracking_and_gating(void)
 #endif
 
     assert(obs_ekf_deinit(ekf) == TEMSYS_OK);
-    printf("[PASS] test_nonlinear_range_tracking_and_gating (p=%.3f vs %.3f, v=%.3f)\n",
+    printf("PASS  test_nonlinear_range_tracking_and_gating \xe2\x94\x82 p=%.3f vs %.3f, v=%.3f\n",
            (double)est[0], (double)expected_p, (double)est[1]);
 }
 
@@ -139,15 +139,14 @@ static void test_ill_conditioned_float32_stability(void)
     assert(obs_ekf_destroy(dyn) == TEMSYS_OK);
 #endif
 
-    printf("[PASS] test_ill_conditioned_float32_stability (p00=%.3e, p11=%.3e, est=%.4f)\n",
+    printf("PASS  test_ill_conditioned_float32_stability   \xe2\x94\x82 p00=%.3e, p11=%.3e, est=%.4f\n",
            (double)p[0], (double)p[3], (double)est[0]);
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for obs_ekf ---\n");
+    printf("obs_ekf\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_nonlinear_range_tracking_and_gating();
     test_ill_conditioned_float32_stability();
-    printf("--- All obs_ekf unit tests passed! ---\n");
     return 0;
 }

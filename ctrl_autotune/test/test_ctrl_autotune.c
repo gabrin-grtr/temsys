@@ -60,7 +60,7 @@ static void test_relay_autotune_fopdt(void)
     assert(res.kp > (temsys_real_t)0.0 && res.ki > (temsys_real_t)0.0 && res.kd > (temsys_real_t)0.0);
     assert(ctrl_autotune_deinit(tuner) == TEMSYS_OK);
 
-    printf("[PASS] test_relay_autotune_fopdt (Ku=%.3f, Tu=%.3f s, kp=%.3f, ki=%.3f, kd=%.4f)\n",
+    printf("PASS  test_relay_autotune_fopdt       \xe2\x94\x82 Ku=%.3f, Tu=%.3f s, kp=%.3f, ki=%.3f, kd=%.4f\n",
            (double)res.ultimate_gain_ku, (double)res.ultimate_period_tu_s,
            (double)res.kp, (double)res.ki, (double)res.kd);
 }
@@ -117,7 +117,7 @@ static void test_step_fopdt_identification(void)
     assert(res.kp > (temsys_real_t)0.0 && res.ki > (temsys_real_t)0.0);
     assert(ctrl_autotune_deinit(tuner) == TEMSYS_OK);
 
-    printf("[PASS] test_step_fopdt_identification (K=%.3f, tau=%.3f s, theta=%.3f s, d=%zu)\n",
+    printf("PASS  test_step_fopdt_identification  \xe2\x94\x82 K=%.3f, tau=%.3f s, theta=%.3f s, d=%zu\n",
            (double)res.plant_gain, (double)res.plant_time_constant_s,
            (double)res.dead_time_s, res.delay_steps);
 }
@@ -171,15 +171,14 @@ static void test_safety_timeout_and_dynamic(void)
     assert(ctrl_autotune_create(&cfg, &dyn) == TEMSYS_OK);
     assert(ctrl_autotune_destroy(dyn) == TEMSYS_OK);
 #endif
-    printf("[PASS] test_safety_timeout_and_dynamic\n");
+    printf("PASS  test_safety_timeout_and_dynamic\n");
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for ctrl_autotune ---\n");
+    printf("ctrl_autotune\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_relay_autotune_fopdt();
     test_step_fopdt_identification();
     test_safety_timeout_and_dynamic();
-    printf("--- All ctrl_autotune unit tests passed! ---\n");
     return 0;
 }

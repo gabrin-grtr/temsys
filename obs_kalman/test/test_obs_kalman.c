@@ -126,7 +126,7 @@ int main(void)
            TEMSYS_ERR_FAULT_ACTIVE);
     assert(obs_kalman_deinit(obs_del) == TEMSYS_OK);
 
-    printf("[PASS] test_obs_kalman (CV v=%.3f, CA a=%.3f, delayed_x=%.3f vs %.3f)\n",
+    printf("PASS  test_obs_kalman \xe2\x94\x82 CV v=%.3f, CA a=%.3f, delayed_x=%.3f vs %.3f\n",
            (double)state[1], (double)x_ca[2], (double)x_del[0], (double)truth_hist[119]);
     return 0;
 }

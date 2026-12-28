@@ -46,6 +46,6 @@ int main(void)
     assert((float)TEMSYS_FABS(y - (temsys_real_t)3.0) < 1e-2f);
     assert(flt_biquad_process_scalar(flt_sos, (temsys_real_t)NAN, &y) == TEMSYS_ERR_NON_FINITE);
     assert(flt_biquad_deinit(flt_sos) == TEMSYS_OK);
-    printf("[PASS] test_flt_biquad\n");
+    printf("PASS  test_flt_biquad\n");
     return 0;
 }

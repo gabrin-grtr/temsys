@@ -40,6 +40,6 @@ int main(void)
     assert(ctrl_onoff_process_scalar(ctrl, 20.0f, 200.0f, &u) == TEMSYS_ERR_FAULT_ACTIVE);
     assert((float)TEMSYS_FABS(u - (temsys_real_t)0.0) < 1e-6f);
     assert(ctrl_onoff_deinit(ctrl) == TEMSYS_OK);
-    printf("[PASS] test_ctrl_onoff\n");
+    printf("PASS  test_ctrl_onoff\n");
     return 0;
 }

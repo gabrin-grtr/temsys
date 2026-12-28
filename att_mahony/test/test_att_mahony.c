@@ -49,6 +49,6 @@ int main(void)
     assert(att_mahony_get_fault_flags(ahrs, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
     assert(att_mahony_deinit(ahrs) == TEMSYS_OK);
-    printf("[PASS] test_att_mahony\n");
+    printf("PASS  test_att_mahony\n");
     return 0;
 }

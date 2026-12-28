@@ -34,7 +34,7 @@ static void test_invalid_arguments(void)
     config.direct.alpha = 1.2f;
     assert(flt_abg_init(&storage, &config, &filter) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_arguments\n");
+    printf("PASS  test_invalid_arguments\n");
 }
 
 static void test_multidimensional_3d_tracking(void)
@@ -72,7 +72,7 @@ static void test_multidimensional_3d_tracking(void)
     }
 
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_3d_tracking (acc_x=%.3f, acc_y=%.3f, acc_z=%.3f)\n",
+    printf("PASS  test_multidimensional_3d_tracking         \xe2\x94\x82 acc_x=%.3f, acc_y=%.3f, acc_z=%.3f\n",
            (double)acc[0], (double)acc[1], (double)acc[2]);
 }
 
@@ -112,7 +112,7 @@ static void test_multidimensional_distinct_parameters(void)
     }
 
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_distinct_parameters\n");
+    printf("PASS  test_multidimensional_distinct_parameters\n");
 }
 
 static void test_scalar_tracking_and_safety(void)
@@ -150,7 +150,7 @@ static void test_scalar_tracking_and_safety(void)
 
     assert(fabsf((float)(out_scalar.acceleration - true_acc)) < 0.2f);
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_scalar_tracking_and_safety (acc=%.3f)\n", (double)out_scalar.acceleration);
+    printf("PASS  test_scalar_tracking_and_safety           \xe2\x94\x82 acc=%.3f\n", (double)out_scalar.acceleration);
 }
 
 static void test_partial_optional_outputs(void)
@@ -177,7 +177,7 @@ static void test_partial_optional_outputs(void)
     assert(flt_abg_process(filter, raw, NULL) == TEMSYS_OK);
 
     assert(flt_abg_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_partial_optional_outputs\n");
+    printf("PASS  test_partial_optional_outputs\n");
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
@@ -191,13 +191,13 @@ static void test_optional_dynamic_create(void)
     assert(flt_abg_process_scalar(filter, 2.0f, &out) == TEMSYS_OK);
     assert(fabsf((float)out.position - 1.0f) < 1e-4f);
     assert(flt_abg_destroy(filter) == TEMSYS_OK);
-    printf("[PASS] test_optional_dynamic_create\n");
+    printf("PASS  test_optional_dynamic_create\n");
 }
 #endif
 
 int main(void)
 {
-    printf("--- Running Unit Tests for flt_abg ---\n");
+    printf("flt_abg\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_arguments();
     test_multidimensional_3d_tracking();
     test_multidimensional_distinct_parameters();
@@ -206,6 +206,5 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All flt_abg unit tests passed! ---\n");
     return 0;
 }

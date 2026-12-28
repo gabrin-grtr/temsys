@@ -45,7 +45,7 @@ static void test_invalid_arguments(void)
     config.out_max = -100.0f;
     assert(ctrl_pid_init(&storage, &config, &pid) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_arguments\n");
+    printf("PASS  test_invalid_arguments\n");
 }
 
 static void test_anti_windup_clamping_scalar(void)
@@ -84,7 +84,7 @@ static void test_anti_windup_clamping_scalar(void)
     assert(u <= (temsys_real_t)50.0);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_anti_windup_clamping_scalar\n");
+    printf("PASS  test_anti_windup_clamping_scalar\n");
 }
 
 static void test_multidimensional_3d_control(void)
@@ -125,7 +125,7 @@ static void test_multidimensional_3d_control(void)
     assert((float)TEMSYS_FABS(last_u2 - u[2]) < 1e-6f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_3d_control\n");
+    printf("PASS  test_multidimensional_3d_control\n");
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -167,7 +167,7 @@ static void test_multidimensional_distinct_parameters(void)
     assert((float)TEMSYS_FABS(pid->kp[1] - (temsys_real_t)5.0) < 1e-6f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_distinct_parameters\n");
+    printf("PASS  test_multidimensional_distinct_parameters\n");
 }
 
 static void test_safety_and_rate_limiter(void)
@@ -217,7 +217,7 @@ static void test_safety_and_rate_limiter(void)
     assert(flags == TEMSYS_FAULT_NONE);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_safety_and_rate_limiter\n");
+    printf("PASS  test_safety_and_rate_limiter\n");
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
@@ -240,7 +240,7 @@ static void test_optional_dynamic_create(void)
     assert(ctrl_pid_process_scalar(pid, 3.0f, 1.0f, 0.0f, NULL, &u) == TEMSYS_OK);
     assert((float)TEMSYS_FABS(u - (temsys_real_t)2.0) < 1e-5f);
     assert(ctrl_pid_destroy(pid) == TEMSYS_OK);
-    printf("[PASS] test_optional_dynamic_create\n");
+    printf("PASS  test_optional_dynamic_create\n");
 }
 #endif
 
@@ -262,7 +262,7 @@ static void test_minimal_default_config(void)
     assert(sat == false);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_minimal_default_config\n");
+    printf("PASS  test_minimal_default_config\n");
 }
 
 static void test_integral_limits(void)
@@ -299,7 +299,7 @@ static void test_integral_limits(void)
     assert((float)TEMSYS_FABS(integ - (temsys_real_t)2.0) < 1e-5f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_integral_limits\n");
+    printf("PASS  test_integral_limits\n");
 }
 
 static void test_bumpless_transfer(void)
@@ -339,7 +339,7 @@ static void test_bumpless_transfer(void)
     assert((float)TEMSYS_FABS(u - u_man) < 1e-5f);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_bumpless_transfer\n");
+    printf("PASS  test_bumpless_transfer\n");
 }
 
 static void test_stale_and_range_faults(void)
@@ -391,12 +391,12 @@ static void test_stale_and_range_faults(void)
     assert((flags & TEMSYS_FAULT_SAFE_STATE) != 0u);
 
     assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
-    printf("[PASS] test_stale_and_range_faults\n");
+    printf("PASS  test_stale_and_range_faults\n");
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for ctrl_pid ---\n");
+    printf("ctrl_pid\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_arguments();
     test_anti_windup_clamping_scalar();
     test_multidimensional_3d_control();
@@ -409,6 +409,5 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All ctrl_pid unit tests passed! ---\n");
     return 0;
 }

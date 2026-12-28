@@ -30,6 +30,6 @@ int main(void)
     }
     assert((float)TEMSYS_FABS(y - (temsys_real_t)2.0) < 1e-3f);
     assert(flt_complementary_deinit(flt) == TEMSYS_OK);
-    printf("[PASS] test_flt_complementary\n");
+    printf("PASS  test_flt_complementary\n");
     return 0;
 }

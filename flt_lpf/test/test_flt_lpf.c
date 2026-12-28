@@ -39,7 +39,7 @@ static void test_invalid_parameters(void)
     config.alpha = 1.1f;
     assert(flt_lpf_init(&storage, &config, &filter) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_parameters\n");
+    printf("PASS  test_invalid_parameters\n");
 }
 
 static void test_scalar_1d(void)
@@ -67,7 +67,7 @@ static void test_scalar_1d(void)
     assert(fabsf((float)out - 1.0f) < 1e-4f);
 
     assert(flt_lpf_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_scalar_1d\n");
+    printf("PASS  test_scalar_1d\n");
 }
 
 static void test_multidimensional_8d(void)
@@ -99,7 +99,7 @@ static void test_multidimensional_8d(void)
     }
 
     assert(flt_lpf_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_8d\n");
+    printf("PASS  test_multidimensional_8d\n");
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -128,7 +128,7 @@ static void test_multidimensional_distinct_parameters(void)
     assert(fabsf((float)out[2] - 9.0f) < 1e-5f);
 
     assert(flt_lpf_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_distinct_parameters\n");
+    printf("PASS  test_multidimensional_distinct_parameters\n");
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
@@ -143,13 +143,13 @@ static void test_optional_dynamic_create(void)
     assert(flt_lpf_process(filter, in, out) == TEMSYS_OK);
     assert(out[0] > (temsys_real_t)0.0 && out[1] > out[0]);
     assert(flt_lpf_destroy(filter) == TEMSYS_OK);
-    printf("[PASS] test_optional_dynamic_create\n");
+    printf("PASS  test_optional_dynamic_create\n");
 }
 #endif
 
 int main(void)
 {
-    printf("--- Running Unit Tests for flt_lpf ---\n");
+    printf("flt_lpf\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_parameters();
     test_scalar_1d();
     test_multidimensional_8d();
@@ -157,6 +157,5 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All flt_lpf unit tests passed! ---\n");
     return 0;
 }

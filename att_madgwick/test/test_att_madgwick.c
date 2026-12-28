@@ -25,7 +25,7 @@ static void test_invalid_arguments(void)
     config.beta = -0.1f;
     assert(att_madgwick_init(&storage, &config, &handle) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_arguments\n");
+    printf("PASS  test_invalid_arguments\n");
 }
 
 static void test_axis_remapping(void)
@@ -44,7 +44,7 @@ static void test_axis_remapping(void)
     assert((float)TEMSYS_FABS(out[1] - (temsys_real_t)-1.0) < 1e-6f);
     assert((float)TEMSYS_FABS(out[2] - (temsys_real_t)3.0) < 1e-6f);
 
-    printf("[PASS] test_axis_remapping\n");
+    printf("PASS  test_axis_remapping\n");
 }
 
 static void test_static_leveling_and_defaults(void)
@@ -73,7 +73,7 @@ static void test_static_leveling_and_defaults(void)
     assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
 
     assert(att_madgwick_deinit(handle) == TEMSYS_OK);
-    printf("[PASS] test_static_leveling_and_defaults (roll=%.2f deg, pitch=%.2f deg)\n",
+    printf("PASS  test_static_leveling_and_defaults \xe2\x94\x82 roll=%.2f deg, pitch=%.2f deg\n",
            (double)euler.roll, (double)euler.pitch);
 }
 
@@ -86,19 +86,18 @@ static void test_optional_dynamic_create(void)
     assert(att_madgwick_create(&config, &handle) == TEMSYS_OK);
     assert(att_madgwick_update_6dof(handle, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) == TEMSYS_OK);
     assert(att_madgwick_destroy(handle) == TEMSYS_OK);
-    printf("[PASS] test_optional_dynamic_create\n");
+    printf("PASS  test_optional_dynamic_create\n");
 }
 #endif
 
 int main(void)
 {
-    printf("--- Running Unit Tests for att_madgwick ---\n");
+    printf("att_madgwick\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_arguments();
     test_axis_remapping();
     test_static_leveling_and_defaults();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All att_madgwick unit tests passed! ---\n");
     return 0;
 }

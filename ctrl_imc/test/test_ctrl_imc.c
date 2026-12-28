@@ -49,7 +49,7 @@ static void test_invalid_arguments(void)
     config.out_max = -10.0f;
     assert(ctrl_imc_init(&storage, &config, &imc) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_arguments\n");
+    printf("PASS  test_invalid_arguments\n");
 }
 
 static void test_multidimensional_2d_simulation(void)
@@ -90,7 +90,7 @@ static void test_multidimensional_2d_simulation(void)
     assert(fabsf((float)(y[1] - sp[1])) < 0.05f);
 
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_2d_simulation (y0=%.3f, y1=%.3f)\n", (double)y[0], (double)y[1]);
+    printf("PASS  test_multidimensional_2d_simulation       \xe2\x94\x82 y0=%.3f, y1=%.3f\n", (double)y[0], (double)y[1]);
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -126,7 +126,7 @@ static void test_multidimensional_distinct_parameters(void)
     assert(fabsf((float)imc->k2[1] - (-1.3000000f)) < 1e-4f);
 
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_distinct_parameters\n");
+    printf("PASS  test_multidimensional_distinct_parameters\n");
 }
 
 static void test_safety_and_defaults(void)
@@ -155,7 +155,7 @@ static void test_safety_and_defaults(void)
     assert(fabsf((float)u - (-2.5f)) < 1e-6f);
 
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_safety_and_defaults\n");
+    printf("PASS  test_safety_and_defaults\n");
 }
 
 static void test_bumpless_tuning_and_faults(void)
@@ -228,7 +228,7 @@ static void test_bumpless_tuning_and_faults(void)
     assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
 
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_bumpless_tuning_and_faults\n");
+    printf("PASS  test_bumpless_tuning_and_faults\n");
 }
 
 static void test_second_order_closed_loop(void)
@@ -270,18 +270,17 @@ static void test_second_order_closed_loop(void)
 
     assert((float)TEMSYS_FABS(y - sp) < 0.05f);
     assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
-    printf("[PASS] test_second_order_closed_loop (y=%.3f)\n", (double)y);
+    printf("PASS  test_second_order_closed_loop             \xe2\x94\x82 y=%.3f\n", (double)y);
 }
 
 int main(void)
 {
-    printf("--- Running Unit Tests for ctrl_imc ---\n");
+    printf("ctrl_imc\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_arguments();
     test_multidimensional_2d_simulation();
     test_multidimensional_distinct_parameters();
     test_safety_and_defaults();
     test_bumpless_tuning_and_faults();
     test_second_order_closed_loop();
-    printf("--- All ctrl_imc unit tests passed! ---\n");
     return 0;
 }

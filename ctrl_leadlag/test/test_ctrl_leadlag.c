@@ -29,6 +29,6 @@ int main(void)
     }
     assert((float)TEMSYS_FABS(u - (temsys_real_t)2.0) < 1e-3f);
     assert(ctrl_leadlag_deinit(ctrl) == TEMSYS_OK);
-    printf("[PASS] test_ctrl_leadlag (u0=%.3f, u_ss=%.3f)\n", (double)u0, (double)u);
+    printf("PASS  test_ctrl_leadlag \xe2\x94\x82 u0=%.3f, u_ss=%.3f\n", (double)u0, (double)u);
     return 0;
 }

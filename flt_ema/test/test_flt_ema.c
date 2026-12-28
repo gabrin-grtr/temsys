@@ -43,7 +43,7 @@ static void test_invalid_parameters(void)
     config.window_samples = 0;
     assert(flt_ema_init(&storage, &config, &filter) == TEMSYS_ERR_INVALID_ARG);
 
-    printf("[PASS] test_invalid_parameters\n");
+    printf("PASS  test_invalid_parameters\n");
 }
 
 static void test_multidimensional_3d(void)
@@ -80,7 +80,7 @@ static void test_multidimensional_3d(void)
     assert(fabsf((float)avgs[0]) < 1e-6f);
 
     assert(flt_ema_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_3d\n");
+    printf("PASS  test_multidimensional_3d\n");
 }
 
 static void test_multidimensional_distinct_parameters(void)
@@ -109,7 +109,7 @@ static void test_multidimensional_distinct_parameters(void)
     assert(fabsf((float)out[2] - 8.0f) < 1e-5f);
 
     assert(flt_ema_deinit(filter) == TEMSYS_OK);
-    printf("[PASS] test_multidimensional_distinct_parameters\n");
+    printf("PASS  test_multidimensional_distinct_parameters\n");
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
@@ -123,19 +123,18 @@ static void test_optional_dynamic_create(void)
     assert(flt_ema_process_scalar(filter, 4.0f, &y) == TEMSYS_OK);
     assert(fabsf((float)y - 1.0f) < 1e-5f);
     assert(flt_ema_destroy(filter) == TEMSYS_OK);
-    printf("[PASS] test_optional_dynamic_create\n");
+    printf("PASS  test_optional_dynamic_create\n");
 }
 #endif
 
 int main(void)
 {
-    printf("--- Running Unit Tests for flt_ema ---\n");
+    printf("flt_ema\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_invalid_parameters();
     test_multidimensional_3d();
     test_multidimensional_distinct_parameters();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All flt_ema unit tests passed! ---\n");
     return 0;
 }

@@ -28,6 +28,6 @@ int main(void)
     assert(flt_median_get_fault_flags(flt, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
     assert(flt_median_deinit(flt) == TEMSYS_OK);
-    printf("[PASS] test_flt_median\n");
+    printf("PASS  test_flt_median\n");
     return 0;
 }

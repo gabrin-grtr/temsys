@@ -25,6 +25,6 @@ int main(void)
     }
     assert((float)TEMSYS_FABS(d - (temsys_real_t)3.5) < 0.05f);
     assert(flt_diff_deinit(flt) == TEMSYS_OK);
-    printf("[PASS] test_flt_diff (d=%.3f)\n", (double)d);
+    printf("PASS  test_flt_diff \xe2\x94\x82 d=%.3f\n", (double)d);
     return 0;
 }
