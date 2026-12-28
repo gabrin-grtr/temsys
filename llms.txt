@@ -37,6 +37,6 @@
 - [docs/user/build-options.md](docs/user/build-options.md): CMake and compile-time options
 - [docs/user/memory-model.md](docs/user/memory-model.md): Static storage and buffer sizing
 - [docs/user/error-handling.md](docs/user/error-handling.md): Status codes and fault flags
-- [docs/user/units.md](docs/user/units.md): Standard unit tokens and notation
+- [docs/user/units.md](docs/user/units.md): Unit symbols, dimensional conventions, and compound notation
 - [docs/user/selection-guide.md](docs/user/selection-guide.md): Module selection criteria
 - [docs/user/composition.md](docs/user/composition.md): Closed-loop and filtering block composition

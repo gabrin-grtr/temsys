@@ -22,7 +22,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | :--- | :--- | :--- | :--- |
 | `sample_period_s` | s | `> 0` | required |
 | `beta` | dimensionless | `>= 0` | `0` selects `0.1` |
-| `remap` | struct | `source_axis` in `0..2`, `sign` in `+1, -1` | identity |
+| `remap` | — | axis rules struct: `source_axis` in `0..2`, `sign` in `+1, -1` | identity |
 
 ## Constraints
 

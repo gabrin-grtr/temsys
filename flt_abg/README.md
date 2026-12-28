@@ -32,7 +32,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
-| `mode` | enum | `DIRECT` or `STATISTICAL` | `FLT_ABG_INIT_DIRECT` |
+| `mode` | — | `DIRECT` or `STATISTICAL` | `FLT_ABG_INIT_DIRECT` |
 | `sample_period_s` | s | `> 0` | required |
 | `direct.alpha`, `beta`, `gamma` | dimensionless | `0 < a < 1`, `b, g > 0`, `2a + b + 0.5g < 4` | required in `DIRECT` |
 | `statistical.maneuverability` | meas²/s² | `> 0` | required in `STATISTICAL` |
