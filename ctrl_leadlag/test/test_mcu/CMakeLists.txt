@@ -1,4 +1,6 @@
-idf_component_register(
-    SRCS "test_ctrl_leadlag_mcu.c"
-    PRIV_REQUIRES unity ctrl_leadlag
-)
+if(DEFINED IDF_VER)
+    idf_component_register(
+        SRCS "test_ctrl_leadlag_mcu.c"
+        PRIV_REQUIRES unity ctrl_leadlag
+    )
+endif()

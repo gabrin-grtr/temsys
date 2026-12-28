@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 * Control modules: `ctrl_dtc`, `ctrl_onoff`, `ctrl_ramp`, `ctrl_leadlag`, and second-order model support in `ctrl_imc`.
 * Compile-time options `TEMSYS_ENABLE_SAFETY_CHECKS`, `TEMSYS_ENABLE_DIAGNOSTICS`, `TEMSYS_ENABLE_GC_SECTIONS`, and `TEMSYS_ENABLE_LTO`.
 * `sim_rls` estimator, multi-module SIL integration and combined-fault stress tests (`sim/test/test_sim_host.c`), and optional host benchmark suite (`TEMSYS_BUILD_BENCHMARKS`).
-* Private headers (`src/*_priv.h`) and optional `*_create` / `*_destroy` wrappers across all 11 new opaque-handle modules, plus Unity `test/test_mcu/` suites across all 13 new modules.
+* Private headers (`src/*_priv.h`) and optional `*_create` / `*_destroy` wrappers across all 11 new opaque-handle modules, plus optional `IDF_VER`-guarded Unity adapters (`test/test_mcu/`).
 * Canonical unit glossary in `docs/user/units.md`, decoupled guides under `docs/user/` and `docs/dev/`, `Doxyfile`, `AGENTS.md`, and `llms.txt`.
 
 ### Changed

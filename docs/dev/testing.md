@@ -2,9 +2,9 @@
 
 ## Test Levels
 
-* **Host unit tests:** located in `<module>/test/test_host/test_<module>_host.c` and executed via CTest.
-* **MCU unit tests:** Unity tests in `<module>/test/test_mcu/` for ESP-IDF targets where present.
+* **Host unit tests:** located in `<module>/test/test_host/test_<module>_host.c` and executed via CTest. These are the primary, environment-agnostic test suites.
 * **SIL integration tests:** located in `sim/test/test_sim_host.c`, combining controllers, filters, observers, plants, and fault injection.
+* **Optional ESP-IDF Unity adapters:** located in `<module>/test/test_mcu/` and guarded by `if(DEFINED IDF_VER)`. They are not required for standard CMake builds.
 
 ## Running Host Tests
 
