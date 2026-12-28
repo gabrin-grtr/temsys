@@ -37,7 +37,7 @@ typedef struct {
     temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
 
     /* First-order, second-order, and integrator parameters */
-    temsys_real_t gain;            /**< Static gain kp (or integrator gain Ki) */
+    temsys_real_t gain;            /**< Static gain kp, or integrator gain Ki */
     temsys_real_t tau_s;           /**< First-order time constant [s] (> 0) */
     temsys_real_t natural_freq_rad_s; /**< Second-order natural frequency wn [rad/s] (> 0) */
     temsys_real_t damping_ratio;   /**< Second-order damping ratio zeta (>= 0) */
@@ -45,18 +45,18 @@ typedef struct {
     /* Discrete IIR parameters: y[k] = sum(b[i]*u[k-i]) - sum(a[j]*y[k-j]), a[0] assumed 1.0 */
     const temsys_real_t *b_coeffs; /**< Numerator coefficients [b0 .. b_{num_b-1}] */
     size_t num_b;               /**< Numerator coefficient count (>= 1) */
-    const temsys_real_t *a_coeffs; /**< Feedback coefficients [a1 .. a_{num_a}] (may be NULL if num_a == 0) */
-    size_t num_a;               /**< Feedback coefficient count */
-    temsys_real_t *iir_state_buf;  /**< Caller buffer of size (num_b + num_a) for IIR history */
+    const temsys_real_t *a_coeffs; /**< Feedback coefficients a1..a_num_a, may be NULL if num_a is 0 */
+    size_t num_a;                  /**< Feedback coefficient count */
+    temsys_real_t *iir_state_buf;  /**< Caller buffer of num_b + num_a elements for IIR history */
 
-    /* Actuator nonlinearities (optional; 0 disables) */
+    /* Actuator nonlinearities. Zero disables each limit. */
     temsys_real_t u_min;           /**< Lower actuator limit */
-    temsys_real_t u_max;           /**< Upper actuator limit (both 0 = unbounded) */
-    temsys_real_t deadzone;        /**< Symmetric actuator deadzone half-width (>= 0) */
+    temsys_real_t u_max;           /**< Upper actuator limit. Both bounds 0 leave input unbounded */
+    temsys_real_t deadzone;        /**< Symmetric actuator deadzone half-width, non-negative */
 
-    /* Transport delay (optional; 0 disables) */
-    size_t delay_samples;       /**< Pure delay in samples */
-    temsys_real_t *delay_buffer;   /**< Caller buffer of size delay_samples (required when delay_samples > 0) */
+    /* Transport delay. Zero disables. */
+    size_t delay_samples;          /**< Pure delay in samples */
+    temsys_real_t *delay_buffer;   /**< Caller buffer of delay_samples elements when delay_samples > 0 */
 
     /* External load disturbance added before plant dynamics */
     temsys_real_t disturbance;

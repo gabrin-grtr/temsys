@@ -1,6 +1,6 @@
 /**
  * @file flt_diff.c
- * @brief N-dimensional band-limited discrete differentiator implementation.
+ * @brief Filtered discrete differentiator implementation.
  */
 
 #include "flt_diff.h"

@@ -1,11 +1,13 @@
 /**
  * @file flt_diff.h
- * @brief N-dimensional band-limited discrete differentiator.
+ * @brief N-dimensional filtered discrete differentiator.
  *
- * Approximates D(s) = s / (tau_d * s + 1) using backward Euler:
+ * Backward-Euler discretization of D(s) = s / (tau_d * s + 1):
  *   d[k] = a * d[k-1] + b * (x[k] - x[k-1])
- *   a = tau_d / (tau_d + dt),  b = 1 / (tau_d + dt)
- * When tau_d == 0, collapses cleanly to raw finite difference (x[k] - x[k-1]) / dt.
+ *   a = tau_d / (tau_d + dt)
+ *   b = 1 / (tau_d + dt)
+ *
+ * Reduces to finite difference when tau_d is 0.
  */
 
 #pragma once
@@ -16,6 +18,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_DIFF_BUFFER_SIZE(dim) ((dim) * 2u)
 #define FLT_DIFF_STORAGE_BYTES    96u
 
@@ -29,10 +32,10 @@ typedef struct {
 } flt_diff_storage_t;
 
 typedef struct {
-    size_t dim;                   /**< Channel count (> 0) */
-    temsys_real_t sample_period_s;/**< Sampling period [s] (> 0) */
-    temsys_real_t filter_tau_s;   /**< Low-pass time constant [s] (>= 0; 0 = raw difference) */
-    temsys_real_t *memory_buffer; /**< Caller buffer of FLT_DIFF_BUFFER_SIZE(dim) */
+    size_t dim;                    /**< Channel count, greater than 0 */
+    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
+    temsys_real_t filter_tau_s;    /**< Low-pass time constant [s]. Zero gives raw finite difference */
+    temsys_real_t *memory_buffer;  /**< Caller buffer of FLT_DIFF_BUFFER_SIZE(dim) elements */
 } flt_diff_config_t;
 
 typedef struct flt_diff_t *flt_diff_handle_t;

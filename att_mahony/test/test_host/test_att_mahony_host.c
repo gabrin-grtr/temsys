@@ -1,3 +1,8 @@
+/**
+ * @file test_att_mahony_host.c
+ * @brief Host unit tests for att_mahony and att_math.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>

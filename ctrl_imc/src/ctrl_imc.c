@@ -537,6 +537,7 @@ temsys_status_t ctrl_imc_get_fault_flags(ctrl_imc_handle_t imc, temsys_fault_fla
     return TEMSYS_OK;
 }
 
+#if TEMSYS_ENABLE_DIAGNOSTICS
 temsys_status_t ctrl_imc_get_last_output(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value)
 {
     if (imc == NULL || channel >= imc->dim || out_value == NULL) {
@@ -590,6 +591,7 @@ temsys_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, boo
     *out_saturated = (u >= imc->out_max[channel]) || (u <= imc->out_min[channel]);
     return TEMSYS_OK;
 }
+#endif
 
 temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
                               const temsys_real_t *references,
@@ -620,6 +622,7 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
         return TEMSYS_OK;
     }
 
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     /* Reject the entire sample if any input is non-finite so state stays intact. */
     for (size_t i = 0; i < imc->dim; ++i) {
         if (!TEMSYS_ISFINITE(references[i]) || !TEMSYS_ISFINITE(measurements[i])) {
@@ -687,6 +690,7 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
             temsys_port_notify_fault("ctrl_imc", imc->fault_flags);
         }
     }
+#endif
 
     const temsys_real_t max_delta = (imc->max_rate_per_s > (temsys_real_t)0.0)
                                  ? (imc->max_rate_per_s * imc->sample_period_s)
@@ -696,10 +700,10 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
         const temsys_real_t e = references[i] - measurements[i];
         temsys_real_t u_raw = (temsys_real_t)0.0;
         if (imc->order == CTRL_IMC_ORDER_FIRST) {
-            /* Fast path: first-order incremental Tustin form. */
+            /* First-order incremental Tustin form. */
             u_raw = imc->prev_output[i] + (imc->k1[i] * e) + (imc->k2[i] * imc->prev_error[i]);
         } else {
-            /* Second-order incremental Tustin form (integrates from saturated prev_output). */
+            /* Second-order incremental Tustin form integrating from saturated prev_output. */
             const temsys_real_t du = (imc->k_du[i] * imc->prev_du[i]) +
                                      (imc->k1[i] * e) +
                                      (imc->k2[i] * imc->prev_error[i]) +

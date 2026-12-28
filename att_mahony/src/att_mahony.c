@@ -1,6 +1,6 @@
 /**
  * @file att_mahony.c
- * @brief Mahony AHRS orientation estimator implementation (6-DOF / 9-DOF).
+ * @brief Mahony AHRS orientation estimator implementation.
  */
 
 #include "att_mahony.h"

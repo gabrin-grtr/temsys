@@ -9,27 +9,27 @@
 #define TEMSYS_VERSION_MINOR 5
 #define TEMSYS_VERSION_PATCH 0
 
-/* Enable optional heap allocation (<mod>_create / <mod>_destroy). */
+/* Optional heap-allocated create and destroy APIs. */
 #ifndef TEMSYS_ENABLE_DYNAMIC_ALLOC
 #define TEMSYS_ENABLE_DYNAMIC_ALLOC 0
 #endif
 
-/* Floating-point precision: 0 = float, 1 = double. */
+/* Scalar precision: 0 for float, 1 for double. */
 #ifndef TEMSYS_USE_DOUBLE
 #define TEMSYS_USE_DOUBLE 0
 #endif
 
-/* Compile-time runtime safety checks (NaN/Inf, range, stale-sample). */
+/* Runtime checks for non-finite inputs, measurement range, and stale samples. */
 #ifndef TEMSYS_ENABLE_SAFETY_CHECKS
 #define TEMSYS_ENABLE_SAFETY_CHECKS 1
 #endif
 
-/* Compile-time non-essential telemetry/diagnostic getters. */
+/* Optional read-only diagnostic getters. */
 #ifndef TEMSYS_ENABLE_DIAGNOSTICS
 #define TEMSYS_ENABLE_DIAGNOSTICS 1
 #endif
 
-/* Target platform detection (override via compiler -D flags). */
+/* Override platform detection via compiler -D definitions. */
 #if !defined(TEMSYS_PLATFORM_GENERIC_C99) && !defined(TEMSYS_PLATFORM_ESP_IDF) && \
     !defined(TEMSYS_PLATFORM_STM32) && !defined(TEMSYS_PLATFORM_RP2XXX)
     #if defined(ESP_PLATFORM)

@@ -24,9 +24,9 @@ typedef struct {
     temsys_real_t amplitude;       /**< Step height, ramp slope [units/s], or wave amplitude */
     temsys_real_t offset;          /**< Initial / DC offset */
     temsys_real_t start_s;         /**< Start time [s] (>= 0) */
-    temsys_real_t freq_hz;         /**< Base or start frequency [Hz] (> 0 for SINE/CHIRP) */
-    temsys_real_t end_freq_hz;     /**< End frequency [Hz] (> 0 for CHIRP) */
-    temsys_real_t duration_s;      /**< Sweep duration [s] (> 0 for CHIRP) */
+    temsys_real_t freq_hz;         /**< Base or start frequency [Hz] for SINE and CHIRP */
+    temsys_real_t end_freq_hz;     /**< End frequency [Hz] for CHIRP */
+    temsys_real_t duration_s;      /**< Sweep duration [s] for CHIRP */
     temsys_real_t phase_rad;       /**< Initial phase [rad] */
 } sim_signal_config_t;
 

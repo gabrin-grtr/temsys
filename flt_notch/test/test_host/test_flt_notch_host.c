@@ -1,3 +1,8 @@
+/**
+ * @file test_flt_notch_host.c
+ * @brief Host unit tests for flt_notch.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>

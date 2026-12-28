@@ -1,6 +1,6 @@
 # Alpha-Beta-Gamma Tracking Filter
 
-Estimates smooth position, velocity, and acceleration from noisy position measurements alone (such as encoders, ultrasonic rangers, or GPS coordinates), without matrix inversions or covariance storage.
+N-dimensional alpha-beta-gamma kinematic tracking filter.
 
 Use `flt_abg` when you need clean velocity or acceleration estimates for state feedback or [`ctrl_pid`](../ctrl_pid/README.md) external derivative input.
 
@@ -28,7 +28,7 @@ $$
 ## Output Structures & Initialization Modes
 
 * **Direct mode (`FLT_ABG_INIT_DIRECT`):** supply $\alpha, \beta, \gamma$ directly within the stability region $\alpha \in (0, 1)$, $\beta > 0$, $\gamma > 0$, and $2\alpha + \beta + 0.5\gamma < 4$.
-* **Statistical mode (`FLT_ABG_INIT_STATISTICAL`):** derive optimal steady-state gains automatically from process `maneuverability` and `measurement_noise`.
+* **Statistical mode (`FLT_ABG_INIT_STATISTICAL`):** derive steady-state gains from process `maneuverability` and `measurement_noise`.
 * **Flexible outputs:** in N-D mode, `flt_abg_output_t` holds caller-owned arrays `position`, `velocity`, and `acceleration`; any pointer may be `NULL` if that derivative is not needed. Scalar mode fills `flt_abg_output_scalar_t` directly.
 * **Non-finite protection:** rejects `NaN`/`Inf` position measurements with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting state estimates.
 
@@ -58,19 +58,19 @@ $$
 
 ### Lifecycle
 
-* `flt_abg_init(storage, config, &filter)` — initializes the observer in caller-owned `flt_abg_storage_t` and `config->memory_buffer`.
-* `flt_abg_deinit(filter)` — marks a statically initialized observer as uninitialized.
-* `flt_abg_create(config, &filter)` / `flt_abg_destroy(filter)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
-* `flt_abg_reset(filter)` — zeros position, velocity, acceleration, and active fault flags.
+* `flt_abg_init(storage, config, &filter)`: initializes the observer in caller-owned `flt_abg_storage_t` and `config->memory_buffer`.
+* `flt_abg_deinit(filter)`: marks a statically initialized observer as uninitialized.
+* `flt_abg_create(config, &filter)` / `flt_abg_destroy(filter)`: optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
+* `flt_abg_reset(filter)`: zeros position, velocity, acceleration, and active fault flags.
 
 ### Execution & State
 
-* `flt_abg_process(filter, raw_position, &out_state)` — processes an N-D position vector; `out_state` (or individual member pointers) may be `NULL`.
-* `flt_abg_process_scalar(filter, raw_position, &out_state)` — single-channel convenience wrapper (requires `dim == 1`).
-* `flt_abg_set_state(filter, pos, vel, acc)` / `flt_abg_set_state_scalar(...)` — seeds initial kinematic states (`NULL` pointers keep current values).
-* `flt_abg_get_state(filter, &out_state)` / `flt_abg_get_state_scalar(...)` — retrieves current estimates without advancing a sample.
-* `flt_abg_get_coefficients(filter, alpha, beta, gamma)` — retrieves computed $\alpha, \beta, \gamma$ per channel (any pointer may be `NULL`).
-* `flt_abg_get_fault_flags(filter, &flags)` / `flt_abg_clear_fault_flags(filter)` — reads or clears sticky `temsys_fault_flags_t`.
+* `flt_abg_process(filter, raw_position, &out_state)`: processes an N-D position vector; `out_state` (or individual member pointers) may be `NULL`.
+* `flt_abg_process_scalar(filter, raw_position, &out_state)`: single-channel variant requiring `dim == 1`.
+* `flt_abg_set_state(filter, pos, vel, acc)` / `flt_abg_set_state_scalar(...)`: seeds initial kinematic states (`NULL` pointers keep current values).
+* `flt_abg_get_state(filter, &out_state)` / `flt_abg_get_state_scalar(...)`: retrieves current estimates without advancing a sample.
+* `flt_abg_get_coefficients(filter, alpha, beta, gamma)`: retrieves computed $\alpha, \beta, \gamma$ per channel (any pointer may be `NULL`).
+* `flt_abg_get_fault_flags(filter, &flags)` / `flt_abg_clear_fault_flags(filter)`: reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 

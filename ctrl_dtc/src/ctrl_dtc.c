@@ -1,6 +1,6 @@
 /**
  * @file ctrl_dtc.c
- * @brief Generic decoupled Dead-Time Compensator (Smith predictor + mismatch filter).
+ * @brief Decoupled dead-time compensator implementation.
  */
 
 #include "ctrl_dtc.h"

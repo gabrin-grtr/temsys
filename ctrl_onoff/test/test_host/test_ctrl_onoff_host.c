@@ -1,3 +1,8 @@
+/**
+ * @file test_ctrl_onoff_host.c
+ * @brief Host unit tests for ctrl_onoff.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>

@@ -1,9 +1,9 @@
 /**
  * @file sim_sensor.h
- * @brief Deterministic sensor channel simulator (noise, drift, quantization, and faults).
+ * @brief Deterministic sensor channel model with noise, drift, quantization, and faults.
  *
  * Processing pipeline per sample:
- *   y_clean -> +bias + drift -> +gaussian_noise -> +outliers -> quantize -> dropout/non_finite -> y_meas
+ *   y_clean -> bias + drift -> gaussian noise -> outliers -> quantize -> dropout or non-finite -> y_meas
  */
 
 #pragma once
@@ -26,27 +26,27 @@ typedef struct {
 } sim_sensor_storage_t;
 
 typedef struct {
-    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
-    uint32_t seed;              /**< PRNG seed (0 uses a fixed non-zero default seed) */
+    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
+    uint32_t seed;                 /**< PRNG seed. Zero selects a fixed non-zero default */
 
     /* Additive bias and linear thermal drift */
     temsys_real_t bias;
     temsys_real_t drift_per_s;     /**< Drift rate [units/s] */
 
     /* Gaussian white noise */
-    temsys_real_t noise_std;       /**< Standard deviation (>= 0; 0 disables) */
+    temsys_real_t noise_std;       /**< Standard deviation, non-negative. Zero disables */
     sim_schedule_t noise_schedule;
 
-    /* Uniform quantization step (0 disables; e.g. 3.3f / 4096.0f for 12-bit ADC) */
+    /* Uniform quantization step. Zero disables. */
     temsys_real_t quantization_step;
 
-    /* Impulsive outliers (random via outlier_prob or deterministic via outlier_schedule) */
+    /* Impulsive outliers triggered by probability or schedule. */
     temsys_real_t outlier_magnitude;
     temsys_real_t outlier_prob;    /**< Per-sample probability in [0, 1] */
     bool enable_scheduled_outlier;
     sim_schedule_t outlier_schedule;
 
-    /* Sample freeze / packet dropout (holds last valid output) */
+    /* Sample freeze holding the last valid output. */
     temsys_real_t dropout_prob;    /**< Per-sample probability in [0, 1] */
     bool enable_scheduled_dropout;
     sim_schedule_t dropout_schedule;

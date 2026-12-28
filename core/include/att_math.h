@@ -1,6 +1,6 @@
 /**
  * @file att_math.h
- * @brief Shared pure attitude math utilities (quaternion, Euler ZYX, rotation matrix).
+ * @brief Quaternion, Euler ZYX, and rotation matrix conversions.
  */
 
 #pragma once

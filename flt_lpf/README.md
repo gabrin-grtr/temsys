@@ -1,6 +1,6 @@
 # First-Order Low-Pass Filter
 
-Smooths noisy sensor readings by attenuating rapid high-frequency fluctuations while preserving slower underlying trends.
+N-dimensional first-order low-pass IIR filter.
 
 Use `flt_lpf` when you want to specify a physical $-3\text{ dB}$ cutoff frequency in Hertz alongside your sampling period. If you prefer thinking in terms of sample window length, consider [`flt_ema`](../flt_ema/README.md).
 
@@ -20,7 +20,7 @@ $$
 
 ## Initialization Modes & Runtime Behavior
 
-* **Direct mode (`FLT_LPF_INIT_DIRECT`):** configure smoothing directly with $\alpha \in (0, 1]$, where $\alpha = 1$ passes the input unchanged.
+* **Direct mode (`FLT_LPF_INIT_DIRECT`):** configure smoothing with $\alpha \in (0, 1]$, where $\alpha = 1$ passes the input unchanged.
 * **Cutoff mode (`FLT_LPF_INIT_CUTOFF`):** configure with physical cutoff frequency $f_c$ (`[Hz]`) and sampling period $\Delta t$ (`[s]`).
 * **State preloading:** call `flt_lpf_set_state()` after initialization to seed `y[-1]` with the first sensor reading and avoid startup transients from zero.
 * **Non-finite protection:** if any input sample is `NaN` or `Inf`, `flt_lpf_process()` sets `TEMSYS_FAULT_NON_FINITE_INPUT` and returns `TEMSYS_ERR_NON_FINITE` without altering internal state.
@@ -50,18 +50,18 @@ $$
 
 ### Lifecycle
 
-* `flt_lpf_init(storage, config, &filter)` — initializes the filter in caller-owned `flt_lpf_storage_t` and `config->memory_buffer`.
-* `flt_lpf_deinit(filter)` — marks a statically initialized filter as uninitialized.
-* `flt_lpf_create(config, &filter)` / `flt_lpf_destroy(filter)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
-* `flt_lpf_reset(filter)` — zeros all channel states and clears active fault flags.
+* `flt_lpf_init(storage, config, &filter)`: initializes the filter in caller-owned `flt_lpf_storage_t` and `config->memory_buffer`.
+* `flt_lpf_deinit(filter)`: marks a statically initialized filter as uninitialized.
+* `flt_lpf_create(config, &filter)` / `flt_lpf_destroy(filter)`: optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
+* `flt_lpf_reset(filter)`: zeros all channel states and clears active fault flags.
 
 ### Execution & State
 
-* `flt_lpf_process(filter, input, out_filtered)` — filters all `dim` channels. `out_filtered` may be `NULL` to update internal state only.
-* `flt_lpf_process_scalar(filter, input, &out_filtered)` — single-channel convenience wrapper (requires `dim == 1`).
-* `flt_lpf_set_state(filter, initial_values)` — preloads `y[k-1]` across all channels (rejects non-finite values).
-* `flt_lpf_get_output(filter, out_values)` — copies current filtered state without advancing a sample.
-* `flt_lpf_get_fault_flags(filter, &flags)` / `flt_lpf_clear_fault_flags(filter)` — reads or clears sticky `temsys_fault_flags_t`.
+* `flt_lpf_process(filter, input, out_filtered)`: filters all `dim` channels. `out_filtered` may be `NULL` to update internal state only.
+* `flt_lpf_process_scalar(filter, input, &out_filtered)`: single-channel variant requiring `dim == 1`.
+* `flt_lpf_set_state(filter, initial_values)`: preloads `y[k-1]` across all channels (rejects non-finite values).
+* `flt_lpf_get_output(filter, out_values)`: copies current filtered state without advancing a sample.
+* `flt_lpf_get_fault_flags(filter, &flags)` / `flt_lpf_clear_fault_flags(filter)`: reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 

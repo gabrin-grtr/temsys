@@ -1,7 +1,6 @@
 /**
  * @file att_mahony.h
- * @brief Mahony AHRS orientation estimator (6-DOF IMU and 9-DOF MARG)
- *        with explicit PI gyro-bias correction.
+ * @brief Mahony AHRS orientation estimator with PI gyroscope bias correction.
  */
 
 #pragma once
@@ -32,9 +31,9 @@ typedef struct {
 } att_mahony_storage_t;
 
 typedef struct {
-    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
-    temsys_real_t kp;              /**< Proportional gain (>= 0; 0 defaults to 1.0) */
-    temsys_real_t ki;              /**< Integral gyro-bias gain (>= 0; 0 disables integral) */
+    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
+    temsys_real_t kp;              /**< Proportional gain, non-negative. Zero selects 1.0 */
+    temsys_real_t ki;              /**< Integral bias gain, non-negative. Zero disables */
 } att_mahony_config_t;
 
 typedef struct att_mahony_t *att_mahony_handle_t;

@@ -1,7 +1,6 @@
 /**
  * @file sim_rls.h
- * @brief Lightweight Recursive Least Squares (RLS) estimator (1 to 2 parameters)
- *        for laboratory plant identification inside sim/.
+ * @brief Recursive least squares estimator for one or two parameters.
  */
 
 #pragma once

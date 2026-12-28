@@ -1,9 +1,7 @@
 /**
  * @file sig_utils.h
- * @brief Lightweight signal conditioning, sensor voting, online statistics,
- *        change detection (CUSUM), and phase/frequency primitives.
- *
- * All components use caller-owned static storage and zero dynamic allocation.
+ * @brief Signal conditioning, sensor voting, Welford statistics, CUSUM event
+ *        detection, and I/Q phase and frequency helpers.
  */
 
 #pragma once
@@ -14,7 +12,7 @@
 extern "C" {
 #endif
 
-/* ---- Zero-overhead inline conditioning primitives ---- */
+/* Inline conditioning helpers */
 
 static inline temsys_real_t sig_utils_clamp(temsys_real_t x, temsys_real_t lo, temsys_real_t hi)
 {
@@ -78,7 +76,7 @@ static inline temsys_real_t sig_utils_envelope(temsys_real_t i_val, temsys_real_
     return TEMSYS_SQRT((i_val * i_val) + (q_val * q_val));
 }
 
-/* ---- Angle unwrapper ---- */
+/* Phase unwrapper */
 
 typedef struct {
     temsys_real_t prev_wrapped;
@@ -101,7 +99,7 @@ temsys_status_t sig_utils_inst_freq_step(sig_utils_unwrap_t *u,
                                          temsys_real_t dt_s,
                                          temsys_real_t *out_freq_hz);
 
-/* ---- Constant-memory online statistics (Welford) ---- */
+/* Incremental statistics using Welford recurrence */
 
 typedef struct {
     uint64_t count;
@@ -126,7 +124,7 @@ temsys_status_t sig_utils_stats_reset(sig_utils_stats_t *s);
 temsys_status_t sig_utils_stats_update(sig_utils_stats_t *s, temsys_real_t sample);
 temsys_status_t sig_utils_stats_get(const sig_utils_stats_t *s, sig_utils_stats_summary_t *out);
 
-/* ---- Redundant sensor voter (2 to 3+ channels) ---- */
+/* Redundant sensor voter for 1 to 8 channels */
 
 typedef enum {
     SIG_UTILS_VOTER_MEDIAN = 0,
@@ -135,7 +133,7 @@ typedef enum {
 
 typedef struct {
     sig_utils_voter_mode_t mode; /**< Voting strategy */
-    temsys_real_t max_spread;    /**< Max deviation from median before excluding channel; <= 0 disables */
+    temsys_real_t max_spread;    /**< Maximum deviation from median before exclusion. Values <= 0 disable */
 } sig_utils_voter_config_t;
 
 temsys_status_t sig_utils_vote(const sig_utils_voter_config_t *config,
@@ -145,7 +143,7 @@ temsys_status_t sig_utils_vote(const sig_utils_voter_config_t *config,
                                temsys_real_t *out_value,
                                temsys_fault_flags_t *out_flags);
 
-/* ---- Two-sided CUSUM change / event detector ---- */
+/* Bilateral CUSUM change detector */
 
 typedef struct {
     temsys_real_t mean_ref;

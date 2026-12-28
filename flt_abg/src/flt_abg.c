@@ -349,6 +349,7 @@ temsys_status_t flt_abg_get_state_scalar(flt_abg_handle_t filter, flt_abg_output
     return TEMSYS_OK;
 }
 
+#if TEMSYS_ENABLE_DIAGNOSTICS
 temsys_status_t flt_abg_get_coefficients(flt_abg_handle_t filter, temsys_real_t *alpha, temsys_real_t *beta, temsys_real_t *gamma)
 {
     if (filter == NULL) {
@@ -370,6 +371,7 @@ temsys_status_t flt_abg_get_coefficients(flt_abg_handle_t filter, temsys_real_t 
 
     return TEMSYS_OK;
 }
+#endif
 
 temsys_status_t flt_abg_get_fault_flags(flt_abg_handle_t filter, temsys_fault_flags_t *out_flags)
 {
@@ -409,6 +411,7 @@ temsys_status_t flt_abg_process(flt_abg_handle_t filter,
     }
 
     const size_t dim = filter->dim;
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     for (size_t i = 0; i < dim; ++i) {
         if (!TEMSYS_ISFINITE(raw_position[i])) {
             filter->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
@@ -416,6 +419,7 @@ temsys_status_t flt_abg_process(flt_abg_handle_t filter,
             return TEMSYS_ERR_NON_FINITE;
         }
     }
+#endif
 
     const temsys_real_t dt = filter->sample_period_s;
     const temsys_real_t dt_half_sq = filter->dt_half_sq;

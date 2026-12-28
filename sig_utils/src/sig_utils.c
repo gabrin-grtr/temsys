@@ -1,7 +1,6 @@
 /**
  * @file sig_utils.c
- * @brief Implementation of signal conditioning, sensor voter, Welford stats,
- *        CUSUM change detector, and phase/frequency primitives.
+ * @brief Signal conditioning, sensor voting, statistics, CUSUM, and I/Q helpers.
  */
 
 #include "sig_utils.h"

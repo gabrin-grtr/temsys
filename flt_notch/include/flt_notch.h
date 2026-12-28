@@ -1,7 +1,6 @@
 /**
  * @file flt_notch.h
- * @brief N-dimensional narrow-band biquad notch filter parameterized by
- *        center frequency and quality factor Q.
+ * @brief N-dimensional biquad notch filter parameterized by center frequency and Q.
  */
 
 #pragma once
@@ -12,6 +11,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_NOTCH_BUFFER_SIZE(dim) ((dim) * 2u)
 #define FLT_NOTCH_STORAGE_BYTES    128u
 
@@ -25,11 +25,11 @@ typedef struct {
 } flt_notch_storage_t;
 
 typedef struct {
-    size_t dim;                   /**< Channel count (> 0) */
-    temsys_real_t sample_rate_hz; /**< Sampling rate [Hz] (> 0) */
-    temsys_real_t center_freq_hz; /**< Notch frequency [Hz] (0 < f0 < fs/2) */
-    temsys_real_t q_factor;       /**< Quality factor (> 0, e.g., 5..30) */
-    temsys_real_t *memory_buffer; /**< Caller buffer of FLT_NOTCH_BUFFER_SIZE(dim) */
+    size_t dim;                   /**< Channel count, greater than 0 */
+    temsys_real_t sample_rate_hz; /**< Sampling rate [Hz], greater than 0 */
+    temsys_real_t center_freq_hz; /**< Notch frequency [Hz], strictly between 0 and sample_rate_hz / 2 */
+    temsys_real_t q_factor;       /**< Quality factor, greater than 0 */
+    temsys_real_t *memory_buffer; /**< Caller buffer of FLT_NOTCH_BUFFER_SIZE(dim) elements */
 } flt_notch_config_t;
 
 typedef struct flt_notch_t *flt_notch_handle_t;

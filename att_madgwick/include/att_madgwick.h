@@ -1,19 +1,14 @@
 /**
  * @file att_madgwick.h
- * @brief Madgwick AHRS orientation estimator (6-DOF IMU and 9-DOF MARG).
- *
- * Estimates 3D orientation by integrating angular velocity from a gyroscope and
- * correcting drift with accelerometer (gravity) and optional magnetometer
- * (heading) measurements via gradient descent.
+ * @brief Madgwick AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG sensors.
  *
  * Units and conventions:
- *   - Gyroscope (gx, gy, gz): [rad/s]
- *   - Accelerometer (ax, ay, az): [m/s^2] or normalized [g]
- *   - Magnetometer (mx, my, mz): [uT] or normalized
- *   - sample_period_s (dt): [s] (> 0); beta: dimensionless gain (>= 0, 0 defaults to 0.1)
- *   - Quaternion layout: [q0, q1, q2, q3] = [w, x, y, z] (unit norm)
- *   - Euler angles: intrinsic ZYX aerospace convention [rad] or [deg]
- *     (roll around X, pitch in [-pi/2, pi/2] around Y, yaw around Z)
+ *   - Gyroscope: [rad/s]
+ *   - Accelerometer: [m/s^2] or normalized [g]
+ *   - Magnetometer: [uT] or normalized
+ *   - Sampling period: [s]
+ *   - Quaternion order: [q0, q1, q2, q3] = [w, x, y, z]
+ *   - Euler angles: intrinsic ZYX aerospace convention
  */
 
 #pragma once
@@ -32,14 +27,14 @@ extern "C" {
         .sample_period_s = (dt_s)         \
     }
 
-/* Backward-compatibility aliases for v0.1 callers. */
+/* Status aliases retained for legacy callers. */
 typedef temsys_status_t att_madgwick_status_t;
 #define ATT_MADGWICK_OK                TEMSYS_OK
 #define ATT_MADGWICK_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
 #define ATT_MADGWICK_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
 #define ATT_MADGWICK_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
-/* Caller-owned opaque storage for static instantiation. */
+/* Opaque caller-allocated instance storage. */
 typedef struct {
     union {
         void *align_ptr;
@@ -57,7 +52,7 @@ typedef enum {
 
 typedef struct {
     att_madgwick_axis_t source_axis; /**< Source sensor axis (0=X, 1=Y, 2=Z) */
-    int8_t sign;                     /**< Sign multiplier (+1 or -1) */
+    int8_t sign;                     /**< Axis sign, +1 or -1 */
 } att_madgwick_axis_rule_t;
 
 typedef struct {
@@ -80,9 +75,9 @@ typedef struct {
 } att_madgwick_euler_t;
 
 typedef struct {
-    float sample_period_s;             /**< Sampling period [s] (> 0, mandatory) */
-    float beta;                        /**< Filter gain (> 0; 0 defaults to 0.1) */
-    att_madgwick_axis_remap_t remap;   /**< Axis remapping (all-zero defaults to +X, +Y, +Z) */
+    float sample_period_s;             /**< Sampling period [s], greater than 0 */
+    float beta;                        /**< Filter gain, non-negative. Zero selects 0.1 */
+    att_madgwick_axis_remap_t remap;   /**< Sensor axis mapping. All zeros select identity */
 } att_madgwick_config_t;
 
 typedef struct att_madgwick_t *att_madgwick_handle_t;

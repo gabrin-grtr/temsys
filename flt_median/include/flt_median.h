@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_MEDIAN_BUFFER_SIZE(dim, win) (((dim) * (win)) + (win))
 #define FLT_MEDIAN_STORAGE_BYTES         96u
 
@@ -24,9 +25,9 @@ typedef struct {
 } flt_median_storage_t;
 
 typedef struct {
-    size_t dim;                   /**< Channel count (> 0) */
-    size_t window_size;           /**< Odd window length (>= 3) */
-    temsys_real_t *memory_buffer; /**< Caller buffer of FLT_MEDIAN_BUFFER_SIZE(dim, window_size) */
+    size_t dim;                   /**< Channel count, greater than 0 */
+    size_t window_size;           /**< Odd window length, at least 3 */
+    temsys_real_t *memory_buffer; /**< Caller buffer of FLT_MEDIAN_BUFFER_SIZE(dim, window_size) elements */
 } flt_median_config_t;
 
 typedef struct flt_median_t *flt_median_handle_t;

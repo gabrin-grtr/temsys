@@ -1,6 +1,6 @@
 /**
  * @file ctrl_ramp.h
- * @brief N-dimensional setpoint ramp limiter and trapezoidal velocity/accel profiler.
+ * @brief N-dimensional setpoint ramp limiter and trapezoidal profile generator.
  */
 
 #pragma once
@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_RAMP_BUFFER_SIZE(dim) ((dim) * 2u)
 #define CTRL_RAMP_STORAGE_BYTES    128u
 
@@ -24,14 +25,14 @@ typedef struct {
 } ctrl_ramp_storage_t;
 
 typedef struct {
-    size_t dim;                         /**< Channel count (> 0) */
-    temsys_real_t sample_period_s;      /**< Sampling period [s] (> 0) */
-    temsys_real_t max_rise_rate_per_s;  /**< Max positive rate [units/s] (> 0) */
-    temsys_real_t max_fall_rate_per_s;  /**< Max negative rate magnitude [units/s]; <= 0 mirrors rise rate */
-    temsys_real_t max_accel_per_s2;     /**< Optional acceleration limit [units/s^2]; <= 0 = simple ramp */
-    temsys_real_t out_min;              /**< Optional lower bound; both 0 disables clamping */
+    size_t dim;                         /**< Channel count, greater than 0 */
+    temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
+    temsys_real_t max_rise_rate_per_s;  /**< Maximum positive rate [units/s], greater than 0 */
+    temsys_real_t max_fall_rate_per_s;  /**< Maximum negative rate [units/s]. Values <= 0 default to max_rise_rate_per_s */
+    temsys_real_t max_accel_per_s2;     /**< Acceleration limit [units/s^2]. Values <= 0 use linear ramp mode */
+    temsys_real_t out_min;              /**< Optional lower bound. Both bounds 0 disable */
     temsys_real_t out_max;              /**< Optional upper bound */
-    temsys_real_t *memory_buffer;       /**< Caller buffer of CTRL_RAMP_BUFFER_SIZE(dim) */
+    temsys_real_t *memory_buffer;       /**< Caller buffer of CTRL_RAMP_BUFFER_SIZE(dim) elements */
 } ctrl_ramp_config_t;
 
 typedef struct ctrl_ramp_t *ctrl_ramp_handle_t;

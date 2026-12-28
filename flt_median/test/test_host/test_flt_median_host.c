@@ -1,3 +1,8 @@
+/**
+ * @file test_flt_median_host.c
+ * @brief Host unit tests for flt_median.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>

@@ -1,3 +1,8 @@
+/**
+ * @file test_flt_diff_host.c
+ * @brief Host unit tests for flt_diff.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>

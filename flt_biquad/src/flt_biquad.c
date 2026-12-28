@@ -1,7 +1,6 @@
 /**
  * @file flt_biquad.c
- * @brief Cascaded SOS biquad filter (Direct Form II Transposed) with
- *        init-time first-order fast-path dispatch.
+ * @brief Cascaded second-order sections IIR filter implementation.
  */
 
 #include "flt_biquad.h"

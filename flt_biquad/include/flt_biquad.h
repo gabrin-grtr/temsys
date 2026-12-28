@@ -1,13 +1,11 @@
 /**
  * @file flt_biquad.h
- * @brief N-dimensional cascaded second-order sections (SOS / biquad) IIR filter.
+ * @brief N-dimensional cascaded second-order sections IIR filter.
  *
- * Covers higher-order LPF, HPF, bandpass, notch, and shelf responses via
- * externally supplied normalized coefficients (a0 == 1):
+ * Difference equation per section with a0 normalized to 1:
  *   H(z) = (b0 + b1*z^-1 + b2*z^-2) / (1 + a1*z^-1 + a2*z^-2)
  *
- * Automatically resolves a first-order fast path at init when all sections
- * satisfy b2 == 0 and a2 == 0.
+ * Uses a first-order update when every section has b2 == 0 and a2 == 0.
  */
 
 #pragma once
@@ -18,6 +16,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) (((num_sections) * 5u) + ((dim) * (num_sections) * 2u))
 #define FLT_BIQUAD_STORAGE_BYTES                  96u
 
@@ -39,10 +38,10 @@ typedef struct {
 } flt_biquad_section_t;
 
 typedef struct {
-    size_t dim;                           /**< Channel count (> 0) */
-    size_t num_sections;                  /**< Number of cascaded SOS stages (> 0) */
-    const flt_biquad_section_t *sections; /**< Array of num_sections coefficients */
-    temsys_real_t *memory_buffer;         /**< Caller buffer of FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) */
+    size_t dim;                           /**< Channel count, greater than 0 */
+    size_t num_sections;                  /**< Number of cascaded sections, greater than 0 */
+    const flt_biquad_section_t *sections; /**< Coefficient array of length num_sections */
+    temsys_real_t *memory_buffer;         /**< Caller buffer of FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) elements */
 } flt_biquad_config_t;
 
 typedef struct flt_biquad_t *flt_biquad_handle_t;

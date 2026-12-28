@@ -1,6 +1,6 @@
 /**
  * @file sim_metrics.h
- * @brief Online control and DSP performance evaluator (constant memory).
+ * @brief Control and signal-processing metrics evaluator.
  */
 
 #pragma once

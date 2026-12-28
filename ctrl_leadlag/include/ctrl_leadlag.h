@@ -1,7 +1,9 @@
 /**
  * @file ctrl_leadlag.h
- * @brief N-dimensional Tustin-discretized lead-lag compensator:
- *        C(s) = gain * (tau_zero * s + 1) / (tau_pole * s + 1)
+ * @brief N-dimensional lead-lag compensator discretized with Tustin.
+ *
+ * Transfer function per channel:
+ *   C(s) = gain * (tau_zero * s + 1) / (tau_pole * s + 1)
  */
 
 #pragma once
@@ -12,6 +14,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_LEADLAG_BUFFER_SIZE(dim) ((dim) * 2u)
 #define CTRL_LEADLAG_STORAGE_BYTES    128u
 
@@ -25,14 +28,14 @@ typedef struct {
 } ctrl_leadlag_storage_t;
 
 typedef struct {
-    size_t dim;                    /**< Channel count (> 0) */
-    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
+    size_t dim;                    /**< Channel count, greater than 0 */
+    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
     temsys_real_t gain;            /**< Static DC gain */
-    temsys_real_t tau_zero_s;      /**< Zero time constant [s] (>= 0) */
-    temsys_real_t tau_pole_s;      /**< Pole time constant [s] (>= 0) */
-    temsys_real_t out_min;         /**< Optional lower bound; both 0 disables */
+    temsys_real_t tau_zero_s;      /**< Zero time constant [s], non-negative */
+    temsys_real_t tau_pole_s;      /**< Pole time constant [s], non-negative */
+    temsys_real_t out_min;         /**< Optional lower bound. Both bounds 0 disable */
     temsys_real_t out_max;         /**< Optional upper bound */
-    temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_LEADLAG_BUFFER_SIZE(dim) */
+    temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_LEADLAG_BUFFER_SIZE(dim) elements */
 } ctrl_leadlag_config_t;
 
 typedef struct ctrl_leadlag_t *ctrl_leadlag_handle_t;

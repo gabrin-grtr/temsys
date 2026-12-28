@@ -252,6 +252,7 @@ temsys_status_t flt_ema_process(flt_ema_handle_t filter, const temsys_real_t *sa
     }
 
     const size_t dim = filter->dim;
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     for (size_t i = 0; i < dim; ++i) {
         if (!TEMSYS_ISFINITE(samples[i])) {
             filter->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
@@ -259,6 +260,7 @@ temsys_status_t flt_ema_process(flt_ema_handle_t filter, const temsys_real_t *sa
             return TEMSYS_ERR_NON_FINITE;
         }
     }
+#endif
 
     for (size_t i = 0; i < dim; ++i) {
         const temsys_real_t a = filter->alpha[i];

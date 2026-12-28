@@ -206,12 +206,14 @@ att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
     if (!ahrs->is_initialized) {
         return TEMSYS_ERR_INVALID_STATE;
     }
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     if (!TEMSYS_ISFINITE(gx) || !TEMSYS_ISFINITE(gy) || !TEMSYS_ISFINITE(gz) ||
         !TEMSYS_ISFINITE(ax) || !TEMSYS_ISFINITE(ay) || !TEMSYS_ISFINITE(az)) {
         ahrs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
         temsys_port_notify_fault("att_madgwick", ahrs->fault_flags);
         return TEMSYS_ERR_NON_FINITE;
     }
+#endif
 
     const float raw_gyro[3] = { gx, gy, gz };
     const float raw_accel[3] = { ax, ay, az };
@@ -309,6 +311,7 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
     if (!ahrs->is_initialized) {
         return TEMSYS_ERR_INVALID_STATE;
     }
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     if (!TEMSYS_ISFINITE(gx) || !TEMSYS_ISFINITE(gy) || !TEMSYS_ISFINITE(gz) ||
         !TEMSYS_ISFINITE(ax) || !TEMSYS_ISFINITE(ay) || !TEMSYS_ISFINITE(az) ||
         !TEMSYS_ISFINITE(mx) || !TEMSYS_ISFINITE(my) || !TEMSYS_ISFINITE(mz)) {
@@ -316,6 +319,7 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
         temsys_port_notify_fault("att_madgwick", ahrs->fault_flags);
         return TEMSYS_ERR_NON_FINITE;
     }
+#endif
 
     const float raw_gyro[3] = { gx, gy, gz };
     const float raw_accel[3] = { ax, ay, az };

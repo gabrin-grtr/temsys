@@ -1,90 +1,57 @@
-# N-Dimensional First-Order IMC Controller
+# `ctrl_imc`
 
-Regulates first-order physical plants such as thermal chambers, DC motor velocity loops, or fluid levels toward a setpoint. Instead of tuning PID gains by trial and error, you specify the plant's physical static gain, its time constant, and how fast you want the closed loop to respond.
-
-Use `ctrl_imc` when you know the first-order dynamics of your system without significant dead time. For general-purpose loops or systems needing derivative-on-measurement and feedforward, use [`ctrl_pid`](../ctrl_pid/README.md).
+N-dimensional Internal Model Control controller supporting first-order and second-order plant models without dead time.
 
 ## Mathematical Model
 
-For a continuous first-order plant $G_p(s)$ and a first-order IMC tuning filter $F(s)$:
+First-order model (`CTRL_IMC_ORDER_FIRST`):
 
 $$
-G_p(s) = \frac{K_p}{\tau_p s + 1}, \qquad F(s) = \frac{1}{\tau_c s + 1}
+G_p(s) = \frac{k_p}{\tau_p s + 1}, \qquad F(s) = \frac{1}{\tau_c s + 1}
 $$
 
-Discretizing the resulting controller $C(s) = \frac{\tau_p s + 1}{K_p \tau_c s}$ with the Tustin (bilinear) transform $s \approx \frac{2}{\Delta t}\frac{1 - z^{-1}}{1 + z^{-1}}$ gives the incremental difference equation per channel:
-
 $$
-\begin{aligned}
-e[k] &= r[k] - y[k] \\
-u_{\text{raw}}[k] &= u[k-1] + k_1 e[k] + k_2 e[k-1] \\
-u[k] &= \mathrm{rateLimit}\Big(\mathrm{clamp}(u_{\text{raw}}[k],  u_{\min},  u_{\max})\Big)
-\end{aligned}
+u[k] = u[k-1] + k_1 e[k] + k_2 e[k-1]
 $$
 
-where:
+Second-order model (`CTRL_IMC_ORDER_SECOND`):
 
 $$
-k_1 = \frac{\Delta t}{2 \tau_c K_p} + \frac{\tau_p}{\tau_c K_p}, \qquad k_2 = \frac{\Delta t}{2 \tau_c K_p} - \frac{\tau_p}{\tau_c K_p}
+G_p(s) = \frac{k_p}{a_2 s^2 + a_1 s + 1}, \qquad F(s) = \frac{1}{(\tau_c s + 1)^2}
 $$
 
-## Runtime Behavior, Safety & Scope
+$$
+\Delta u[k] = k_{\Delta u} \Delta u[k-1] + k_1 e[k] + k_2 e[k-1] + k_3 e[k-2]
+$$
 
-* **Incremental anti-windup:** uses the saturated previous output $u[k-1]$ directly in the recurrence, preventing integral windup when actuators saturate.
-* **Slew-rate limiting & safe state:** supports `max_rate_per_s` clamping, explicit `ctrl_imc_enter_safe_state()`, and atomic rejection of `NaN`/`Inf` inputs (`TEMSYS_ERR_NON_FINITE`).
-* **Model scope:** supports first-order plants without dead time; higher-order models and transport delays are not supported in `v0.3.0`.
+## Specifications
 
-## Specifications & Configuration
+* **Storage:** `ctrl_imc_storage_t` and `CTRL_IMC_BUFFER_SIZE(dim)` elements of type `temsys_real_t`
+* **Modes:** `CTRL_IMC_MODE_AUTO` and `CTRL_IMC_MODE_MANUAL` with `ctrl_imc_track_output()`
+* **Safety:** output saturation, slew-rate limiting, measurement bounds, per-channel stale-sample detection, and safe-state latching
+* **Diagnostics:** optional read-only getters guarded by `TEMSYS_ENABLE_DIAGNOSTICS`
+* **Limitations:** does not include transport delay; pair with `ctrl_dtc` for delayed plants
 
-| Property | Details |
-| :--- | :--- |
-| Header | `include/ctrl_imc.h` |
-| Standard | C99 (`core/include/temsys_types.h`) |
-| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
-| State buffer | `CTRL_IMC_BUFFER_SIZE(dim)` elements of `temsys_real_t` |
-| Static storage | `ctrl_imc_storage_t` (caller-owned, zero heap by default) |
+## Core API
 
-### Parameters, Units, and Domains
-
-| Field | Unit | Valid Domain | Default (zero-init) |
-| :--- | :--- | :--- | :--- |
-| `dim` | — | `> 0` | Mandatory |
-| `sample_period_s` ($\Delta t$) | `s` | `> 0` | Mandatory |
-| `plant_gain` ($K_p$) | `y/u` | $\lvert K_p \rvert \ge 10^{-6}$ | Mandatory |
-| `plant_time_constant_s` ($\tau_p$) | `s` | `> 0` | Mandatory |
-| `control_time_constant_s` ($\tau_c$) | `s` | `> 0` | Mandatory |
-| `memory_buffer` | — | Size `CTRL_IMC_BUFFER_SIZE(dim)` | Mandatory for `init` |
-| `out_min`, `out_max` | `u` | `out_max > out_min` | Both `0` (unbounded) |
-| `max_rate_per_s` | `u/s` | Finite | `<= 0` (disabled) |
-| `safe_output` | `u` | Finite | `0` |
-
-## Core API Reference
-
-### Lifecycle
-
-* `ctrl_imc_init(storage, config, &imc)` — initializes an IMC instance using caller-owned `ctrl_imc_storage_t` and `config->memory_buffer`.
-* `ctrl_imc_deinit(imc)` — marks a statically initialized instance as uninitialized.
-* `ctrl_imc_create(config, &imc)` / `ctrl_imc_destroy(imc)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
-* `ctrl_imc_reset(imc)` — zeros stored previous output, previous error, and fault flags.
-
-### Execution
-
-* `ctrl_imc_process(imc, references, measurements, out_control_signals)` — computes control outputs for all `dim` channels.
-* `ctrl_imc_process_scalar(imc, reference, measurement, &out_control_signal)` — single-channel convenience wrapper (requires `dim == 1`).
-
-### Configuration, Safety & Telemetry
-
-* `ctrl_imc_set_limits(imc, out_min, out_max)` — updates saturation bounds uniformly across channels.
-* `ctrl_imc_set_rate_limit(imc, max_rate_per_s)` / `ctrl_imc_set_safe_output(imc, safe_output)` — updates safety parameters at runtime.
-* `ctrl_imc_enter_safe_state(imc)` / `ctrl_imc_clear_safe_state(imc)` — latches or clears safe-state output mode.
-* `ctrl_imc_get_fault_flags(imc, &flags)` / `ctrl_imc_clear_fault_flags(imc)` — reads or clears sticky `temsys_fault_flags_t`.
-* `ctrl_imc_get_last_output(imc, ch, &val)` / `ctrl_imc_is_saturated(imc, ch, &sat)` — read-only channel diagnostics.
+* `ctrl_imc_init(storage, config, &imc)`: initialize instance using caller-allocated storage
+* `ctrl_imc_deinit(imc)`: mark instance uninitialized
+* `ctrl_imc_reset(imc)`: clear output history, error history, stale counters, and fault flags
+* `ctrl_imc_process(imc, references, measurements, out_control_signals)`: compute one sample for all channels
+* `ctrl_imc_process_scalar(imc, reference, measurement, &out_control_signal)`: single-channel variant for `dim == 1`
+* `ctrl_imc_set_control_time_constant(imc, tau_c)`: update closed-loop time constant and recompute gains
+* `ctrl_imc_set_control_time_constant_channel(imc, channel, tau_c)`: update one channel time constant
+* `ctrl_imc_set_limits(imc, out_min, out_max)`: update saturation bounds for all channels
+* `ctrl_imc_set_limits_channel(imc, channel, out_min, out_max)`: update saturation bounds for one channel
+* `ctrl_imc_set_mode(imc, mode)` and `ctrl_imc_get_mode(imc, &mode)`: switch operating mode
+* `ctrl_imc_track_output(imc, manual_outputs, references, measurements)`: preload state for manual to automatic transfer
+* `ctrl_imc_set_measurement_limits(imc, meas_min, meas_max)`: configure measurement validity bounds
+* `ctrl_imc_set_stale_detection(imc, sample_limit, epsilon)`: configure stale-sample detection
+* `ctrl_imc_enter_safe_state(imc)` and `ctrl_imc_clear_safe_state(imc)`: control safe-state latching
+* `ctrl_imc_get_fault_flags(imc, &flags)` and `ctrl_imc_clear_fault_flags(imc)`: read or clear fault flags
+* `ctrl_imc_get_last_output`, `ctrl_imc_get_last_error`, `ctrl_imc_get_gains`, and `ctrl_imc_is_saturated`: diagnostic getters
 
 ## Quick Start
-
-### Scalar Example
-
-Initialize a 1D controller for a plant with gain $K_p = 1.2$, time constant $\tau_p = 0.25\text{ s}$, and closed-loop target $\tau_c = 0.10\text{ s}$:
 
 ```c
 #include "ctrl_imc.h"
@@ -103,49 +70,3 @@ if (ctrl_imc_init(&imc_storage, &cfg, &imc) == TEMSYS_OK) {
     ctrl_imc_deinit(imc);
 }
 ```
-
-### Multi-Channel Example
-
-Provide per-channel parameter arrays when multiple independent first-order loops run at the same sampling rate:
-
-```c
-static ctrl_imc_storage_t imc_2d_storage;
-static temsys_real_t imc_2d_buffer[CTRL_IMC_BUFFER_SIZE(2)];
-
-const temsys_real_t kp[2]    = { 1.2f, 0.8f };
-const temsys_real_t tau_p[2] = { 0.25f, 0.40f };
-const temsys_real_t tau_c[2] = { 0.10f, 0.15f };
-
-ctrl_imc_config_t cfg_2d = {
-    .dim = 2,
-    .sample_period_s = 0.01f,
-    .plant_gain_array = kp,
-    .plant_time_constant_s_array = tau_p,
-    .control_time_constant_s_array = tau_c,
-    .out_min = -10.0f,
-    .out_max = 10.0f,
-    .memory_buffer = imc_2d_buffer,
-};
-
-ctrl_imc_handle_t imc_2d = NULL;
-ctrl_imc_init(&imc_2d_storage, &cfg_2d, &imc_2d);
-
-const temsys_real_t ref[2]  = { 5.0f, 3.0f };
-const temsys_real_t meas[2] = { 2.3f, 1.1f };
-temsys_real_t u_2d[2] = {0};
-ctrl_imc_process(imc_2d, ref, meas, u_2d);
-```
-
-## Building, Testing & Integration
-
-From the repository root, build and run host unit tests:
-
-```bash
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
-
-* **CMake:** link `temsys::ctrl_imc` for this module alone, or `temsys::all` for the full collection.
-* **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `ctrl_imc` inside `components/`.
-* **Direct source integration:** add `core/include/`, `ctrl_imc/include/`, and `ctrl_imc/src/ctrl_imc.c` to your build.

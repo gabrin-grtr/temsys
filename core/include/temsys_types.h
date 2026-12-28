@@ -1,11 +1,10 @@
 /**
  * @file temsys_types.h
- * @brief Shared status codes, scalar numeric types, fault flags, and math helpers.
+ * @brief Shared status codes, numeric types, fault flags, and math helpers.
  *
- * Conventions:
- *   - All public APIs return temsys_status_t (TEMSYS_OK == 0, negative values indicate errors).
- *   - temsys_real_t selects float (default) or double (TEMSYS_USE_DOUBLE=1) at compile time.
- *   - temsys_fault_flags_t is a sticky bitmask updated during processing until cleared.
+ * Public APIs return temsys_status_t, where TEMSYS_OK is 0 and negative values
+ * indicate errors. The temsys_real_t alias selects float by default or double
+ * when TEMSYS_USE_DOUBLE is 1. Fault flags persist in a bitmask until cleared.
  */
 
 #pragma once
@@ -21,7 +20,7 @@
 extern "C" {
 #endif
 
-/* Primary real scalar type: float (TEMSYS_USE_DOUBLE=0) or double (TEMSYS_USE_DOUBLE=1). */
+/* Scalar type selected by TEMSYS_USE_DOUBLE: 0 for float, 1 for double. */
 #if TEMSYS_USE_DOUBLE
 typedef double temsys_real_t;
 #define TEMSYS_REAL_EPSILON DBL_EPSILON

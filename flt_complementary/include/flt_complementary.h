@@ -1,7 +1,11 @@
 /**
  * @file flt_complementary.h
- * @brief N-dimensional complementary filter fusing a slow stable source with
- *        a fast source (direct value or rate to integrate).
+ * @brief N-dimensional complementary filter combining two signal sources.
+ *
+ * Direct mode:
+ *   y[k] = alpha * fast[k] + (1 - alpha) * slow[k]
+ * Integrate mode:
+ *   y[k] = alpha * (y[k-1] + fast[k] * dt) + (1 - alpha) * slow[k]
  */
 
 #pragma once
@@ -12,6 +16,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_COMPLEMENTARY_BUFFER_SIZE(dim) (dim)
 #define FLT_COMPLEMENTARY_STORAGE_BYTES    96u
 
@@ -25,17 +30,17 @@ typedef struct {
 } flt_complementary_storage_t;
 
 typedef enum {
-    FLT_COMPLEMENTARY_MODE_DIRECT = 0,    /**< y = alpha*fast + (1 - alpha)*slow */
-    FLT_COMPLEMENTARY_MODE_INTEGRATE = 1  /**< y = alpha*(y_prev + fast_rate*dt) + (1 - alpha)*slow */
+    FLT_COMPLEMENTARY_MODE_DIRECT = 0,    /**< Combine direct slow and fast values */
+    FLT_COMPLEMENTARY_MODE_INTEGRATE = 1  /**< Integrate fast rate before combining with slow value */
 } flt_complementary_mode_t;
 
 typedef struct {
-    size_t dim;                         /**< Channel count (> 0) */
-    flt_complementary_mode_t mode;      /**< Direct or rate-integrating mode */
-    temsys_real_t sample_period_s;      /**< Sampling period [s] (required if INTEGRATE or time_constant_s > 0) */
-    temsys_real_t alpha;                /**< Weight on fast source in [0, 1]; ignored if time_constant_s > 0 */
-    temsys_real_t time_constant_s;      /**< Optional tau [s] (> 0 computes alpha = tau / (tau + dt)) */
-    temsys_real_t *memory_buffer;       /**< Caller buffer of FLT_COMPLEMENTARY_BUFFER_SIZE(dim) */
+    size_t dim;                         /**< Channel count, greater than 0 */
+    flt_complementary_mode_t mode;      /**< Direct or integrating mode */
+    temsys_real_t sample_period_s;      /**< Sampling period [s], required for integrate mode or tau > 0 */
+    temsys_real_t alpha;                /**< Weight on fast source in [0, 1]. Ignored when tau > 0 */
+    temsys_real_t time_constant_s;      /**< Optional time constant [s] for alpha = tau / (tau + dt) */
+    temsys_real_t *memory_buffer;       /**< Caller buffer of FLT_COMPLEMENTARY_BUFFER_SIZE(dim) elements */
 } flt_complementary_config_t;
 
 typedef struct flt_complementary_t *flt_complementary_handle_t;

@@ -1,6 +1,6 @@
 /**
  * @file obs_kalman.c
- * @brief Fixed low-order linear Kalman observer (1D, CV, CA) implementation.
+ * @brief Linear Kalman observer implementation.
  */
 
 #include "obs_kalman.h"

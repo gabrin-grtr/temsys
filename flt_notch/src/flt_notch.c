@@ -1,6 +1,6 @@
 /**
  * @file flt_notch.c
- * @brief Narrow-band biquad notch filter implementation.
+ * @brief Biquad notch filter implementation.
  */
 
 #include "flt_notch.h"

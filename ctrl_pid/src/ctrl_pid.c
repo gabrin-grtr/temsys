@@ -499,6 +499,7 @@ temsys_status_t ctrl_pid_get_fault_flags(ctrl_pid_handle_t pid, temsys_fault_fla
     return TEMSYS_OK;
 }
 
+#if TEMSYS_ENABLE_DIAGNOSTICS
 temsys_status_t ctrl_pid_get_last_output(ctrl_pid_handle_t pid, size_t channel, temsys_real_t *out_value)
 {
     if (pid == NULL || channel >= pid->dim || out_value == NULL) {
@@ -538,6 +539,7 @@ temsys_status_t ctrl_pid_is_saturated(ctrl_pid_handle_t pid, size_t channel, boo
     *out_saturated = (u >= pid->out_max[channel]) || (u <= pid->out_min[channel]);
     return TEMSYS_OK;
 }
+#endif
 
 temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
                               const temsys_real_t *setpoints,
@@ -570,6 +572,7 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
         return TEMSYS_OK;
     }
 
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     /* Reject the entire sample if any input is non-finite so state stays intact. */
     for (size_t i = 0; i < pid->dim; ++i) {
         if (!TEMSYS_ISFINITE(setpoints[i]) || !TEMSYS_ISFINITE(measurements[i]) ||
@@ -639,6 +642,7 @@ temsys_status_t ctrl_pid_process(ctrl_pid_handle_t pid,
             temsys_port_notify_fault("ctrl_pid", pid->fault_flags);
         }
     }
+#endif
 
     const temsys_real_t max_delta = (pid->max_rate_per_s > (temsys_real_t)0.0)
                                  ? (pid->max_rate_per_s * pid->sample_period_s)

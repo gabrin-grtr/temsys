@@ -1,3 +1,8 @@
+/**
+ * @file test_flt_biquad_host.c
+ * @brief Host unit tests for flt_biquad.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>
@@ -5,7 +10,7 @@
 
 int main(void)
 {
-    /* Test 1: First-order collapse fast path (b2 == 0, a2 == 0). */
+    /* First-order reduction when b2 and a2 are zero. */
     flt_biquad_storage_t st_fo;
     flt_biquad_handle_t flt_fo = NULL;
     temsys_real_t buf_fo[FLT_BIQUAD_BUFFER_SIZE(1, 1)];
@@ -23,7 +28,7 @@ int main(void)
     assert((float)TEMSYS_FABS(y - 5.0f) < 1e-3f);
     assert(flt_biquad_deinit(flt_fo) == TEMSYS_OK);
 
-    /* Test 2: Full 2-section SOS unity-gain low-pass settles to DC input. */
+    /* Two-section unity-gain low-pass response to DC input. */
     flt_biquad_storage_t st_sos;
     flt_biquad_handle_t flt_sos = NULL;
     temsys_real_t buf_sos[FLT_BIQUAD_BUFFER_SIZE(1, 2)];

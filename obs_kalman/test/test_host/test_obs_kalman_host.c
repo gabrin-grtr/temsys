@@ -1,3 +1,8 @@
+/**
+ * @file test_obs_kalman_host.c
+ * @brief Host unit tests for obs_kalman.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>
@@ -5,7 +10,7 @@
 
 int main(void)
 {
-    /* Test 1: CV model with asynchronous multi-rate updates and innovation gating. */
+    /* Constant-velocity model with asynchronous updates and gating. */
     obs_kalman_storage_t st;
     obs_kalman_handle_t obs = NULL;
     const obs_kalman_config_t cfg = {
@@ -33,7 +38,7 @@ int main(void)
     assert((float)TEMSYS_FABS(state[0] - ((temsys_real_t)2.0 * t)) < 0.05f);
     assert((float)TEMSYS_FABS(state[1] - 2.0f) < 0.1f);
 
-    /* Outlier spike must be rejected by innovation gating without corrupting state. */
+    /* Innovation gating discards outlier without altering state. */
     const temsys_real_t prev_pos = state[0];
     assert(obs_kalman_update(obs, prev_pos + 100.0f, 0.01f) == TEMSYS_ERR_FAULT_ACTIVE);
     assert(obs_kalman_get_state(obs, state) == TEMSYS_OK);
@@ -44,7 +49,7 @@ int main(void)
     assert((flags & TEMSYS_FAULT_OUT_OF_RANGE) != 0u);
     assert(obs_kalman_deinit(obs) == TEMSYS_OK);
 
-    /* Test 2: CA model tracks constant acceleration a = 1.5. */
+    /* Constant-acceleration model. */
     obs_kalman_storage_t st_ca;
     obs_kalman_handle_t obs_ca = NULL;
     const obs_kalman_config_t cfg_ca = {

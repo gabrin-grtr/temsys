@@ -1,3 +1,8 @@
+/**
+ * @file test_ctrl_ramp_host.c
+ * @brief Host unit tests for ctrl_ramp.
+ */
+
 #include <stdio.h>
 #include <assert.h>
 #include <math.h>
@@ -5,7 +10,7 @@
 
 int main(void)
 {
-    /* Test 1: Asymmetric slew-rate ramp. */
+    /* Asymmetric slew-rate ramp. */
     ctrl_ramp_storage_t st;
     ctrl_ramp_handle_t ramp = NULL;
     temsys_real_t buf[CTRL_RAMP_BUFFER_SIZE(1)];
@@ -21,7 +26,7 @@ int main(void)
     assert((float)TEMSYS_FABS(y - (-0.2f)) < 1e-5f);
     assert(ctrl_ramp_deinit(ramp) == TEMSYS_OK);
 
-    /* Test 2: Trapezoidal profile converges smoothly without overshoot. */
+    /* Trapezoidal profile without overshoot. */
     ctrl_ramp_storage_t st_t;
     ctrl_ramp_handle_t trap = NULL;
     temsys_real_t buf_t[CTRL_RAMP_BUFFER_SIZE(1)];

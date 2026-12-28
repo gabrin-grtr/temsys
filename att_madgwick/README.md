@@ -29,9 +29,9 @@ $$
 ## Sensor Fusion Modes & Coordinate Remapping
 
 * **6-DOF IMU (`att_madgwick_update_6dof`):** fuses gyroscope and accelerometer; tracks roll and pitch without magnetic drift correction on yaw.
-* **9-DOF MARG (`att_madgwick_update_9dof`):** fuses gyroscope, accelerometer, and magnetometer; automatically falls back to 6-DOF if the magnetic vector norm is near zero (`< 1e-6`).
-* **Free-fall guard:** skips accelerometer gradient correction when $\|\mathbf{a}\|^2 \le 10^{-6}$ to prevent division by zero.
-* **PCB axis remapping (`att_madgwick_axis_remap_t`):** maps physical sensor axes (`ATT_MADGWICK_AXIS_X/Y/Z` with sign `+1` or `-1`) into your vehicle's body frame before fusion.
+* **9-DOF MARG:** fuses gyroscope, accelerometer, and magnetometer. Falls back to 6-DOF when the magnetic norm is near zero.
+* **Free-fall guard:** skips accelerometer gradient correction when the squared acceleration norm is at most $10^{-6}$.
+* **Precision note:** public structs use `float` regardless of `TEMSYS_USE_DOUBLE`.
 * **Non-finite protection:** rejects `NaN`/`Inf` sensor readings with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting $\mathbf{q}$.
 
 ## Specifications & Configuration
@@ -60,22 +60,22 @@ $$
 
 ### Lifecycle
 
-* `att_madgwick_init(storage, config, &ahrs)` — initializes an estimator instance in caller-owned `att_madgwick_storage_t` (zero heap).
-* `att_madgwick_deinit(ahrs)` — marks a statically initialized instance as uninitialized.
-* `att_madgwick_create(config, &ahrs)` / `att_madgwick_destroy(ahrs)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
-* `att_madgwick_reset(ahrs)` — resets orientation to identity `[1, 0, 0, 0]` and clears fault flags.
+* `att_madgwick_init(storage, config, &ahrs)`: initializes an estimator instance in caller-owned `att_madgwick_storage_t` (zero heap).
+* `att_madgwick_deinit(ahrs)`: marks a statically initialized instance as uninitialized.
+* `att_madgwick_create(config, &ahrs)` / `att_madgwick_destroy(ahrs)`: optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
+* `att_madgwick_reset(ahrs)`: resets orientation to identity `[1, 0, 0, 0]` and clears fault flags.
 
 ### Updates & Remapping
 
-* `att_madgwick_update_6dof(ahrs, gx, gy, gz, ax, ay, az)` — advances one 6-DOF IMU step.
-* `att_madgwick_update_9dof(ahrs, gx, gy, gz, ax, ay, az, mx, my, mz)` — advances one 9-DOF MARG step.
-* `att_madgwick_remap_vector(&remap, in_vec, out_vec)` — standalone helper to remap a 3D sensor vector into body coordinates.
+* `att_madgwick_update_6dof(ahrs, gx, gy, gz, ax, ay, az)`: advances one 6-DOF IMU step.
+* `att_madgwick_update_9dof(ahrs, gx, gy, gz, ax, ay, az, mx, my, mz)`: advances one 9-DOF MARG step.
+* `att_madgwick_remap_vector(&remap, in_vec, out_vec)`: standalone helper to remap a 3D sensor vector into body coordinates.
 
 ### Orientation & Telemetry
 
-* `att_madgwick_get_quaternion(ahrs, &q)` — retrieves the current normalized quaternion.
-* `att_madgwick_get_euler_rad(ahrs, &euler)` / `att_madgwick_get_euler_deg(ahrs, &euler)` — converts current orientation to Euler angles in radians or degrees.
-* `att_madgwick_get_fault_flags(ahrs, &flags)` / `att_madgwick_clear_fault_flags(ahrs)` — reads or clears sticky `temsys_fault_flags_t`.
+* `att_madgwick_get_quaternion(ahrs, &q)`: retrieves the current normalized quaternion.
+* `att_madgwick_get_euler_rad(ahrs, &euler)` / `att_madgwick_get_euler_deg(ahrs, &euler)`: converts current orientation to Euler angles in radians or degrees.
+* `att_madgwick_get_fault_flags(ahrs, &flags)` / `att_madgwick_clear_fault_flags(ahrs)`: reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 

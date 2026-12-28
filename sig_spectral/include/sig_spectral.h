@@ -1,7 +1,6 @@
 /**
  * @file sig_spectral.h
- * @brief Lightweight embedded spectral analysis: Goertzel detector and
- *        caller-buffer static radix-2 real FFT.
+ * @brief Goertzel tone detector and static radix-2 real FFT.
  */
 
 #pragma once
@@ -12,7 +11,7 @@
 extern "C" {
 #endif
 
-/* ---- Goertzel single-frequency detector ---- */
+/* Goertzel tone detector */
 
 typedef struct {
     temsys_real_t target_freq_hz;
@@ -44,7 +43,7 @@ temsys_status_t sig_spectral_goertzel_get_power(const sig_spectral_goertzel_t *g
 temsys_status_t sig_spectral_goertzel_get_magnitude(const sig_spectral_goertzel_t *g,
                                                     temsys_real_t *out_magnitude);
 
-/* ---- Caller-buffer static radix-2 real FFT ---- */
+/* Static radix-2 real FFT */
 
 /* Number of temsys_real_t elements required in work_buffer for FFT length n. */
 #define SIG_SPECTRAL_RFFT_BUFFER_SIZE(n) ((n) * 2u)
@@ -63,14 +62,14 @@ temsys_status_t sig_spectral_rfft_init(sig_spectral_rfft_t *rfft,
                                        temsys_real_t *work_buffer);
 
 /**
- * @brief Compute single-sided magnitude spectrum (n/2 + 1 bins).
+ * @brief Compute single-sided magnitude spectrum of length n/2 + 1.
  */
 temsys_status_t sig_spectral_rfft_compute(sig_spectral_rfft_t *rfft,
                                           const temsys_real_t *time_samples,
                                           temsys_real_t *out_mag_bins);
 
 /**
- * @brief Find dominant spectral peak (skipping DC bin 0).
+ * @brief Find dominant spectral peak excluding the DC bin.
  */
 temsys_status_t sig_spectral_rfft_peak_freq(const temsys_real_t *mag_bins,
                                             size_t n,

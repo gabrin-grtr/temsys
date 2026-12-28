@@ -1,20 +1,12 @@
 /**
  * @file flt_lpf.h
- * @brief N-dimensional discrete first-order low-pass filter.
- *
- * Smooths noisy sensor signals by attenuating rapid high-frequency fluctuations
- * while preserving slower underlying trends.
+ * @brief N-dimensional first-order low-pass IIR filter.
  *
  * Difference equation per channel:
  *   y[k] = alpha * u[k] + (1 - alpha) * y[k-1]
  *
- * Cutoff-mode discretization (Backward Euler of H(s) = 1 / (tau*s + 1)):
+ * Backward-Euler cutoff conversion:
  *   alpha = (2 * pi * fc * dt) / (1 + 2 * pi * fc * dt)
- *
- * Domains and units:
- *   - alpha: dimensionless in (0.0, 1.0] (1.0 = no filtering)
- *   - cutoff_freq_hz (fc): -3 dB frequency in [Hz] (> 0)
- *   - sample_period_s (dt): sampling period in [s] (> 0)
  */
 
 #pragma once
@@ -46,14 +38,14 @@ extern "C" {
         .memory_buffer = (buf_ptr)                                \
     }
 
-/* Backward-compatibility aliases for v0.1 callers. */
+/* Status aliases retained for legacy callers. */
 typedef temsys_status_t flt_lpf_status_t;
 #define FLT_LPF_OK                TEMSYS_OK
 #define FLT_LPF_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
 #define FLT_LPF_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
 #define FLT_LPF_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
-/* Caller-owned opaque storage for static instantiation. */
+/* Opaque caller-allocated instance storage. */
 typedef struct {
     union {
         void *align_ptr;
@@ -69,20 +61,20 @@ typedef enum {
 } flt_lpf_init_mode_t;
 
 typedef struct {
-    size_t dim;                              /**< Channel count (> 0) */
-    flt_lpf_init_mode_t mode;             /**< Initialization mode (default: DIRECT) */
+    size_t dim;                                 /**< Channel count, greater than 0 */
+    flt_lpf_init_mode_t mode;                   /**< Initialization mode. Defaults to FLT_LPF_INIT_DIRECT */
 
-    /* Direct mode parameters */
-    const temsys_real_t *alpha_array;           /**< Per-channel alpha in (0, 1] (size dim, may be NULL) */
-    temsys_real_t alpha;                        /**< Scalar alpha in (0, 1] */
+    /* Direct mode parameters. Range (0.0, 1.0]. */
+    const temsys_real_t *alpha_array;           /**< Per-channel smoothing factors, size dim, may be NULL */
+    temsys_real_t alpha;                        /**< Scalar smoothing factor */
 
-    /* Cutoff mode parameters */
-    const temsys_real_t *cutoff_freq_hz_array;  /**< Per-channel -3 dB cutoff [Hz] (size dim, may be NULL) */
-    temsys_real_t cutoff_freq_hz;               /**< Scalar -3 dB cutoff [Hz] (> 0) */
-    temsys_real_t sample_period_s;              /**< Sampling period [s] (> 0) */
+    /* Cutoff mode parameters. */
+    const temsys_real_t *cutoff_freq_hz_array;  /**< Per-channel cutoff frequencies [Hz], size dim, may be NULL */
+    temsys_real_t cutoff_freq_hz;               /**< Scalar -3 dB cutoff frequency [Hz], greater than 0 */
+    temsys_real_t sample_period_s;              /**< Sampling period [s], greater than 0 */
 
-    /* Caller-allocated array of FLT_LPF_BUFFER_SIZE(dim) elements.
-     * Required for flt_lpf_init(); may be NULL in flt_lpf_create(). */
+    /* Caller buffer of FLT_LPF_BUFFER_SIZE(dim) temsys_real_t elements.
+     * Required for flt_lpf_init. Optional in flt_lpf_create. */
     temsys_real_t *memory_buffer;
 } flt_lpf_config_t;
 
@@ -106,16 +98,18 @@ temsys_status_t flt_lpf_get_fault_flags(flt_lpf_handle_t filter, temsys_fault_fl
 temsys_status_t flt_lpf_clear_fault_flags(flt_lpf_handle_t filter);
 
 /**
- * @brief Filter an N-dimensional input vector.
+ * @brief Filter one sample vector across all channels.
+ *
+ * Returns TEMSYS_ERR_NON_FINITE on non-finite input without mutating state.
  *
  * @param[in]  filter       Filter handle.
- * @param[in]  input        Input samples (size dim).
- * @param[out] out_filtered Filtered outputs (size dim, may be NULL to update state only).
+ * @param[in]  input        Input samples, size dim.
+ * @param[out] out_filtered Filtered outputs, size dim, may be NULL to update state only.
  */
 temsys_status_t flt_lpf_process(flt_lpf_handle_t filter, const temsys_real_t *input, temsys_real_t *out_filtered);
 
 /**
- * @brief Single-channel variant of flt_lpf_process() (requires dim == 1).
+ * @brief Single-channel variant of flt_lpf_process. Requires dim == 1.
  */
 temsys_status_t flt_lpf_process_scalar(flt_lpf_handle_t filter, temsys_real_t input, temsys_real_t *out_filtered);
 

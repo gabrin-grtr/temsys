@@ -1,7 +1,6 @@
 /**
  * @file ctrl_onoff.h
- * @brief N-dimensional hysteresis (on/off) controller with minimum dwell times
- *        and safety fault handling.
+ * @brief N-dimensional hysteresis controller with minimum dwell times.
  */
 
 #pragma once
@@ -12,6 +11,7 @@
 extern "C" {
 #endif
 
+/* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_ONOFF_BUFFER_SIZE(dim) ((dim) * 2u)
 #define CTRL_ONOFF_STORAGE_BYTES    128u
 
@@ -25,18 +25,18 @@ typedef struct {
 } ctrl_onoff_storage_t;
 
 typedef struct {
-    size_t dim;                    /**< Channel count (> 0) */
-    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
-    temsys_real_t hysteresis;      /**< Full hysteresis band width (>= 0) */
-    temsys_real_t on_output;       /**< Output when active (e.g., 1.0) */
-    temsys_real_t off_output;      /**< Output when inactive (e.g., 0.0) */
-    temsys_real_t safe_output;     /**< Output in safe state or fault */
-    temsys_real_t min_on_time_s;   /**< Minimum ON dwell time [s] (>= 0) */
-    temsys_real_t min_off_time_s;  /**< Minimum OFF dwell time [s] (>= 0) */
-    temsys_real_t meas_min;        /**< Optional lower measurement bound; both 0 disables */
+    size_t dim;                    /**< Channel count, greater than 0 */
+    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
+    temsys_real_t hysteresis;      /**< Full hysteresis band width, non-negative */
+    temsys_real_t on_output;       /**< Output when active */
+    temsys_real_t off_output;      /**< Output when inactive */
+    temsys_real_t safe_output;     /**< Output during safe state or input fault */
+    temsys_real_t min_on_time_s;   /**< Minimum active dwell time [s], non-negative */
+    temsys_real_t min_off_time_s;  /**< Minimum inactive dwell time [s], non-negative */
+    temsys_real_t meas_min;        /**< Optional lower measurement bound. Both bounds 0 disable */
     temsys_real_t meas_max;        /**< Optional upper measurement bound */
-    bool invert;                   /**< false: heating (ON when y < sp - h/2); true: cooling */
-    temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_ONOFF_BUFFER_SIZE(dim) */
+    bool invert;                   /**< False activates below setpoint, true activates above setpoint */
+    temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_ONOFF_BUFFER_SIZE(dim) elements */
 } ctrl_onoff_config_t;
 
 typedef struct ctrl_onoff_t *ctrl_onoff_handle_t;

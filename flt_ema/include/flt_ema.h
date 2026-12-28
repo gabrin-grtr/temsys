@@ -1,19 +1,12 @@
 /**
  * @file flt_ema.h
- * @brief N-dimensional exponential moving average (EMA) filter.
- *
- * Computes a running weighted average that reacts faster to recent samples
- * than to older ones, using a fixed memory footprint independent of window length.
+ * @brief N-dimensional exponential moving average filter.
  *
  * Difference equation per channel:
  *   S[k] = alpha * Y[k] + (1 - alpha) * S[k-1]
  *
- * Window-mode conversion:
- *   alpha = 2 / (N + 1), where N = window_samples >= 1
- *
- * Domains:
- *   - alpha: dimensionless in (0.0, 1.0] (1.0 = pass-through)
- *   - window_samples (N): integer sample count >= 1
+ * Window-mode conversion for N >= 1:
+ *   alpha = 2 / (N + 1)
  */
 
 #pragma once
@@ -44,14 +37,14 @@ extern "C" {
         .memory_buffer = (buf_ptr)                           \
     }
 
-/* Backward-compatibility aliases for v0.1 callers. */
+/* Status aliases retained for legacy callers. */
 typedef temsys_status_t flt_ema_status_t;
 #define FLT_EMA_OK                TEMSYS_OK
 #define FLT_EMA_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
 #define FLT_EMA_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
 #define FLT_EMA_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
 
-/* Caller-owned opaque storage for static instantiation. */
+/* Opaque caller-allocated instance storage. */
 typedef struct {
     union {
         void *align_ptr;
@@ -67,19 +60,19 @@ typedef enum {
 } flt_ema_init_mode_t;
 
 typedef struct {
-    size_t dim;                           /**< Channel count (> 0) */
-    flt_ema_init_mode_t mode;          /**< Initialization mode (default: ALPHA) */
+    size_t dim;                              /**< Channel count, greater than 0 */
+    flt_ema_init_mode_t mode;                /**< Initialization mode. Defaults to FLT_EMA_INIT_ALPHA */
 
-    /* Alpha mode parameters */
-    const temsys_real_t *alpha_array;        /**< Per-channel alpha in (0, 1] (size dim, may be NULL) */
-    temsys_real_t alpha;                     /**< Scalar alpha in (0, 1] */
+    /* Alpha mode parameters. Range (0.0, 1.0]. */
+    const temsys_real_t *alpha_array;        /**< Per-channel smoothing factors, size dim, may be NULL */
+    temsys_real_t alpha;                     /**< Scalar smoothing factor */
 
-    /* Window mode parameters: alpha = 2 / (N + 1) */
-    const uint32_t *window_samples_array; /**< Per-channel window length N >= 1 (size dim, may be NULL) */
-    uint32_t window_samples;              /**< Scalar window length N >= 1 */
+    /* Window mode parameters. Requires N >= 1. */
+    const uint32_t *window_samples_array;    /**< Per-channel window lengths, size dim, may be NULL */
+    uint32_t window_samples;                 /**< Scalar window length */
 
-    /* Caller-allocated array of FLT_EMA_BUFFER_SIZE(dim) elements.
-     * Required for flt_ema_init(); may be NULL in flt_ema_create(). */
+    /* Caller buffer of FLT_EMA_BUFFER_SIZE(dim) temsys_real_t elements.
+     * Required for flt_ema_init. Optional in flt_ema_create. */
     temsys_real_t *memory_buffer;
 } flt_ema_config_t;
 
@@ -103,16 +96,18 @@ temsys_status_t flt_ema_get_fault_flags(flt_ema_handle_t filter, temsys_fault_fl
 temsys_status_t flt_ema_clear_fault_flags(flt_ema_handle_t filter);
 
 /**
- * @brief Filter an N-dimensional sample vector.
+ * @brief Filter one sample vector across all channels.
+ *
+ * Returns TEMSYS_ERR_NON_FINITE on non-finite input without mutating state.
  *
  * @param[in]  filter       Filter handle.
- * @param[in]  samples      Input samples (size dim).
- * @param[out] out_averages Filtered outputs (size dim, may be NULL to update state only).
+ * @param[in]  samples      Input samples, size dim.
+ * @param[out] out_averages Filtered outputs, size dim, may be NULL to update state only.
  */
 temsys_status_t flt_ema_process(flt_ema_handle_t filter, const temsys_real_t *samples, temsys_real_t *out_averages);
 
 /**
- * @brief Single-channel variant of flt_ema_process() (requires dim == 1).
+ * @brief Single-channel variant of flt_ema_process. Requires dim == 1.
  */
 temsys_status_t flt_ema_process_scalar(flt_ema_handle_t filter, temsys_real_t sample, temsys_real_t *out_average);
 

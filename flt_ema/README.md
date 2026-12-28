@@ -22,7 +22,7 @@ $$
 
 * **Alpha mode (`FLT_EMA_INIT_ALPHA`):** set $\alpha \in (0, 1]$ directly; smaller $\alpha$ produces heavier smoothing.
 * **Window mode (`FLT_EMA_INIT_WINDOW`):** set `window_samples` ($N \ge 1$) to match the lag of an $N$-point simple moving average without storing $N$ historical samples.
-* **State preloading:** call `flt_ema_set_state()` to initialize $S[-1]$ to the first measurement and avoid a zero-start ramp.
+* **State preloading:** call `flt_ema_set_state()` to initialize the previous state to the first measurement and avoid a zero-start ramp.
 * **Non-finite protection:** rejects `NaN`/`Inf` inputs with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting $S[k-1]$.
 
 ## Specifications & Configuration
@@ -49,18 +49,18 @@ $$
 
 ### Lifecycle
 
-* `flt_ema_init(storage, config, &filter)` — initializes the filter in caller-owned `flt_ema_storage_t` and `config->memory_buffer`.
-* `flt_ema_deinit(filter)` — marks a statically initialized filter as uninitialized.
-* `flt_ema_create(config, &filter)` / `flt_ema_destroy(filter)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
-* `flt_ema_reset(filter)` — zeros all EMA accumulators and clears active fault flags.
+* `flt_ema_init(storage, config, &filter)`: initializes the filter in caller-owned `flt_ema_storage_t` and `config->memory_buffer`.
+* `flt_ema_deinit(filter)`: marks a statically initialized filter as uninitialized.
+* `flt_ema_create(config, &filter)` / `flt_ema_destroy(filter)`: optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
+* `flt_ema_reset(filter)`: zeros all EMA accumulators and clears active fault flags.
 
 ### Execution & State
 
-* `flt_ema_process(filter, samples, out_averages)` — processes all `dim` channels. `out_averages` may be `NULL` to update internal state only.
-* `flt_ema_process_scalar(filter, sample, &out_average)` — single-channel convenience wrapper (requires `dim == 1`).
-* `flt_ema_set_state(filter, initial_values)` — seeds $S[k-1]$ across all channels.
-* `flt_ema_get_average(filter, out_averages)` — reads current EMA values without advancing a sample.
-* `flt_ema_get_fault_flags(filter, &flags)` / `flt_ema_clear_fault_flags(filter)` — reads or clears sticky `temsys_fault_flags_t`.
+* `flt_ema_process(filter, samples, out_averages)`: processes all `dim` channels. `out_averages` may be `NULL` to update internal state only.
+* `flt_ema_process_scalar(filter, sample, &out_average)`: single-channel variant requiring `dim == 1`.
+* `flt_ema_set_state(filter, initial_values)`: seeds $S[k-1]$ across all channels.
+* `flt_ema_get_average(filter, out_averages)`: reads current EMA values without advancing a sample.
+* `flt_ema_get_fault_flags(filter, &flags)` / `flt_ema_clear_fault_flags(filter)`: reads or clears sticky `temsys_fault_flags_t`.
 
 ## Quick Start
 

@@ -1,6 +1,6 @@
 /**
  * @file sim_rls.c
- * @brief Recursive Least Squares (1-2 parameters) implementation for sim/.
+ * @brief Recursive least squares estimator implementation.
  */
 
 #include "sim_rls.h"
