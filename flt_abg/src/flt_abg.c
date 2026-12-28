@@ -1,0 +1,474 @@
+/**
+ * @file flt_abg.c
+ * @brief N-dimensional Alpha-Beta-Gamma filter implementation.
+ */
+
+#include "flt_abg.h"
+#include "flt_abg_priv.h"
+#include "temsys_port.h"
+#include <string.h>
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
+
+#define MAX_NEWTON_ITERATIONS 30u
+#define NEWTON_TOLERANCE      ((temsys_real_t)1e-4)
+
+static temsys_status_t calculate_statistical_coefficients(temsys_real_t lambda,
+                                                       temsys_real_t *out_alpha,
+                                                       temsys_real_t *out_beta,
+                                                       temsys_real_t *out_gamma)
+{
+    if (!TEMSYS_ISFINITE(lambda) || lambda <= (temsys_real_t)0.0 ||
+        out_alpha == NULL || out_beta == NULL || out_gamma == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    /* Solve Kalata steady-state cubic 2*s^3 + (lambda - 6)*s^2 + (lambda + 6)*s - 2 = 0
+     * via Newton-Raphson to obtain the optimal damping factor s in (0, 1). */
+    const temsys_real_t l1 = lambda - (temsys_real_t)6.0;
+    const temsys_real_t l2 = lambda + (temsys_real_t)6.0;
+
+    temsys_real_t s = (temsys_real_t)0.70710678;
+
+    for (uint32_t iter = 0; iter < MAX_NEWTON_ITERATIONS; ++iter) {
+        const temsys_real_t f_s = (((temsys_real_t)2.0 * s + l1) * s + l2) * s - (temsys_real_t)2.0;
+        const temsys_real_t df_s = ((temsys_real_t)6.0 * s + (temsys_real_t)2.0 * l1) * s + l2;
+
+        if (TEMSYS_FABS(df_s) < (temsys_real_t)1e-7) {
+            break;
+        }
+
+        const temsys_real_t delta = f_s / df_s;
+        s -= delta;
+
+        /* Clamp s inside (0, 1) so Newton overshoots cannot yield negative alpha or gamma. */
+        if (s <= (temsys_real_t)0.0) {
+            s = (temsys_real_t)1e-4;
+        } else if (s >= (temsys_real_t)1.0) {
+            s = (temsys_real_t)0.9999;
+        }
+
+        if (TEMSYS_FABS(delta) < NEWTON_TOLERANCE) {
+            break;
+        }
+    }
+
+    const temsys_real_t alpha = (temsys_real_t)1.0 - (s * s);
+    const temsys_real_t beta = (temsys_real_t)2.0 * (s * s) - (temsys_real_t)4.0 * s + (temsys_real_t)2.0;
+
+    if (alpha <= (temsys_real_t)1e-6) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    *out_alpha = alpha;
+    *out_beta = beta;
+    *out_gamma = (beta * beta) / alpha;
+
+    return TEMSYS_OK;
+}
+
+static temsys_status_t flt_abg_setup_instance(struct flt_abg_t *filter,
+                                              const flt_abg_config_t *config,
+                                              temsys_real_t *buffer)
+{
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    filter->dim = config->dim;
+    filter->sample_period_s = config->sample_period_s;
+
+    filter->position     = &buffer[0];
+    filter->velocity     = &buffer[config->dim];
+    filter->acceleration = &buffer[2u * config->dim];
+    filter->alpha        = &buffer[3u * config->dim];
+    filter->beta         = &buffer[4u * config->dim];
+    filter->gamma        = &buffer[5u * config->dim];
+
+    if (config->mode == FLT_ABG_INIT_DIRECT) {
+        for (size_t i = 0; i < config->dim; ++i) {
+            const temsys_real_t a = (config->direct.alpha_array != NULL) ? config->direct.alpha_array[i] : config->direct.alpha;
+            const temsys_real_t b = (config->direct.beta_array != NULL) ? config->direct.beta_array[i] : config->direct.beta;
+            const temsys_real_t g = (config->direct.gamma_array != NULL) ? config->direct.gamma_array[i] : config->direct.gamma;
+
+            if (!TEMSYS_ISFINITE(a) || !TEMSYS_ISFINITE(b) || !TEMSYS_ISFINITE(g) ||
+                a <= (temsys_real_t)0.0 || a >= (temsys_real_t)1.0 ||
+                b <= (temsys_real_t)0.0 || g <= (temsys_real_t)0.0 ||
+                ((temsys_real_t)2.0 * a + b + (temsys_real_t)0.5 * g) >= (temsys_real_t)4.0) {
+                return TEMSYS_ERR_INVALID_ARG;
+            }
+
+            filter->alpha[i] = a;
+            filter->beta[i] = b;
+            filter->gamma[i] = g;
+        }
+    } else if (config->mode == FLT_ABG_INIT_STATISTICAL) {
+        const temsys_real_t dt = config->sample_period_s;
+        for (size_t i = 0; i < config->dim; ++i) {
+            const temsys_real_t man = (config->statistical.maneuverability_array != NULL)
+                                   ? config->statistical.maneuverability_array[i]
+                                   : config->statistical.maneuverability;
+            const temsys_real_t noise = (config->statistical.measurement_noise_array != NULL)
+                                     ? config->statistical.measurement_noise_array[i]
+                                     : config->statistical.measurement_noise;
+
+            if (!TEMSYS_ISFINITE(man) || !TEMSYS_ISFINITE(noise) ||
+                man <= (temsys_real_t)0.0 || noise <= (temsys_real_t)0.0) {
+                return TEMSYS_ERR_INVALID_ARG;
+            }
+
+            const temsys_real_t lambda = (dt * dt * man) / noise;
+            const temsys_status_t st = calculate_statistical_coefficients(lambda,
+                                                                     &filter->alpha[i],
+                                                                     &filter->beta[i],
+                                                                     &filter->gamma[i]);
+            if (st != TEMSYS_OK) {
+                return st;
+            }
+        }
+    } else {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    /* Precompute 0.5*dt^2, 1/dt, and 2/dt^2 so process() executes without divisions. */
+    const temsys_real_t dt = filter->sample_period_s;
+    filter->dt_half_sq = (temsys_real_t)0.5 * dt * dt;
+    filter->inv_dt = (temsys_real_t)1.0 / dt;
+    filter->inv_half_dt_sq = (temsys_real_t)1.0 / filter->dt_half_sq;
+
+    memset(filter->position, 0, sizeof(temsys_real_t) * filter->dim);
+    memset(filter->velocity, 0, sizeof(temsys_real_t) * filter->dim);
+    memset(filter->acceleration, 0, sizeof(temsys_real_t) * filter->dim);
+    filter->fault_flags = TEMSYS_FAULT_NONE;
+    filter->is_initialized = true;
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_init(flt_abg_storage_t *storage,
+                             const flt_abg_config_t *config,
+                             flt_abg_handle_t *ret_filter)
+{
+    if (storage == NULL || config == NULL || ret_filter == NULL ||
+        config->dim == 0u || config->memory_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct flt_abg_t *filter = (struct flt_abg_t *)(void *)storage->bytes;
+    filter->internal_buffer = NULL;
+    filter->owns_struct = false;
+
+    const temsys_status_t status = flt_abg_setup_instance(filter, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
+
+    *ret_filter = filter;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_deinit(flt_abg_handle_t filter)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    filter->is_initialized = false;
+    return TEMSYS_OK;
+}
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_abg_create(const flt_abg_config_t *config, flt_abg_handle_t *ret_filter)
+{
+    if (config == NULL || ret_filter == NULL || config->dim == 0u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct flt_abg_t *filter = (struct flt_abg_t *)calloc(1u, sizeof(struct flt_abg_t));
+    if (filter == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        filter->internal_buffer = (temsys_real_t *)calloc(FLT_ABG_BUFFER_SIZE(config->dim), sizeof(temsys_real_t));
+        if (filter->internal_buffer == NULL) {
+            free(filter);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = filter->internal_buffer;
+    }
+
+    filter->owns_struct = true;
+    const temsys_status_t status = flt_abg_setup_instance(filter, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (filter->internal_buffer != NULL) {
+            free(filter->internal_buffer);
+        }
+        free(filter);
+        return status;
+    }
+
+    *ret_filter = filter;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_destroy(flt_abg_handle_t filter)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    if (filter->internal_buffer != NULL) {
+        free(filter->internal_buffer);
+        filter->internal_buffer = NULL;
+    }
+    filter->is_initialized = false;
+    free(filter);
+    return TEMSYS_OK;
+}
+#endif
+
+temsys_status_t flt_abg_reset(flt_abg_handle_t filter)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    memset(filter->position, 0, sizeof(temsys_real_t) * filter->dim);
+    memset(filter->velocity, 0, sizeof(temsys_real_t) * filter->dim);
+    memset(filter->acceleration, 0, sizeof(temsys_real_t) * filter->dim);
+    filter->fault_flags = TEMSYS_FAULT_NONE;
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_set_state(flt_abg_handle_t filter,
+                                  const temsys_real_t *position,
+                                  const temsys_real_t *velocity,
+                                  const temsys_real_t *acceleration)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    for (size_t i = 0; i < filter->dim; ++i) {
+        if ((position != NULL && !TEMSYS_ISFINITE(position[i])) ||
+            (velocity != NULL && !TEMSYS_ISFINITE(velocity[i])) ||
+            (acceleration != NULL && !TEMSYS_ISFINITE(acceleration[i]))) {
+            return TEMSYS_ERR_NON_FINITE;
+        }
+    }
+
+    if (position != NULL) {
+        memcpy(filter->position, position, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (velocity != NULL) {
+        memcpy(filter->velocity, velocity, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (acceleration != NULL) {
+        memcpy(filter->acceleration, acceleration, sizeof(temsys_real_t) * filter->dim);
+    }
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_set_state_scalar(flt_abg_handle_t filter,
+                                         temsys_real_t position,
+                                         temsys_real_t velocity,
+                                         temsys_real_t acceleration)
+{
+    if (filter == NULL || filter->dim != 1u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    if (!TEMSYS_ISFINITE(position) || !TEMSYS_ISFINITE(velocity) || !TEMSYS_ISFINITE(acceleration)) {
+        return TEMSYS_ERR_NON_FINITE;
+    }
+
+    filter->position[0] = position;
+    filter->velocity[0] = velocity;
+    filter->acceleration[0] = acceleration;
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_get_state(flt_abg_handle_t filter, flt_abg_output_t *out_state)
+{
+    if (filter == NULL || out_state == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    if (out_state->position != NULL) {
+        memcpy(out_state->position, filter->position, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (out_state->velocity != NULL) {
+        memcpy(out_state->velocity, filter->velocity, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (out_state->acceleration != NULL) {
+        memcpy(out_state->acceleration, filter->acceleration, sizeof(temsys_real_t) * filter->dim);
+    }
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_get_state_scalar(flt_abg_handle_t filter, flt_abg_output_scalar_t *out_state)
+{
+    if (filter == NULL || out_state == NULL || filter->dim != 1u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    out_state->position = filter->position[0];
+    out_state->velocity = filter->velocity[0];
+    out_state->acceleration = filter->acceleration[0];
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_get_coefficients(flt_abg_handle_t filter, temsys_real_t *alpha, temsys_real_t *beta, temsys_real_t *gamma)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    if (alpha != NULL) {
+        memcpy(alpha, filter->alpha, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (beta != NULL) {
+        memcpy(beta, filter->beta, sizeof(temsys_real_t) * filter->dim);
+    }
+    if (gamma != NULL) {
+        memcpy(gamma, filter->gamma, sizeof(temsys_real_t) * filter->dim);
+    }
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_get_fault_flags(flt_abg_handle_t filter, temsys_fault_flags_t *out_flags)
+{
+    if (filter == NULL || out_flags == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    *out_flags = filter->fault_flags;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_clear_fault_flags(flt_abg_handle_t filter)
+{
+    if (filter == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    filter->fault_flags = TEMSYS_FAULT_NONE;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_process(flt_abg_handle_t filter,
+                                const temsys_real_t *raw_position,
+                                flt_abg_output_t *out_state)
+{
+    if (filter == NULL || raw_position == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!filter->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    const size_t dim = filter->dim;
+    for (size_t i = 0; i < dim; ++i) {
+        if (!TEMSYS_ISFINITE(raw_position[i])) {
+            filter->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+            temsys_port_notify_fault("flt_abg", filter->fault_flags);
+            return TEMSYS_ERR_NON_FINITE;
+        }
+    }
+
+    const temsys_real_t dt = filter->sample_period_s;
+    const temsys_real_t dt_half_sq = filter->dt_half_sq;
+    const temsys_real_t inv_dt = filter->inv_dt;
+    const temsys_real_t inv_half_dt_sq = filter->inv_half_dt_sq;
+
+    temsys_real_t *out_position = (out_state != NULL) ? out_state->position : NULL;
+    temsys_real_t *out_velocity = (out_state != NULL) ? out_state->velocity : NULL;
+    temsys_real_t *out_acceleration = (out_state != NULL) ? out_state->acceleration : NULL;
+
+    for (size_t i = 0; i < dim; ++i) {
+        const temsys_real_t a = filter->alpha[i];
+        const temsys_real_t b = filter->beta[i];
+        const temsys_real_t g = filter->gamma[i];
+
+        const temsys_real_t pred_pos = filter->position[i] + (dt * filter->velocity[i]) + (dt_half_sq * filter->acceleration[i]);
+        const temsys_real_t pred_vel = filter->velocity[i] + (dt * filter->acceleration[i]);
+        const temsys_real_t residual = raw_position[i] - pred_pos;
+
+        const temsys_real_t est_pos = pred_pos + (a * residual);
+        const temsys_real_t est_vel = pred_vel + (b * inv_dt * residual);
+        const temsys_real_t est_acc = filter->acceleration[i] + (g * inv_half_dt_sq * residual);
+
+        filter->position[i] = est_pos;
+        filter->velocity[i] = est_vel;
+        filter->acceleration[i] = est_acc;
+
+        if (out_position != NULL) {
+            out_position[i] = est_pos;
+        }
+        if (out_velocity != NULL) {
+            out_velocity[i] = est_vel;
+        }
+        if (out_acceleration != NULL) {
+            out_acceleration[i] = est_acc;
+        }
+    }
+
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_abg_process_scalar(flt_abg_handle_t filter,
+                                       temsys_real_t raw_position,
+                                       flt_abg_output_scalar_t *out_state)
+{
+    if (filter == NULL || filter->dim != 1u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    flt_abg_output_t vec_out = {
+        .position = (out_state != NULL) ? &out_state->position : NULL,
+        .velocity = (out_state != NULL) ? &out_state->velocity : NULL,
+        .acceleration = (out_state != NULL) ? &out_state->acceleration : NULL
+    };
+    return flt_abg_process(filter, &raw_position, (out_state != NULL) ? &vec_out : NULL);
+}

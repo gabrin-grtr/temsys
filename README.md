@@ -7,9 +7,9 @@ Modular C library collection for signal filtering, state estimation, and dynamic
 | Module | Domain | Description |
 | :--- | :--- | :--- |
 | `core` | Core | Shared status codes, numeric types, fault flags, and platform hooks |
-| `filter_lpf` | Signal Processing | Smooths signals by removing high-frequency noise |
-| `filter_ema` | Signal Processing | Smooths readings with higher weight on recent samples |
-| `filter_abg` | Observers | Estimates position, velocity, and acceleration from position |
+| `flt_lpf` | Signal Processing | Smooths signals by removing high-frequency noise |
+| `flt_ema` | Signal Processing | Smooths readings with higher weight on recent samples |
+| `flt_abg` | Observers | Estimates position, velocity, and acceleration from position |
 | `att_madgwick` | Attitude Estimation | Computes 3D orientation from inertial and magnetic sensors |
 | `ctrl_pid` | Control | Regulates physical variables toward a reference using PID control |
 | `ctrl_imc` | Control | Regulates first-order systems from physical plant parameters |

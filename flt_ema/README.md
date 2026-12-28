@@ -1,0 +1,123 @@
+# Exponential Moving Average Filter
+
+Computes a running weighted average that reacts faster to recent sensor readings than to older ones, using fixed memory independent of window length.
+
+Use `flt_ema` when you want to smooth telemetry or ADC readings by specifying either a smoothing factor $\alpha$ or an equivalent sample window $N$. If you prefer configuring a frequency cutoff in Hertz, use [`flt_lpf`](../flt_lpf/README.md).
+
+## Mathematical Model
+
+Each channel maintains an exponential moving average $S[k]$:
+
+$$
+S[k] = \alpha Y[k] + (1 - \alpha) S[k-1]
+$$
+
+When initialized in window mode (`FLT_EMA_INIT_WINDOW`), $\alpha$ is derived from the standard $N$-sample center-of-mass equivalence:
+
+$$
+\alpha = \frac{2}{N + 1}, \qquad N \ge 1
+$$
+
+## Initialization Modes & Runtime Behavior
+
+* **Alpha mode (`FLT_EMA_INIT_ALPHA`):** set $\alpha \in (0, 1]$ directly; smaller $\alpha$ produces heavier smoothing.
+* **Window mode (`FLT_EMA_INIT_WINDOW`):** set `window_samples` ($N \ge 1$) to match the lag of an $N$-point simple moving average without storing $N$ historical samples.
+* **State preloading:** call `flt_ema_set_state()` to initialize $S[-1]$ to the first measurement and avoid a zero-start ramp.
+* **Non-finite protection:** rejects `NaN`/`Inf` inputs with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting $S[k-1]$.
+
+## Specifications & Configuration
+
+| Property | Details |
+| :--- | :--- |
+| Header | `include/flt_ema.h` |
+| Standard | C99 (`core/include/temsys_types.h`) |
+| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
+| State buffer | `FLT_EMA_BUFFER_SIZE(dim)` elements of `temsys_real_t` |
+| Static storage | `flt_ema_storage_t` (caller-owned, zero heap by default) |
+
+### Parameters and Domains
+
+| Field | Unit | Valid Domain | Default (zero-init) |
+| :--- | :--- | :--- | :--- |
+| `dim` | — | `> 0` | Mandatory |
+| `mode` | — | `FLT_EMA_INIT_ALPHA` or `WINDOW` | `FLT_EMA_INIT_ALPHA` |
+| `memory_buffer` | — | Size `FLT_EMA_BUFFER_SIZE(dim)` | Mandatory for `init` |
+| `alpha` / `alpha_array` | — | `(0.0, 1.0]` | Mandatory in `ALPHA` |
+| `window_samples` / `window_samples_array` ($N$) | samples | Integer `>= 1` | Mandatory in `WINDOW` |
+
+## Core API Reference
+
+### Lifecycle
+
+* `flt_ema_init(storage, config, &filter)` — initializes the filter in caller-owned `flt_ema_storage_t` and `config->memory_buffer`.
+* `flt_ema_deinit(filter)` — marks a statically initialized filter as uninitialized.
+* `flt_ema_create(config, &filter)` / `flt_ema_destroy(filter)` — optional heap-allocated lifecycle when `TEMSYS_ENABLE_DYNAMIC_ALLOC=1`.
+* `flt_ema_reset(filter)` — zeros all EMA accumulators and clears active fault flags.
+
+### Execution & State
+
+* `flt_ema_process(filter, samples, out_averages)` — processes all `dim` channels. `out_averages` may be `NULL` to update internal state only.
+* `flt_ema_process_scalar(filter, sample, &out_average)` — single-channel convenience wrapper (requires `dim == 1`).
+* `flt_ema_set_state(filter, initial_values)` — seeds $S[k-1]$ across all channels.
+* `flt_ema_get_average(filter, out_averages)` — reads current EMA values without advancing a sample.
+* `flt_ema_get_fault_flags(filter, &flags)` / `flt_ema_clear_fault_flags(filter)` — reads or clears sticky `temsys_fault_flags_t`.
+
+## Quick Start
+
+### Scalar Example
+
+Initialize a 1D EMA filter with $\alpha = 0.2$ using `FLT_EMA_CONFIG_DEFAULT` and process one sample:
+
+```c
+#include "flt_ema.h"
+
+static flt_ema_storage_t ema_storage;
+static temsys_real_t ema_buffer[FLT_EMA_BUFFER_SIZE(1)];
+
+flt_ema_config_t cfg = FLT_EMA_CONFIG_DEFAULT(1, 0.2f, ema_buffer);
+flt_ema_handle_t ema = NULL;
+
+if (flt_ema_init(&ema_storage, &cfg, &ema) == TEMSYS_OK) {
+    temsys_real_t y = 0.0f;
+    flt_ema_process_scalar(ema, 12.4f, &y);
+    flt_ema_deinit(ema);
+}
+```
+
+### Multi-Channel Example
+
+Filter three channels simultaneously with per-channel smoothing factors:
+
+```c
+static flt_ema_storage_t ema_3d_storage;
+static temsys_real_t ema_3d_buffer[FLT_EMA_BUFFER_SIZE(3)];
+
+const temsys_real_t alphas[3] = { 0.1f, 0.2f, 0.5f };
+flt_ema_config_t cfg_3d = {
+    .dim = 3,
+    .mode = FLT_EMA_INIT_ALPHA,
+    .alpha_array = alphas,
+    .memory_buffer = ema_3d_buffer,
+};
+
+flt_ema_handle_t ema_3d = NULL;
+flt_ema_init(&ema_3d_storage, &cfg_3d, &ema_3d);
+
+const temsys_real_t in[3] = { 10.0f, 20.0f, 30.0f };
+temsys_real_t out[3] = {0};
+flt_ema_process(ema_3d, in, out);
+```
+
+## Building, Testing & Integration
+
+From the repository root, build and run host unit tests:
+
+```bash
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+* **CMake:** link `temsys::flt_ema` for this module alone, or `temsys::all` for the full collection.
+* **ESP-IDF:** add the repository path to `EXTRA_COMPONENT_DIRS` or place `core` and `flt_ema` inside `components/`.
+* **Direct source integration:** add `core/include/`, `flt_ema/include/`, and `flt_ema/src/flt_ema.c` to your build.

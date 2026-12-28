@@ -10,9 +10,9 @@
 #include "sim_metrics.h"
 #include "ctrl_pid.h"
 #include "ctrl_imc.h"
-#include "filter_lpf.h"
-#include "filter_ema.h"
-#include "filter_abg.h"
+#include "flt_lpf.h"
+#include "flt_ema.h"
+#include "flt_abg.h"
 #include "att_madgwick.h"
 #include <math.h>
 #include <string.h>
@@ -269,31 +269,31 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
         return st;
     }
 
-    filter_lpf_storage_t lpf_mem;
-    temsys_real_t lpf_buf[FILTER_LPF_BUFFER_SIZE(1)] = {0};
-    filter_lpf_handle_t lpf = NULL;
+    flt_lpf_storage_t lpf_mem;
+    temsys_real_t lpf_buf[FLT_LPF_BUFFER_SIZE(1)] = {0};
+    flt_lpf_handle_t lpf = NULL;
 
-    filter_ema_storage_t ema_mem;
-    temsys_real_t ema_buf[FILTER_EMA_BUFFER_SIZE(1)] = {0};
-    filter_ema_handle_t ema = NULL;
+    flt_ema_storage_t ema_mem;
+    temsys_real_t ema_buf[FLT_EMA_BUFFER_SIZE(1)] = {0};
+    flt_ema_handle_t ema = NULL;
 
-    filter_abg_storage_t abg_mem;
-    temsys_real_t abg_buf[FILTER_ABG_BUFFER_SIZE(1)] = {0};
-    filter_abg_handle_t abg = NULL;
+    flt_abg_storage_t abg_mem;
+    temsys_real_t abg_buf[FLT_ABG_BUFFER_SIZE(1)] = {0};
+    flt_abg_handle_t abg = NULL;
 
     if (req->filter_type == 0) {
-        filter_lpf_config_t cfg = FILTER_LPF_CONFIG_CUTOFF(1u, (temsys_real_t)req->lpf_cutoff_hz, dt, lpf_buf);
-        st = filter_lpf_init(&lpf_mem, &cfg, &lpf);
+        flt_lpf_config_t cfg = FLT_LPF_CONFIG_CUTOFF(1u, (temsys_real_t)req->lpf_cutoff_hz, dt, lpf_buf);
+        st = flt_lpf_init(&lpf_mem, &cfg, &lpf);
     } else if (req->filter_type == 1) {
-        filter_ema_config_t cfg = FILTER_EMA_CONFIG_WINDOW(1u, req->ema_window, ema_buf);
-        st = filter_ema_init(&ema_mem, &cfg, &ema);
+        flt_ema_config_t cfg = FLT_EMA_CONFIG_WINDOW(1u, req->ema_window, ema_buf);
+        st = flt_ema_init(&ema_mem, &cfg, &ema);
     } else {
-        filter_abg_config_t cfg = FILTER_ABG_CONFIG_DEFAULT(1u, dt,
+        flt_abg_config_t cfg = FLT_ABG_CONFIG_DEFAULT(1u, dt,
                                                             (temsys_real_t)req->abg_alpha,
                                                             (temsys_real_t)req->abg_beta,
                                                             (temsys_real_t)req->abg_gamma,
                                                             abg_buf);
-        st = filter_abg_init(&abg_mem, &cfg, &abg);
+        st = flt_abg_init(&abg_mem, &cfg, &abg);
     }
     if (st != TEMSYS_OK) {
         return st;
@@ -313,12 +313,12 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
         sim_sensor_apply(sensor, y_clean, &y_meas);
 
         if (req->filter_type == 0) {
-            filter_lpf_process_scalar(lpf, y_meas, &y_filt);
+            flt_lpf_process_scalar(lpf, y_meas, &y_filt);
         } else if (req->filter_type == 1) {
-            filter_ema_process_scalar(ema, y_meas, &y_filt);
+            flt_ema_process_scalar(ema, y_meas, &y_filt);
         } else {
-            filter_abg_output_scalar_t abg_out = {0};
-            filter_abg_process_scalar(abg, y_meas, &abg_out);
+            flt_abg_output_scalar_t abg_out = {0};
+            flt_abg_process_scalar(abg, y_meas, &abg_out);
             y_filt = abg_out.position;
             vel = abg_out.velocity;
         }

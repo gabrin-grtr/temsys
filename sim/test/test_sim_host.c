@@ -12,7 +12,7 @@
 #include "sim_metrics.h"
 #include "ctrl_pid.h"
 #include "ctrl_imc.h"
-#include "filter_lpf.h"
+#include "flt_lpf.h"
 
 static void test_schedule_modes(void)
 {
@@ -211,7 +211,7 @@ static void test_sil_closed_loop_pid_and_imc(void)
            (double)report.iae, (double)report.steady_state_error, (double)report.control_tv);
 }
 
-static void test_sil_filter_lpf_snr_gain(void)
+static void test_sil_flt_lpf_snr_gain(void)
 {
     const temsys_real_t dt = 0.005f;
     const sim_signal_config_t sig = SIM_SIGNAL_DEFAULT_SINE(dt, 1.0f, 1.0f);
@@ -221,17 +221,17 @@ static void test_sil_filter_lpf_snr_gain(void)
     sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(dt, 123u);
     sensor_cfg.noise_std = 0.25f;
 
-    filter_lpf_storage_t lpf_mem;
-    temsys_real_t lpf_buf[FILTER_LPF_BUFFER_SIZE(1)];
-    filter_lpf_handle_t lpf = NULL;
-    filter_lpf_config_t lpf_cfg = FILTER_LPF_CONFIG_CUTOFF(1u, 5.0f, dt, lpf_buf);
+    flt_lpf_storage_t lpf_mem;
+    temsys_real_t lpf_buf[FLT_LPF_BUFFER_SIZE(1)];
+    flt_lpf_handle_t lpf = NULL;
+    flt_lpf_config_t lpf_cfg = FLT_LPF_CONFIG_CUTOFF(1u, 5.0f, dt, lpf_buf);
 
     sim_metrics_storage_t metrics_mem;
     sim_metrics_handle_t metrics = NULL;
     sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(dt, 0.0f);
 
     assert(sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor) == TEMSYS_OK);
-    assert(filter_lpf_init(&lpf_mem, &lpf_cfg, &lpf) == TEMSYS_OK);
+    assert(flt_lpf_init(&lpf_mem, &lpf_cfg, &lpf) == TEMSYS_OK);
     assert(sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics) == TEMSYS_OK);
 
     for (size_t k = 0u; k < 400u; ++k) {
@@ -240,7 +240,7 @@ static void test_sil_filter_lpf_snr_gain(void)
         temsys_real_t y_filt = 0.0f;
 
         assert(sim_sensor_apply(sensor, y_clean, &y_meas) == TEMSYS_OK);
-        assert(filter_lpf_process_scalar(lpf, y_meas, &y_filt) == TEMSYS_OK);
+        assert(flt_lpf_process_scalar(lpf, y_meas, &y_filt) == TEMSYS_OK);
         assert(sim_metrics_update(metrics, y_clean, y_clean, y_meas, y_filt, 0.0f) == TEMSYS_OK);
     }
 
@@ -248,7 +248,7 @@ static void test_sil_filter_lpf_snr_gain(void)
     assert(sim_metrics_get_report(metrics, &report) == TEMSYS_OK);
     assert(report.snr_gain_db > (temsys_real_t)3.0);
 
-    printf("[PASS] test_sil_filter_lpf_snr_gain (RMSE=%.4f, SNR_gain=%.2f dB)\n",
+    printf("[PASS] test_sil_flt_lpf_snr_gain (RMSE=%.4f, SNR_gain=%.2f dB)\n",
            (double)report.rmse, (double)report.snr_gain_db);
 }
 
@@ -260,7 +260,7 @@ int main(void)
     test_plant_models_and_delay();
     test_sensor_noise_quantization_and_faults();
     test_sil_closed_loop_pid_and_imc();
-    test_sil_filter_lpf_snr_gain();
+    test_sil_flt_lpf_snr_gain();
     printf("--- All sim host tests passed successfully! ---\n");
     return 0;
 }

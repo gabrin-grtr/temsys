@@ -6,7 +6,7 @@
 #pragma once
 
 #define TEMSYS_VERSION_MAJOR 0
-#define TEMSYS_VERSION_MINOR 2
+#define TEMSYS_VERSION_MINOR 5
 #define TEMSYS_VERSION_PATCH 0
 
 /* Enable optional heap allocation (<mod>_create / <mod>_destroy). */
@@ -17,6 +17,16 @@
 /* Floating-point precision: 0 = float, 1 = double. */
 #ifndef TEMSYS_USE_DOUBLE
 #define TEMSYS_USE_DOUBLE 0
+#endif
+
+/* Compile-time runtime safety checks (NaN/Inf, range, stale-sample). */
+#ifndef TEMSYS_ENABLE_SAFETY_CHECKS
+#define TEMSYS_ENABLE_SAFETY_CHECKS 1
+#endif
+
+/* Compile-time non-essential telemetry/diagnostic getters. */
+#ifndef TEMSYS_ENABLE_DIAGNOSTICS
+#define TEMSYS_ENABLE_DIAGNOSTICS 1
 #endif
 
 /* Target platform detection (override via compiler -D flags). */

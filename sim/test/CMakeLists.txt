@@ -11,7 +11,7 @@ target_link_libraries(test_sim_host PRIVATE
     temsys::sim
     temsys::ctrl_pid
     temsys::ctrl_imc
-    temsys::filter_lpf
+    temsys::flt_lpf
 )
 
 enable_testing()
