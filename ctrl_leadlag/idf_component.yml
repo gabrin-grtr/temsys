@@ -1,4 +1,4 @@
-version: "0.5.0"
+version: "0.5.1"
 description: "N-dimensional Tustin lead-lag compensator."
 license: "Apache-2.0"
 maintainers:
