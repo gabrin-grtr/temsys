@@ -176,8 +176,10 @@ static void test_sil_closed_loop_pid_and_imc(void)
     sim_sensor_storage_t sensor_mem;
     sim_sensor_handle_t sensor = NULL;
     sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(dt, 1u);
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     sensor_cfg.enable_non_finite = true;
     sensor_cfg.non_finite_schedule = (sim_schedule_t){ .mode = SIM_SCHEDULE_ONCE, .start_s = 1.495f, .duration_s = 0.01f };
+#endif
 
     /* IMC controller matching plant parameters */
     ctrl_imc_storage_t imc_mem;
@@ -203,12 +205,16 @@ static void test_sil_closed_loop_pid_and_imc(void)
         assert(sim_sensor_apply(sensor, y_clean, &y_meas) == TEMSYS_OK);
 
         const temsys_status_t st = ctrl_imc_process_scalar(imc, 4.0f, y_meas, &u);
+#if TEMSYS_ENABLE_SAFETY_CHECKS
         if (k == 150u) {
             assert(st == TEMSYS_ERR_NON_FINITE);
             assert(TEMSYS_FABS(u) < (temsys_real_t)1e-6);
         } else {
             assert(st == TEMSYS_OK);
         }
+#else
+        assert(st == TEMSYS_OK);
+#endif
 
         assert(sim_plant_step(plant, u, &y_clean) == TEMSYS_OK);
         assert(sim_metrics_update(metrics, 4.0f, y_clean, y_meas, y_clean, u) == TEMSYS_OK);

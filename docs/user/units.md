@@ -51,5 +51,5 @@ For example, in a thermal loop where `meas` is `°C` and `ctrl` is `%` duty cycl
 
 ## Format Rules
 
-* Markdown parameter tables show unit tokens in plain text (no backticks).
+* Markdown parameter tables display unit tokens in plain text.
 * Public C headers enclose the same unit tokens in square brackets, for example `[meas]`, `[ctrl/meas]`, or `[sig/s²]`.

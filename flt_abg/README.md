@@ -18,6 +18,8 @@ $$
 x[k] = x_{\text{pred}} + \alpha r, \qquad v[k] = v_{\text{pred}} + \frac{\beta}{\Delta t} r, \qquad a[k] = a[k-1] + \frac{2 \gamma}{\Delta t^2} r
 $$
 
+In `STATISTICAL` mode, the tracking index is $\lambda = \Delta t^2 \cdot \mathrm{maneuverability} / \mathrm{measurement\_noise}$, which is dimensionless when `maneuverability` is in `meas²/s²` and `measurement_noise` is in `meas²`.
+
 ## Storage
 
 * Instance: `flt_abg_storage_t`
