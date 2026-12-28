@@ -14,9 +14,9 @@ TEST_CASE("att_madgwick initialization and execution", "[estimation][madgwick]")
 
     TEST_ASSERT_EQUAL(TEMSYS_OK, att_madgwick_init(&storage, &config, &ahrs));
 
-    att_madgwick_quaternion_t q;
+    att_quat_t q;
     TEST_ASSERT_EQUAL(TEMSYS_OK, att_madgwick_get_quaternion(ahrs, &q));
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, q.q0);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, (float)q.q0);
 
     TEST_ASSERT_EQUAL(TEMSYS_OK, att_madgwick_update_6dof(ahrs, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f));
     TEST_ASSERT_EQUAL(TEMSYS_OK, att_madgwick_deinit(ahrs));

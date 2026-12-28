@@ -36,13 +36,13 @@ static void test_axis_remapping(void)
         .z_axis = { .source_axis = ATT_MADGWICK_AXIS_Z, .sign = 1 }
     };
 
-    const float in[3] = { 1.0f, 2.0f, 3.0f };
-    float out[3] = { 0 };
+    const temsys_real_t in[3] = { 1.0f, 2.0f, 3.0f };
+    temsys_real_t out[3] = { 0 };
 
     assert(att_madgwick_remap_vector(&remap, in, out) == TEMSYS_OK);
-    assert(fabsf(out[0] - 2.0f) < 1e-6f);
-    assert(fabsf(out[1] - (-1.0f)) < 1e-6f);
-    assert(fabsf(out[2] - 3.0f) < 1e-6f);
+    assert((float)TEMSYS_FABS(out[0] - (temsys_real_t)2.0) < 1e-6f);
+    assert((float)TEMSYS_FABS(out[1] - (temsys_real_t)-1.0) < 1e-6f);
+    assert((float)TEMSYS_FABS(out[2] - (temsys_real_t)3.0) < 1e-6f);
 
     printf("[PASS] test_axis_remapping\n");
 }
@@ -61,20 +61,20 @@ static void test_static_leveling_and_defaults(void)
         assert(att_madgwick_update_6dof(handle, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) == TEMSYS_OK);
     }
 
-    att_madgwick_euler_t euler;
+    att_euler_t euler;
     assert(att_madgwick_get_euler_deg(handle, &euler) == TEMSYS_OK);
-    assert(fabsf(euler.roll) < 1.0f);
-    assert(fabsf(euler.pitch) < 1.0f);
+    assert((float)TEMSYS_FABS(euler.roll) < 1.0f);
+    assert((float)TEMSYS_FABS(euler.pitch) < 1.0f);
 
     /* Reject non-finite sensor sample without corrupting quaternion state. */
-    assert(att_madgwick_update_6dof(handle, NAN, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) == TEMSYS_ERR_NON_FINITE);
+    assert(att_madgwick_update_6dof(handle, (temsys_real_t)NAN, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) == TEMSYS_ERR_NON_FINITE);
     temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
     assert(att_madgwick_get_fault_flags(handle, &flags) == TEMSYS_OK);
     assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
 
     assert(att_madgwick_deinit(handle) == TEMSYS_OK);
     printf("[PASS] test_static_leveling_and_defaults (roll=%.2f deg, pitch=%.2f deg)\n",
-           euler.roll, euler.pitch);
+           (double)euler.roll, (double)euler.pitch);
 }
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC

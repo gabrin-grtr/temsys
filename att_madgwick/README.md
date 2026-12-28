@@ -31,7 +31,8 @@ $$
 * **6-DOF IMU (`att_madgwick_update_6dof`):** fuses gyroscope and accelerometer; tracks roll and pitch without magnetic drift correction on yaw.
 * **9-DOF MARG:** fuses gyroscope, accelerometer, and magnetometer. Falls back to 6-DOF when the magnetic norm is near zero.
 * **Free-fall guard:** skips accelerometer gradient correction when the squared acceleration norm is at most $10^{-6}$.
-* **Precision note:** public structs use `float` regardless of `TEMSYS_USE_DOUBLE`.
+* **Shared math:** uses `att_quat_t`, `att_euler_t`, and conversion helpers from `core/include/att_math.h`
+* **Precision:** follows `temsys_real_t` (`float` or `double`)
 * **Non-finite protection:** rejects `NaN`/`Inf` sensor readings with `TEMSYS_ERR_NON_FINITE` and sets `TEMSYS_FAULT_NON_FINITE_INPUT` without corrupting $\mathbf{q}$.
 
 ## Specifications & Configuration
@@ -93,7 +94,7 @@ att_madgwick_handle_t ahrs = NULL;
 if (att_madgwick_init(&ahrs_storage, &cfg, &ahrs) == TEMSYS_OK) {
     att_madgwick_update_6dof(ahrs, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 9.81f);
 
-    att_madgwick_euler_t euler = {0};
+    att_euler_t euler = {0};
     att_madgwick_get_euler_deg(ahrs, &euler);
     att_madgwick_deinit(ahrs);
 }

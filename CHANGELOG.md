@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 * **BREAKING:** Standardized the 3–4 letter prefix registry by renaming `filter_lpf`, `filter_ema`, and `filter_abg` to `flt_lpf`, `flt_ema`, and `flt_abg`.
+* **BREAKING:** Migrated `att_madgwick` to `temsys_real_t` and shared `att_quat_t` / `att_euler_t` types from `core/include/att_math.h`.
 * Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, and all `idf_component.yml` manifests to `0.5.0`.
 
 ## [0.4.0] - 2026-12-27

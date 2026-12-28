@@ -1,41 +1,30 @@
 /**
  * @file att_madgwick.c
- * @brief Madgwick AHRS attitude estimator implementation.
+ * @brief Madgwick AHRS orientation estimator implementation.
  */
 
 #include "att_madgwick.h"
 #include "att_madgwick_priv.h"
 #include "temsys_port.h"
-#include <math.h>
 #include <string.h>
 
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
 #include <stdlib.h>
 #endif
 
-#define RAD_TO_DEG (180.0f / 3.14159265358979323846f)
-
-static inline float clampf(float val, float min_val, float max_val)
-{
-    if (val < min_val) return min_val;
-    if (val > max_val) return max_val;
-    return val;
-}
-
 static temsys_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
-                                                const att_madgwick_config_t *config)
+                                                   const att_madgwick_config_t *config)
 {
-    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= 0.0f) {
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
     }
-    if (!TEMSYS_ISFINITE(config->beta) || config->beta < 0.0f) {
+    if (!TEMSYS_ISFINITE(config->beta) || config->beta < (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
     ahrs->sample_period_s = config->sample_period_s;
-    ahrs->beta = (config->beta == 0.0f) ? ATT_MADGWICK_DEFAULT_BETA : config->beta;
+    ahrs->beta = (config->beta == (temsys_real_t)0.0) ? ATT_MADGWICK_DEFAULT_BETA : config->beta;
 
-    /* Default zero-initialized remap to identity (+X, +Y, +Z). */
     if (config->remap.x_axis.sign == 0 &&
         config->remap.y_axis.sign == 0 &&
         config->remap.z_axis.sign == 0) {
@@ -46,18 +35,18 @@ static temsys_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
         ahrs->remap = config->remap;
     }
 
-    ahrs->q.q0 = 1.0f;
-    ahrs->q.q1 = 0.0f;
-    ahrs->q.q2 = 0.0f;
-    ahrs->q.q3 = 0.0f;
+    ahrs->q.q0 = (temsys_real_t)1.0;
+    ahrs->q.q1 = (temsys_real_t)0.0;
+    ahrs->q.q2 = (temsys_real_t)0.0;
+    ahrs->q.q3 = (temsys_real_t)0.0;
     ahrs->fault_flags = TEMSYS_FAULT_NONE;
     ahrs->is_initialized = true;
     return TEMSYS_OK;
 }
 
 temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
-                               const att_madgwick_config_t *config,
-                               att_madgwick_handle_t *ret_ahrs)
+                                  const att_madgwick_config_t *config,
+                                  att_madgwick_handle_t *ret_ahrs)
 {
     if (storage == NULL || config == NULL || ret_ahrs == NULL) {
         return TEMSYS_ERR_INVALID_ARG;
@@ -135,10 +124,10 @@ temsys_status_t att_madgwick_reset(att_madgwick_handle_t ahrs)
         return TEMSYS_ERR_INVALID_STATE;
     }
 
-    ahrs->q.q0 = 1.0f;
-    ahrs->q.q1 = 0.0f;
-    ahrs->q.q2 = 0.0f;
-    ahrs->q.q3 = 0.0f;
+    ahrs->q.q0 = (temsys_real_t)1.0;
+    ahrs->q.q1 = (temsys_real_t)0.0;
+    ahrs->q.q2 = (temsys_real_t)0.0;
+    ahrs->q.q3 = (temsys_real_t)0.0;
     ahrs->fault_flags = TEMSYS_FAULT_NONE;
 
     return TEMSYS_OK;
@@ -170,12 +159,12 @@ temsys_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs)
     return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
-                                                const float in_vec[3],
-                                                float out_vec[3])
+temsys_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
+                                          const temsys_real_t in_vec[3],
+                                          temsys_real_t out_vec[3])
 {
     if (remap == NULL || in_vec == NULL || out_vec == NULL) {
-        return ATT_MADGWICK_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
 
     const att_madgwick_axis_rule_t rules[3] = {
@@ -187,18 +176,18 @@ att_madgwick_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t 
     for (int i = 0; i < 3; ++i) {
         const int src = (int)rules[i].source_axis;
         if (src < 0 || src > 2) {
-            return ATT_MADGWICK_ERR_INVALID_ARG;
+            return TEMSYS_ERR_INVALID_ARG;
         }
-        const float s = (rules[i].sign < 0) ? -1.0f : 1.0f;
+        const temsys_real_t s = (rules[i].sign < 0) ? (temsys_real_t)-1.0 : (temsys_real_t)1.0;
         out_vec[i] = s * in_vec[src];
     }
 
-    return ATT_MADGWICK_OK;
+    return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
-                                               float gx, float gy, float gz,
-                                               float ax, float ay, float az)
+temsys_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
+                                         temsys_real_t gx, temsys_real_t gy, temsys_real_t gz,
+                                         temsys_real_t ax, temsys_real_t ay, temsys_real_t az)
 {
     if (ahrs == NULL) {
         return TEMSYS_ERR_INVALID_ARG;
@@ -215,10 +204,10 @@ att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
     }
 #endif
 
-    const float raw_gyro[3] = { gx, gy, gz };
-    const float raw_accel[3] = { ax, ay, az };
-    float body_gyro[3];
-    float body_accel[3];
+    const temsys_real_t raw_gyro[3] = { gx, gy, gz };
+    const temsys_real_t raw_accel[3] = { ax, ay, az };
+    temsys_real_t body_gyro[3];
+    temsys_real_t body_accel[3];
 
     att_madgwick_remap_vector(&ahrs->remap, raw_gyro, body_gyro);
     att_madgwick_remap_vector(&ahrs->remap, raw_accel, body_accel);
@@ -230,46 +219,46 @@ att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
     ay = body_accel[1];
     az = body_accel[2];
 
-    float q0 = ahrs->q.q0;
-    float q1 = ahrs->q.q1;
-    float q2 = ahrs->q.q2;
-    float q3 = ahrs->q.q3;
+    temsys_real_t q0 = ahrs->q.q0;
+    temsys_real_t q1 = ahrs->q.q1;
+    temsys_real_t q2 = ahrs->q.q2;
+    temsys_real_t q3 = ahrs->q.q3;
 
-    float qDot0 = 0.5f * (-q1 * gx - q2 * gy - q3 * gz);
-    float qDot1 = 0.5f * ( q0 * gx + q2 * gz - q3 * gy);
-    float qDot2 = 0.5f * ( q0 * gy - q1 * gz + q3 * gx);
-    float qDot3 = 0.5f * ( q0 * gz + q1 * gy - q2 * gx);
+    temsys_real_t qDot0 = (temsys_real_t)0.5 * ((-q1 * gx) - (q2 * gy) - (q3 * gz));
+    temsys_real_t qDot1 = (temsys_real_t)0.5 * (( q0 * gx) + (q2 * gz) - (q3 * gy));
+    temsys_real_t qDot2 = (temsys_real_t)0.5 * (( q0 * gy) - (q1 * gz) + (q3 * gx));
+    temsys_real_t qDot3 = (temsys_real_t)0.5 * (( q0 * gz) + (q1 * gy) - (q2 * gx));
 
-    /* Skip accelerometer correction during free-fall (near-zero norm) to avoid dividing by zero. */
-    const float accel_norm_sq = ax * ax + ay * ay + az * az;
-    if (accel_norm_sq > 1e-6f) {
-        const float recip_accel_norm = 1.0f / sqrtf(accel_norm_sq);
+    /* Skip accelerometer gradient when norm is near zero to avoid division by zero in free-fall. */
+    const temsys_real_t accel_norm_sq = (ax * ax) + (ay * ay) + (az * az);
+    if (accel_norm_sq > (temsys_real_t)1e-6) {
+        const temsys_real_t recip_accel_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(accel_norm_sq);
         ax *= recip_accel_norm;
         ay *= recip_accel_norm;
         az *= recip_accel_norm;
 
-        const float _2q0 = 2.0f * q0;
-        const float _2q1 = 2.0f * q1;
-        const float _2q2 = 2.0f * q2;
-        const float _2q3 = 2.0f * q3;
-        const float _4q0 = 4.0f * q0;
-        const float _4q1 = 4.0f * q1;
-        const float _4q2 = 4.0f * q2;
-        const float _8q1 = 8.0f * q1;
-        const float _8q2 = 8.0f * q2;
-        const float q0q0 = q0 * q0;
-        const float q1q1 = q1 * q1;
-        const float q2q2 = q2 * q2;
-        const float q3q3 = q3 * q3;
+        const temsys_real_t _2q0 = (temsys_real_t)2.0 * q0;
+        const temsys_real_t _2q1 = (temsys_real_t)2.0 * q1;
+        const temsys_real_t _2q2 = (temsys_real_t)2.0 * q2;
+        const temsys_real_t _2q3 = (temsys_real_t)2.0 * q3;
+        const temsys_real_t _4q0 = (temsys_real_t)4.0 * q0;
+        const temsys_real_t _4q1 = (temsys_real_t)4.0 * q1;
+        const temsys_real_t _4q2 = (temsys_real_t)4.0 * q2;
+        const temsys_real_t _8q1 = (temsys_real_t)8.0 * q1;
+        const temsys_real_t _8q2 = (temsys_real_t)8.0 * q2;
+        const temsys_real_t q0q0 = q0 * q0;
+        const temsys_real_t q1q1 = q1 * q1;
+        const temsys_real_t q2q2 = q2 * q2;
+        const temsys_real_t q3q3 = q3 * q3;
 
-        float s0 = _4q0 * q2q2 + _2q2 * ax + _4q0 * q1q1 - _2q1 * ay;
-        float s1 = _4q1 * q3q3 - _2q3 * ax + 4.0f * q0q0 * q1 - _2q0 * ay - _4q1 + _8q1 * q1q1 + _8q1 * q2q2 + _4q1 * az;
-        float s2 = 4.0f * q0q0 * q2 + _2q0 * ax + _4q2 * q3q3 - _2q3 * ay - _4q2 + _8q2 * q1q1 + _8q2 * q2q2 + _4q2 * az;
-        float s3 = 4.0f * q1q1 * q3 - _2q1 * ax + 4.0f * q2q2 * q3 - _2q2 * ay;
+        temsys_real_t s0 = (_4q0 * q2q2) + (_2q2 * ax) + (_4q0 * q1q1) - (_2q1 * ay);
+        temsys_real_t s1 = (_4q1 * q3q3) - (_2q3 * ax) + ((temsys_real_t)4.0 * q0q0 * q1) - (_2q0 * ay) - _4q1 + (_8q1 * q1q1) + (_8q1 * q2q2) + (_4q1 * az);
+        temsys_real_t s2 = ((temsys_real_t)4.0 * q0q0 * q2) + (_2q0 * ax) + (_4q2 * q3q3) - (_2q3 * ay) - _4q2 + (_8q2 * q1q1) + (_8q2 * q2q2) + (_4q2 * az);
+        temsys_real_t s3 = ((temsys_real_t)4.0 * q1q1 * q3) - (_2q1 * ax) + ((temsys_real_t)4.0 * q2q2 * q3) - (_2q2 * ay);
 
-        const float s_norm_sq = s0 * s0 + s1 * s1 + s2 * s2 + s3 * s3;
-        if (s_norm_sq > 1e-8f) {
-            const float recip_s_norm = 1.0f / sqrtf(s_norm_sq);
+        const temsys_real_t s_norm_sq = (s0 * s0) + (s1 * s1) + (s2 * s2) + (s3 * s3);
+        if (s_norm_sq > (temsys_real_t)1e-8) {
+            const temsys_real_t recip_s_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(s_norm_sq);
             s0 *= recip_s_norm;
             s1 *= recip_s_norm;
             s2 *= recip_s_norm;
@@ -282,28 +271,26 @@ att_madgwick_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
         }
     }
 
-    const float dt = ahrs->sample_period_s;
-    q0 += qDot0 * dt;
-    q1 += qDot1 * dt;
-    q2 += qDot2 * dt;
-    q3 += qDot3 * dt;
+    const temsys_real_t dt = ahrs->sample_period_s;
+    ahrs->q.q0 = q0 + (qDot0 * dt);
+    ahrs->q.q1 = q1 + (qDot1 * dt);
+    ahrs->q.q2 = q2 + (qDot2 * dt);
+    ahrs->q.q3 = q3 + (qDot3 * dt);
 
-    const float q_norm_sq = q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3;
-    if (q_norm_sq > 1e-8f) {
-        const float recip_q_norm = 1.0f / sqrtf(q_norm_sq);
-        ahrs->q.q0 = q0 * recip_q_norm;
-        ahrs->q.q1 = q1 * recip_q_norm;
-        ahrs->q.q2 = q2 * recip_q_norm;
-        ahrs->q.q3 = q3 * recip_q_norm;
+    if (!att_math_quat_normalize(&ahrs->q)) {
+        ahrs->q.q0 = q0;
+        ahrs->q.q1 = q1;
+        ahrs->q.q2 = q2;
+        ahrs->q.q3 = q3;
     }
 
-    return ATT_MADGWICK_OK;
+    return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
-                                               float gx, float gy, float gz,
-                                               float ax, float ay, float az,
-                                               float mx, float my, float mz)
+temsys_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
+                                         temsys_real_t gx, temsys_real_t gy, temsys_real_t gz,
+                                         temsys_real_t ax, temsys_real_t ay, temsys_real_t az,
+                                         temsys_real_t mx, temsys_real_t my, temsys_real_t mz)
 {
     if (ahrs == NULL) {
         return TEMSYS_ERR_INVALID_ARG;
@@ -321,10 +308,12 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
     }
 #endif
 
-    const float raw_gyro[3] = { gx, gy, gz };
-    const float raw_accel[3] = { ax, ay, az };
-    const float raw_mag[3] = { mx, my, mz };
-    float body_gyro[3], body_accel[3], body_mag[3];
+    const temsys_real_t raw_gyro[3] = { gx, gy, gz };
+    const temsys_real_t raw_accel[3] = { ax, ay, az };
+    const temsys_real_t raw_mag[3] = { mx, my, mz };
+    temsys_real_t body_gyro[3];
+    temsys_real_t body_accel[3];
+    temsys_real_t body_mag[3];
 
     att_madgwick_remap_vector(&ahrs->remap, raw_gyro, body_gyro);
     att_madgwick_remap_vector(&ahrs->remap, raw_accel, body_accel);
@@ -334,70 +323,91 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
     ax = body_accel[0]; ay = body_accel[1]; az = body_accel[2];
     mx = body_mag[0]; my = body_mag[1]; mz = body_mag[2];
 
-    const float mag_norm_sq = mx * mx + my * my + mz * mz;
-    if (mag_norm_sq < 1e-6f) {
+    const temsys_real_t mag_norm_sq = (mx * mx) + (my * my) + (mz * mz);
+    if (mag_norm_sq < (temsys_real_t)1e-6) {
         return att_madgwick_update_6dof(ahrs, gx, gy, gz, ax, ay, az);
     }
 
-    float q0 = ahrs->q.q0;
-    float q1 = ahrs->q.q1;
-    float q2 = ahrs->q.q2;
-    float q3 = ahrs->q.q3;
+    temsys_real_t q0 = ahrs->q.q0;
+    temsys_real_t q1 = ahrs->q.q1;
+    temsys_real_t q2 = ahrs->q.q2;
+    temsys_real_t q3 = ahrs->q.q3;
 
-    float qDot0 = 0.5f * (-q1 * gx - q2 * gy - q3 * gz);
-    float qDot1 = 0.5f * ( q0 * gx + q2 * gz - q3 * gy);
-    float qDot2 = 0.5f * ( q0 * gy - q1 * gz + q3 * gx);
-    float qDot3 = 0.5f * ( q0 * gz + q1 * gy - q2 * gx);
+    temsys_real_t qDot0 = (temsys_real_t)0.5 * ((-q1 * gx) - (q2 * gy) - (q3 * gz));
+    temsys_real_t qDot1 = (temsys_real_t)0.5 * (( q0 * gx) + (q2 * gz) - (q3 * gy));
+    temsys_real_t qDot2 = (temsys_real_t)0.5 * (( q0 * gy) - (q1 * gz) + (q3 * gx));
+    temsys_real_t qDot3 = (temsys_real_t)0.5 * (( q0 * gz) + (q1 * gy) - (q2 * gx));
 
-    /* Skip accelerometer correction during free-fall (near-zero norm) to avoid dividing by zero. */
-    const float accel_norm_sq = ax * ax + ay * ay + az * az;
-    if (accel_norm_sq > 1e-6f) {
-        const float recip_accel_norm = 1.0f / sqrtf(accel_norm_sq);
+    const temsys_real_t accel_norm_sq = (ax * ax) + (ay * ay) + (az * az);
+    if (accel_norm_sq > (temsys_real_t)1e-6) {
+        const temsys_real_t recip_accel_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(accel_norm_sq);
         ax *= recip_accel_norm;
         ay *= recip_accel_norm;
         az *= recip_accel_norm;
 
-        const float recip_mag_norm = 1.0f / sqrtf(mag_norm_sq);
+        const temsys_real_t recip_mag_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(mag_norm_sq);
         mx *= recip_mag_norm;
         my *= recip_mag_norm;
         mz *= recip_mag_norm;
 
-        const float _2q0mx = 2.0f * q0 * mx;
-        const float _2q0my = 2.0f * q0 * my;
-        const float _2q0mz = 2.0f * q0 * mz;
-        const float _2q1mx = 2.0f * q1 * mx;
-        const float _2q0 = 2.0f * q0;
-        const float _2q1 = 2.0f * q1;
-        const float _2q2 = 2.0f * q2;
-        const float _2q3 = 2.0f * q3;
-        const float _2q0q2 = 2.0f * q0 * q2;
-        const float _2q2q3 = 2.0f * q2 * q3;
-        const float q0q0 = q0 * q0;
-        const float q0q1 = q0 * q1;
-        const float q0q2 = q0 * q2;
-        const float q0q3 = q0 * q3;
-        const float q1q1 = q1 * q1;
-        const float q1q2 = q1 * q2;
-        const float q1q3 = q1 * q3;
-        const float q2q2 = q2 * q2;
-        const float q2q3 = q2 * q3;
-        const float q3q3 = q3 * q3;
+        const temsys_real_t _2q0mx = (temsys_real_t)2.0 * q0 * mx;
+        const temsys_real_t _2q0my = (temsys_real_t)2.0 * q0 * my;
+        const temsys_real_t _2q0mz = (temsys_real_t)2.0 * q0 * mz;
+        const temsys_real_t _2q1mx = (temsys_real_t)2.0 * q1 * mx;
+        const temsys_real_t _2q0 = (temsys_real_t)2.0 * q0;
+        const temsys_real_t _2q1 = (temsys_real_t)2.0 * q1;
+        const temsys_real_t _2q2 = (temsys_real_t)2.0 * q2;
+        const temsys_real_t _2q3 = (temsys_real_t)2.0 * q3;
+        const temsys_real_t _2q0q2 = (temsys_real_t)2.0 * q0 * q2;
+        const temsys_real_t _2q2q3 = (temsys_real_t)2.0 * q2 * q3;
+        const temsys_real_t q0q0 = q0 * q0;
+        const temsys_real_t q0q1 = q0 * q1;
+        const temsys_real_t q0q2 = q0 * q2;
+        const temsys_real_t q0q3 = q0 * q3;
+        const temsys_real_t q1q1 = q1 * q1;
+        const temsys_real_t q1q2 = q1 * q2;
+        const temsys_real_t q1q3 = q1 * q3;
+        const temsys_real_t q2q2 = q2 * q2;
+        const temsys_real_t q2q3 = q2 * q3;
+        const temsys_real_t q3q3 = q3 * q3;
 
-        const float hx = mx * q0q0 - _2q0my * q3 + _2q0mz * q2 + mx * q1q1 + _2q1 * my * q2 + _2q1 * mz * q3 - mx * q2q2 - mx * q3q3;
-        const float hy = _2q0mx * q3 + my * q0q0 - _2q0mz * q1 + _2q1mx * q2 - my * q1q1 + my * q2q2 + _2q2 * mz * q3 - my * q3q3;
-        const float _2bx = sqrtf(hx * hx + hy * hy);
-        const float _2bz = -_2q0mx * q2 + _2q0my * q1 + mz * q0q0 + _2q1mx * q3 - mz * q1q1 + _2q2 * my * q3 - mz * q2q2 + mz * q3q3;
-        const float _4bx = 2.0f * _2bx;
-        const float _4bz = 2.0f * _2bz;
+        const temsys_real_t hx = (mx * q0q0) - (_2q0my * q3) + (_2q0mz * q2) + (mx * q1q1) + (_2q1 * my * q2) + (_2q1 * mz * q3) - (mx * q2q2) - (mx * q3q3);
+        const temsys_real_t hy = (_2q0mx * q3) + (my * q0q0) - (_2q0mz * q1) + (_2q1mx * q2) - (my * q1q1) + (my * q2q2) + (_2q2 * mz * q3) - (my * q3q3);
+        const temsys_real_t _2bx = TEMSYS_SQRT((hx * hx) + (hy * hy));
+        const temsys_real_t _2bz = (-_2q0mx * q2) + (_2q0my * q1) + (mz * q0q0) + (_2q1mx * q3) - (mz * q1q1) + (_2q2 * my * q3) - (mz * q2q2) + (mz * q3q3);
+        const temsys_real_t _4bx = (temsys_real_t)2.0 * _2bx;
+        const temsys_real_t _4bz = (temsys_real_t)2.0 * _2bz;
 
-        float s0 = -_2q2 * (2.0f * q1q3 - _2q0q2 - ax) + _2q1 * (2.0f * q0q1 + _2q2q3 - ay) - _2bz * q2 * (_2bx * (0.5f - q2q2 - q3q3) + _2bz * (q1q3 - q0q2) - mx) + (-_2bx * q3 + _2bz * q1) * (_2bx * (q1q2 - q0q3) + _2bz * (q0q1 + q2q3) - my) + _2bx * q2 * (_2bx * (q0q2 + q1q3) + _2bz * (0.5f - q1q1 - q2q2) - mz);
-        float s1 = _2q3 * (2.0f * q1q3 - _2q0q2 - ax) + _2q0 * (2.0f * q0q1 + _2q2q3 - ay) - 4.0f * q1 * (1.0f - 2.0f * q1q1 - 2.0f * q2q2 - az) + _2bz * q3 * (_2bx * (0.5f - q2q2 - q3q3) + _2bz * (q1q3 - q0q2) - mx) + (_2bx * q2 + _2bz * q0) * (_2bx * (q1q2 - q0q3) + _2bz * (q0q1 + q2q3) - my) + (_2bx * q3 - _4bz * q1) * (_2bx * (q0q2 + q1q3) + _2bz * (0.5f - q1q1 - q2q2) - mz);
-        float s2 = -_2q0 * (2.0f * q1q3 - _2q0q2 - ax) + _2q3 * (2.0f * q0q1 + _2q2q3 - ay) - 4.0f * q2 * (1.0f - 2.0f * q1q1 - 2.0f * q2q2 - az) + (-_4bx * q2 - _2bz * q0) * (_2bx * (0.5f - q2q2 - q3q3) + _2bz * (q1q3 - q0q2) - mx) + (_2bx * q1 + _2bz * q3) * (_2bx * (q1q2 - q0q3) + _2bz * (q0q1 + q2q3) - my) + (_2bx * q0 - _4bz * q2) * (_2bx * (q0q2 + q1q3) + _2bz * (0.5f - q1q1 - q2q2) - mz);
-        float s3 = _2q1 * (2.0f * q1q3 - _2q0q2 - ax) + _2q2 * (2.0f * q0q1 + _2q2q3 - ay) + (-_4bx * q3 + _2bz * q1) * (_2bx * (0.5f - q2q2 - q3q3) + _2bz * (q1q3 - q0q2) - mx) + (-_2bx * q0 + _2bz * q2) * (_2bx * (q1q2 - q0q3) + _2bz * (q0q1 + q2q3) - my) + _2bx * q1 * (_2bx * (q0q2 + q1q3) + _2bz * (0.5f - q1q1 - q2q2) - mz);
+        const temsys_real_t half = (temsys_real_t)0.5;
+        const temsys_real_t two = (temsys_real_t)2.0;
+        const temsys_real_t four = (temsys_real_t)4.0;
 
-        const float s_norm_sq = s0 * s0 + s1 * s1 + s2 * s2 + s3 * s3;
-        if (s_norm_sq > 1e-8f) {
-            const float recip_s_norm = 1.0f / sqrtf(s_norm_sq);
+        temsys_real_t s0 = (-_2q2 * ((two * q1q3) - _2q0q2 - ax))
+                         + (_2q1 * ((two * q0q1) + _2q2q3 - ay))
+                         - (_2bz * q2 * ((_2bx * (half - q2q2 - q3q3)) + (_2bz * (q1q3 - q0q2)) - mx))
+                         + (((-_2bx * q3) + (_2bz * q1)) * ((_2bx * (q1q2 - q0q3)) + (_2bz * (q0q1 + q2q3)) - my))
+                         + (_2bx * q2 * ((_2bx * (q0q2 + q1q3)) + (_2bz * (half - q1q1 - q2q2)) - mz));
+        temsys_real_t s1 = (_2q3 * ((two * q1q3) - _2q0q2 - ax))
+                         + (_2q0 * ((two * q0q1) + _2q2q3 - ay))
+                         - (four * q1 * ((temsys_real_t)1.0 - (two * q1q1) - (two * q2q2) - az))
+                         + (_2bz * q3 * ((_2bx * (half - q2q2 - q3q3)) + (_2bz * (q1q3 - q0q2)) - mx))
+                         + (((_2bx * q2) + (_2bz * q0)) * ((_2bx * (q1q2 - q0q3)) + (_2bz * (q0q1 + q2q3)) - my))
+                         + (((_2bx * q3) - (_4bz * q1)) * ((_2bx * (q0q2 + q1q3)) + (_2bz * (half - q1q1 - q2q2)) - mz));
+        temsys_real_t s2 = (-_2q0 * ((two * q1q3) - _2q0q2 - ax))
+                         + (_2q3 * ((two * q0q1) + _2q2q3 - ay))
+                         - (four * q2 * ((temsys_real_t)1.0 - (two * q1q1) - (two * q2q2) - az))
+                         + (((-_4bx * q2) - (_2bz * q0)) * ((_2bx * (half - q2q2 - q3q3)) + (_2bz * (q1q3 - q0q2)) - mx))
+                         + (((_2bx * q1) + (_2bz * q3)) * ((_2bx * (q1q2 - q0q3)) + (_2bz * (q0q1 + q2q3)) - my))
+                         + (((_2bx * q0) - (_4bz * q2)) * ((_2bx * (q0q2 + q1q3)) + (_2bz * (half - q1q1 - q2q2)) - mz));
+        temsys_real_t s3 = (_2q1 * ((two * q1q3) - _2q0q2 - ax))
+                         + (_2q2 * ((two * q0q1) + _2q2q3 - ay))
+                         + (((-_4bx * q3) + (_2bz * q1)) * ((_2bx * (half - q2q2 - q3q3)) + (_2bz * (q1q3 - q0q2)) - mx))
+                         + (((-_2bx * q0) + (_2bz * q2)) * ((_2bx * (q1q2 - q0q3)) + (_2bz * (q0q1 + q2q3)) - my))
+                         + (_2bx * q1 * ((_2bx * (q0q2 + q1q3)) + (_2bz * (half - q1q1 - q2q2)) - mz));
+
+        const temsys_real_t s_norm_sq = (s0 * s0) + (s1 * s1) + (s2 * s2) + (s3 * s3);
+        if (s_norm_sq > (temsys_real_t)1e-8) {
+            const temsys_real_t recip_s_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(s_norm_sq);
             s0 *= recip_s_norm;
             s1 *= recip_s_norm;
             s2 *= recip_s_norm;
@@ -410,80 +420,57 @@ att_madgwick_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
         }
     }
 
-    const float dt = ahrs->sample_period_s;
-    q0 += qDot0 * dt;
-    q1 += qDot1 * dt;
-    q2 += qDot2 * dt;
-    q3 += qDot3 * dt;
+    const temsys_real_t dt = ahrs->sample_period_s;
+    ahrs->q.q0 = q0 + (qDot0 * dt);
+    ahrs->q.q1 = q1 + (qDot1 * dt);
+    ahrs->q.q2 = q2 + (qDot2 * dt);
+    ahrs->q.q3 = q3 + (qDot3 * dt);
 
-    const float q_norm_sq = q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3;
-    if (q_norm_sq > 1e-8f) {
-        const float recip_q_norm = 1.0f / sqrtf(q_norm_sq);
-        ahrs->q.q0 = q0 * recip_q_norm;
-        ahrs->q.q1 = q1 * recip_q_norm;
-        ahrs->q.q2 = q2 * recip_q_norm;
-        ahrs->q.q3 = q3 * recip_q_norm;
+    if (!att_math_quat_normalize(&ahrs->q)) {
+        ahrs->q.q0 = q0;
+        ahrs->q.q1 = q1;
+        ahrs->q.q2 = q2;
+        ahrs->q.q3 = q3;
     }
 
-    return ATT_MADGWICK_OK;
+    return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_madgwick_quaternion_t *q)
+temsys_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_quat_t *q)
 {
     if (ahrs == NULL || q == NULL) {
-        return ATT_MADGWICK_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return ATT_MADGWICK_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
     *q = ahrs->q;
-    return ATT_MADGWICK_OK;
+    return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler)
+temsys_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_euler_t *euler)
 {
     if (ahrs == NULL || euler == NULL) {
-        return ATT_MADGWICK_ERR_INVALID_ARG;
+        return TEMSYS_ERR_INVALID_ARG;
     }
     if (!ahrs->is_initialized) {
-        return ATT_MADGWICK_ERR_INVALID_STATE;
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
-    const float q0 = ahrs->q.q0;
-    const float q1 = ahrs->q.q1;
-    const float q2 = ahrs->q.q2;
-    const float q3 = ahrs->q.q3;
-
-    const float sinr_cosp = 2.0f * (q0 * q1 + q2 * q3);
-    const float cosr_cosp = 1.0f - 2.0f * (q1 * q1 + q2 * q2);
-    euler->roll = atan2f(sinr_cosp, cosr_cosp);
-
-    /* Clamp sin(pitch) to [-1, 1] so rounding noise near +/-90 deg never produces NaN from asinf(). */
-    const float sinp = 2.0f * (q0 * q2 - q3 * q1);
-    euler->pitch = asinf(clampf(sinp, -1.0f, 1.0f));
-
-    const float siny_cosp = 2.0f * (q0 * q3 + q1 * q2);
-    const float cosy_cosp = 1.0f - 2.0f * (q2 * q2 + q3 * q3);
-    euler->yaw = atan2f(siny_cosp, cosy_cosp);
-
-    return ATT_MADGWICK_OK;
+    att_math_quat_to_euler_rad(&ahrs->q, euler);
+    return TEMSYS_OK;
 }
 
-att_madgwick_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler)
+temsys_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_euler_t *euler)
 {
-    if (euler == NULL) {
-        return ATT_MADGWICK_ERR_INVALID_ARG;
+    if (ahrs == NULL || euler == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ahrs->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
     }
 
-    att_madgwick_status_t status = att_madgwick_get_euler_rad(ahrs, euler);
-    if (status != ATT_MADGWICK_OK) {
-        return status;
-    }
-
-    euler->roll *= RAD_TO_DEG;
-    euler->pitch *= RAD_TO_DEG;
-    euler->yaw *= RAD_TO_DEG;
-
-    return ATT_MADGWICK_OK;
+    att_math_quat_to_euler_deg(&ahrs->q, euler);
+    return TEMSYS_OK;
 }

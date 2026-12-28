@@ -14,13 +14,14 @@
 #pragma once
 
 #include "temsys_types.h"
+#include "att_math.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define ATT_MADGWICK_STORAGE_BYTES 96u
-#define ATT_MADGWICK_DEFAULT_BETA  0.1f
+#define ATT_MADGWICK_STORAGE_BYTES 128u
+#define ATT_MADGWICK_DEFAULT_BETA  ((temsys_real_t)0.1)
 
 #define ATT_MADGWICK_CONFIG_DEFAULT(dt_s) \
     {                                     \
@@ -51,7 +52,7 @@ typedef enum {
 } att_madgwick_axis_t;
 
 typedef struct {
-    att_madgwick_axis_t source_axis; /**< Source sensor axis (0=X, 1=Y, 2=Z) */
+    att_madgwick_axis_t source_axis; /**< Source sensor axis, 0=X, 1=Y, 2=Z */
     int8_t sign;                     /**< Axis sign, +1 or -1 */
 } att_madgwick_axis_rule_t;
 
@@ -62,29 +63,16 @@ typedef struct {
 } att_madgwick_axis_remap_t;
 
 typedef struct {
-    float q0; /**< Scalar w */
-    float q1; /**< Vector x */
-    float q2; /**< Vector y */
-    float q3; /**< Vector z */
-} att_madgwick_quaternion_t;
-
-typedef struct {
-    float roll;  /**< Roll around body X [rad or deg] */
-    float pitch; /**< Pitch around body Y [rad or deg] */
-    float yaw;   /**< Yaw around body Z [rad or deg] */
-} att_madgwick_euler_t;
-
-typedef struct {
-    float sample_period_s;             /**< Sampling period [s], greater than 0 */
-    float beta;                        /**< Filter gain, non-negative. Zero selects 0.1 */
-    att_madgwick_axis_remap_t remap;   /**< Sensor axis mapping. All zeros select identity */
+    temsys_real_t sample_period_s;   /**< Sampling period [s], greater than 0 */
+    temsys_real_t beta;              /**< Filter gain, non-negative. Zero selects 0.1 */
+    att_madgwick_axis_remap_t remap; /**< Sensor axis mapping. All zeros select identity */
 } att_madgwick_config_t;
 
 typedef struct att_madgwick_t *att_madgwick_handle_t;
 
 temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
-                               const att_madgwick_config_t *config,
-                               att_madgwick_handle_t *ret_ahrs);
+                                  const att_madgwick_config_t *config,
+                                  att_madgwick_handle_t *ret_ahrs);
 
 temsys_status_t att_madgwick_deinit(att_madgwick_handle_t ahrs);
 
@@ -98,21 +86,21 @@ temsys_status_t att_madgwick_get_fault_flags(att_madgwick_handle_t ahrs, temsys_
 temsys_status_t att_madgwick_clear_fault_flags(att_madgwick_handle_t ahrs);
 
 temsys_status_t att_madgwick_remap_vector(const att_madgwick_axis_remap_t *remap,
-                                       const float in_vec[3],
-                                       float out_vec[3]);
+                                          const temsys_real_t in_vec[3],
+                                          temsys_real_t out_vec[3]);
 
 temsys_status_t att_madgwick_update_6dof(att_madgwick_handle_t ahrs,
-                                      float gx, float gy, float gz,
-                                      float ax, float ay, float az);
+                                         temsys_real_t gx, temsys_real_t gy, temsys_real_t gz,
+                                         temsys_real_t ax, temsys_real_t ay, temsys_real_t az);
 
 temsys_status_t att_madgwick_update_9dof(att_madgwick_handle_t ahrs,
-                                      float gx, float gy, float gz,
-                                      float ax, float ay, float az,
-                                      float mx, float my, float mz);
+                                         temsys_real_t gx, temsys_real_t gy, temsys_real_t gz,
+                                         temsys_real_t ax, temsys_real_t ay, temsys_real_t az,
+                                         temsys_real_t mx, temsys_real_t my, temsys_real_t mz);
 
-temsys_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_madgwick_quaternion_t *q);
-temsys_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
-temsys_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_madgwick_euler_t *euler);
+temsys_status_t att_madgwick_get_quaternion(att_madgwick_handle_t ahrs, att_quat_t *q);
+temsys_status_t att_madgwick_get_euler_rad(att_madgwick_handle_t ahrs, att_euler_t *euler);
+temsys_status_t att_madgwick_get_euler_deg(att_madgwick_handle_t ahrs, att_euler_t *euler);
 
 #ifdef __cplusplus
 }

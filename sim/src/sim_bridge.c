@@ -356,8 +356,8 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
 
     att_madgwick_storage_t ahrs_mem;
     att_madgwick_handle_t ahrs = NULL;
-    att_madgwick_config_t cfg = ATT_MADGWICK_CONFIG_DEFAULT((float)req->dt_s);
-    cfg.beta = (float)req->beta;
+    att_madgwick_config_t cfg = ATT_MADGWICK_CONFIG_DEFAULT((temsys_real_t)req->dt_s);
+    cfg.beta = (temsys_real_t)req->beta;
     if (att_madgwick_init(&ahrs_mem, &cfg, &ahrs) != TEMSYS_OK) {
         return TEMSYS_ERR_INVALID_ARG;
     }
@@ -384,14 +384,13 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
             sim_sensor_apply(gx_noise, (temsys_real_t)gx_clean, &gx_meas);
         }
 
-        /* Gravity vector in body frame for roll/pitch excitation */
-        const float ax = (float)(-9.81 * sin(pitch_true));
-        const float ay = (float)(9.81 * sin(roll_true) * cos(pitch_true));
-        const float az = (float)(9.81 * cos(roll_true) * cos(pitch_true));
+        const temsys_real_t ax = (temsys_real_t)(-9.81 * sin(pitch_true));
+        const temsys_real_t ay = (temsys_real_t)(9.81 * sin(roll_true) * cos(pitch_true));
+        const temsys_real_t az = (temsys_real_t)(9.81 * cos(roll_true) * cos(pitch_true));
 
-        att_madgwick_update_6dof(ahrs, (float)gx_meas, (float)gy_clean, 0.0f, ax, ay, az);
+        att_madgwick_update_6dof(ahrs, gx_meas, (temsys_real_t)gy_clean, (temsys_real_t)0.0, ax, ay, az);
 
-        att_madgwick_euler_t euler = {0};
+        att_euler_t euler = {0};
         att_madgwick_get_euler_deg(ahrs, &euler);
 
         t_out[k] = t;
