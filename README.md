@@ -32,10 +32,11 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## License and Contact
+## Contributors
 
-Apache-2.0 license. See [LICENSE](LICENSE).
+* **Author and Maintainer:** Gabriel Rincon (Gartur) — `gabrin.grtr@gmail.com` · https://github.com/gabrin-grtr
+* **AI Collaboration:** Gemini Antigravity (Google DeepMind)
 
-* Author: Gabriel Rincon
-* Email: `gabrin.grtr@gmail.com`
-* GitHub: https://github.com/gabrin-grtr
+## License
+
+Apache-2.0 license. Copyright 2026 Gabriel Rincon (Gartur). See [LICENSE](LICENSE).
