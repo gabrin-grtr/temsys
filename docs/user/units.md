@@ -1,29 +1,38 @@
 # Units and Conventions
 
-Temsys modules operate on physical quantities without hardcoding specific SI prefixes for process or actuator signals. All documentation and public headers use the closed set of unit tokens below.
+Temsys modules do not enforce fixed physical units for process, control, or generic signal values. Callers choose a consistent unit per signal, while time, frequency, angle, percentage, and ratio quantities follow the definitions below.
 
-## Standard Unit Tokens
+## Fixed Units
 
-| Token | Meaning | Examples |
+| Unit | Meaning | Typical Field |
+| :--- | :--- | :--- |
+| `s` | Time in seconds | Sample period, time constant, dwell time |
+| `Hz` | Frequency in hertz | Sample rate, cutoff or notch frequency |
+| `rad/s` | Angular frequency in radians per second | Natural frequency |
+| `rad` | Angle in radians | Phase offset |
+| `%` | Percentage | Overshoot metric |
+| `dB` | Decibels | SNR gain metric |
+
+## Signal-Dependent Symbols
+
+| Symbol | Meaning | Example Physical Units |
 | :--- | :--- | :--- |
 | `meas` | Measured or controlled process variable | `°C`, `m`, `rad/s` |
 | `ctrl` | Control or actuator output | `V`, `%`, `N·m` |
 | `sig` | Generic signal where input and output share one unit | Sensor stream, setpoint profile |
-| `s` | Time in seconds | Sample period, time constant, dwell time |
-| `Hz` | Frequency in hertz (`1/s`) | Sample rate, cutoff or notch frequency |
-| `rad/s` | Angular frequency in radians per second | Natural frequency |
-| `rad` | Angle in radians | Phase offset |
+
+## Counts and Dimensionless Quantities
+
+| Notation | Meaning | Typical Field |
+| :--- | :--- | :--- |
 | `channels` | Parallel signal channel count | `dim` |
 | `samples` | Discrete sample count or window length | Ring buffer length, delay steps |
 | `stages` | Cascaded filter section count | Biquad section count |
-| `dimensionless` | Unitless gain, ratio, or normalized parameter | `alpha`, `beta`, `Q`, `gate_sigma` |
-| `enum` | Mode selector | Model or initialization mode |
-| `struct` | Nested configuration or mapping rule | Axis remapping |
-| `array` | Normalized coefficient table | Biquad sections |
+| `dimensionless` | Unitless gain, ratio, or normalized parameter | `alpha`, `beta`, `Q`, `gate_sigma`, biquad coefficients |
 
-## Compound Notation
+## Compound Units
 
-Compound units omit internal spaces. They use middot (`·`) for multiplication and Unicode superscripts (`²`, `³`, and `⁵`) for powers.
+Compound expressions omit internal spaces. Multiplication uses the middot (`·`), and powers use Unicode superscripts (`²`, `³`, and `⁵`).
 
 | Unit | Meaning | Typical Field |
 | :--- | :--- | :--- |
@@ -34,7 +43,7 @@ Compound units omit internal spaces. They use middot (`·`) for multiplication a
 | `ctrl/s` | Actuator slew-rate limit | `max_rate_per_s` in `ctrl_pid`, `ctrl_imc` |
 | `sig/s` | Signal rate limit | `max_rise_rate_per_s`, `max_fall_rate_per_s` |
 | `sig/s²` | Signal acceleration limit | `max_accel_per_s2` |
-| `meas²` | Signal variance | `measurement_noise` in `flt_abg`, `initial_cov` in `obs_kalman` |
+| `meas²` | Signal variance | `measurement_noise` in `flt_abg`, position entry of `initial_cov` in `obs_kalman` |
 | `meas²/s` | Random-walk process noise intensity | `process_noise` in `obs_kalman` (1D) |
 | `meas²/s²` | Maneuverability scale | `maneuverability` in `flt_abg` |
 | `meas²/s³` | Constant-velocity process noise intensity | `process_noise` in `obs_kalman` (CV) |
@@ -49,8 +58,3 @@ For example, in a thermal loop where `meas` is `°C` and `ctrl` is `%` duty cycl
 * `hysteresis` in `ctrl_onoff` is expressed in `°C` (`meas`).
 * `kp` in `ctrl_pid` is expressed in `%/°C` (`ctrl/meas`).
 * `plant_gain` in `ctrl_imc` is expressed in `°C/%` (`meas/ctrl`).
-
-## Format Rules
-
-* Markdown parameter tables display unit tokens in plain text.
-* Public C headers enclose the same unit tokens in square brackets, for example `[meas]`, `[ctrl/meas]`, or `[sig/s²]`.

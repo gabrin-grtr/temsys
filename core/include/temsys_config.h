@@ -7,7 +7,7 @@
 
 #define TEMSYS_VERSION_MAJOR 0
 #define TEMSYS_VERSION_MINOR 5
-#define TEMSYS_VERSION_PATCH 0
+#define TEMSYS_VERSION_PATCH 1
 
 /* Optional heap-allocated create and destroy APIs. */
 #ifndef TEMSYS_ENABLE_DYNAMIC_ALLOC

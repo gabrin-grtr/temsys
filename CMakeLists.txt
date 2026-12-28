@@ -44,7 +44,7 @@ if(DEFINED IDF_VER)
     )
 else()
     cmake_minimum_required(VERSION 3.16)
-    project(temsys VERSION 0.5.0 LANGUAGES C)
+    project(temsys VERSION 0.5.1 LANGUAGES C)
 
     option(BUILD_TESTING "Build host unit tests" ON)
     option(TEMSYS_BUILD_SIM "Build simulation and SIL evaluation module" ON)

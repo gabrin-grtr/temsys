@@ -15,7 +15,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
-| `model` | enum | `FIRST_ORDER` or `SECOND_ORDER` | required |
+| `model` | — | `FIRST_ORDER` or `SECOND_ORDER` | required |
 | `sample_period_s` | s | `> 0` | required |
 | `plant_gain` | meas/ctrl | finite | required |
 | `delay_steps` | samples | `>= 0` | required |

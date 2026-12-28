@@ -1,4 +1,4 @@
-version: "0.5.0"
+version: "0.5.1"
 description: "Madgwick AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG sensors."
 license: "Apache-2.0"
 maintainers:

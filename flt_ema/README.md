@@ -26,7 +26,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
-| `mode` | enum | `ALPHA` or `WINDOW` | `FLT_EMA_INIT_ALPHA` |
+| `mode` | — | `ALPHA` or `WINDOW` | `FLT_EMA_INIT_ALPHA` |
 | `alpha` | dimensionless | `(0, 1]` | required in `ALPHA` |
 | `window_samples` | samples | `>= 1` | required in `WINDOW` |
 

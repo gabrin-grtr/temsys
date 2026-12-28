@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-28
+
+### Changed
+
+* Reorganized `docs/user/units.md` into homogeneous sections (`Fixed Units`, `Signal-Dependent Symbols`, `Counts and Dimensionless Quantities`, and `Compound Units`), replacing `token` with `unit symbol` / `notation` and removing the exclusive SI reference.
+* Moved Markdown and C header formatting rules from `docs/user/units.md` to `docs/dev/documentation-standards.md` and updated `llms.txt`.
+* Removed C language types (`enum`, `struct`, and `array`) from `Unit` columns across module `README.md` tables (`att_madgwick`, `ctrl_dtc`, `ctrl_imc`, `flt_abg`, `flt_biquad`, `flt_complementary`, `flt_ema`, `flt_lpf`, and `obs_kalman`).
+* Clarified `obs_kalman` `initial_cov` diagonal units in `obs_kalman/README.md` and `obs_kalman/include/obs_kalman.h`, and expanded `sim/README.md` into per-component parameter tables covering `sim_schedule`, `sim_signal`, `sim_plant`, `sim_sensor`, `sim_metrics`, and `sim_rls`.
+* Added `TEMSYS_BUILD_BENCHMARKS` to `docs/user/build-options.md`.
+* Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.5.1`.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

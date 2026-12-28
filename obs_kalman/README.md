@@ -14,9 +14,9 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
-| `model` | enum | `1D`, `CV`, or `CA` | required |
+| `model` | — | `1D`, `CV`, or `CA` | required |
 | `process_noise` | meas²/s (1D), meas²/s³ (CV), meas²/s⁵ (CA) | `>= 0` | required |
-| `initial_cov` | meas² | `>= 0` | `0` selects `1.0` |
+| `initial_cov` | meas² | `>= 0`; shared across `P` diagonal in `CV`/`CA` | `0` selects `1.0` |
 | `gate_sigma` | dimensionless | innovation std dev; `<= 0` disables gating | disabled |
 
 ## Constraints

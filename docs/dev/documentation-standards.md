@@ -9,7 +9,8 @@
 ## Formatting
 
 * Write repository documentation in English with Title Case headings and clear, direct prose.
-* Use the standard unit tokens from [Units and Conventions](../user/units.md) in plain text inside Markdown tables and in square brackets inside C header comments.
+* Use the unit symbols and compound notation from [Units and Conventions](../user/units.md) in plain text inside Markdown tables and in square brackets inside C header comments (`[meas]`, `[ctrl/meas]`, `[sig/s²]`).
+* Reserve the `Unit` column for physical units, signal-dependent symbols, counts, or `dimensionless`. Use `—` for non-physical configuration fields such as enums or nested structs.
 * Use standard Markdown math blocks for equations in guides.
 
 ## Suggested Module README Sections

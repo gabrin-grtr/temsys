@@ -26,7 +26,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
-| `mode` | enum | `DIRECT` or `CUTOFF` | `FLT_LPF_INIT_DIRECT` |
+| `mode` | — | `DIRECT` or `CUTOFF` | `FLT_LPF_INIT_DIRECT` |
 | `alpha` | dimensionless | `(0, 1]` | required in `DIRECT` |
 | `cutoff_freq_hz` | Hz | `> 0` | required in `CUTOFF` |
 | `sample_period_s` | s | `> 0` | required in `CUTOFF` |

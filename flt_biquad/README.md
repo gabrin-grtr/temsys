@@ -23,7 +23,7 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `num_sections` | stages | `> 0` | required |
-| `sections` | array | finite, `a0` normalized to `1` | required |
+| `sections` | dimensionless | normalized `b0`, `b1`, `b2`, `a1`, `a2` coefficients (`a0` = `1`) | required |
 
 ## Constraints
 
