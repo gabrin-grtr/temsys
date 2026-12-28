@@ -20,7 +20,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_DIFF_BUFFER_SIZE(dim) ((dim) * 2u)
-#define FLT_DIFF_STORAGE_BYTES    96u
+#define FLT_DIFF_STORAGE_BYTES    128u
 
 typedef struct {
     union {
@@ -44,6 +44,11 @@ temsys_status_t flt_diff_init(flt_diff_storage_t *storage,
                               const flt_diff_config_t *config,
                               flt_diff_handle_t *ret_flt);
 temsys_status_t flt_diff_deinit(flt_diff_handle_t flt);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_diff_create(const flt_diff_config_t *config, flt_diff_handle_t *ret_flt);
+temsys_status_t flt_diff_destroy(flt_diff_handle_t flt);
+#endif
 temsys_status_t flt_diff_reset(flt_diff_handle_t flt);
 temsys_status_t flt_diff_get_fault_flags(flt_diff_handle_t flt, temsys_fault_flags_t *out_flags);
 temsys_status_t flt_diff_clear_fault_flags(flt_diff_handle_t flt);

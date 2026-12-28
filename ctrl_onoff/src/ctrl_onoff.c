@@ -4,38 +4,19 @@
  */
 
 #include "ctrl_onoff.h"
+#include "ctrl_onoff_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct ctrl_onoff_t {
-    size_t dim;
-    temsys_real_t dt;
-    temsys_real_t half_hyst;
-    temsys_real_t on_output;
-    temsys_real_t off_output;
-    temsys_real_t safe_output;
-    temsys_real_t min_on_time_s;
-    temsys_real_t min_off_time_s;
-    temsys_real_t meas_min;
-    temsys_real_t meas_max;
-    temsys_real_t *is_on;      /* 0.0 or 1.0 per channel */
-    temsys_real_t *dwell_time; /* Elapsed time in current state [s] */
-    temsys_fault_flags_t fault_flags;
-    bool invert;
-    bool meas_limits_enabled;
-    bool is_safe_state;
-    bool is_initialized;
-};
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
-TEMSYS_STATIC_ASSERT(sizeof(ctrl_onoff_storage_t) >= sizeof(struct ctrl_onoff_t), ctrl_onoff_storage_size);
-
-temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
-                                const ctrl_onoff_config_t *config,
-                                ctrl_onoff_handle_t *ret_ctrl)
+static temsys_status_t ctrl_onoff_setup(struct ctrl_onoff_t *dev,
+                                        const ctrl_onoff_config_t *config,
+                                        temsys_real_t *buffer)
 {
-    if (storage == NULL || config == NULL || ret_ctrl == NULL ||
-        config->dim == 0u || config->memory_buffer == NULL ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->hysteresis) || config->hysteresis < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->on_output) || !TEMSYS_ISFINITE(config->off_output) ||
         !TEMSYS_ISFINITE(config->safe_output) ||
@@ -50,8 +31,6 @@ temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct ctrl_onoff_t *dev = (struct ctrl_onoff_t *)(void *)storage->bytes;
     dev->dim = config->dim;
     dev->dt = config->sample_period_s;
     dev->half_hyst = config->hysteresis * (temsys_real_t)0.5;
@@ -64,8 +43,8 @@ temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
     dev->meas_max = config->meas_max;
     dev->meas_limits_enabled = !meas_disabled;
     dev->invert = config->invert;
-    dev->is_on = &config->memory_buffer[0];
-    dev->dwell_time = &config->memory_buffer[config->dim];
+    dev->is_on = &buffer[0];
+    dev->dwell_time = &buffer[config->dim];
 
     for (size_t i = 0u; i < dev->dim; ++i) {
         dev->is_on[i] = (temsys_real_t)0.0;
@@ -75,6 +54,28 @@ temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_safe_state = false;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
+                                const ctrl_onoff_config_t *config,
+                                ctrl_onoff_handle_t *ret_ctrl)
+{
+    if (storage == NULL || config == NULL || ret_ctrl == NULL ||
+        config->dim == 0u || config->memory_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct ctrl_onoff_t *dev = (struct ctrl_onoff_t *)(void *)storage->bytes;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = ctrl_onoff_setup(dev, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_ctrl = dev;
     return TEMSYS_OK;
@@ -91,6 +92,59 @@ temsys_status_t ctrl_onoff_deinit(ctrl_onoff_handle_t ctrl)
     ctrl->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_onoff_create(const ctrl_onoff_config_t *config, ctrl_onoff_handle_t *ret_ctrl)
+{
+    if (config == NULL || ret_ctrl == NULL || config->dim == 0u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct ctrl_onoff_t *dev = (struct ctrl_onoff_t *)calloc(1u, sizeof(struct ctrl_onoff_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(CTRL_ONOFF_BUFFER_SIZE(config->dim), sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = ctrl_onoff_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_ctrl = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_onoff_destroy(ctrl_onoff_handle_t ctrl)
+{
+    if (ctrl == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ctrl->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    ctrl->is_initialized = false;
+    if (ctrl->internal_buffer != NULL) {
+        free(ctrl->internal_buffer);
+    }
+    free(ctrl);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t ctrl_onoff_reset(ctrl_onoff_handle_t ctrl)
 {

@@ -18,7 +18,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in delay_buffer. */
 #define CTRL_DTC_BUFFER_SIZE(delay_steps) ((delay_steps) + 1u)
-#define CTRL_DTC_STORAGE_BYTES            160u
+#define CTRL_DTC_STORAGE_BYTES            192u
 
 typedef struct {
     union {
@@ -52,6 +52,11 @@ temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
                               const ctrl_dtc_config_t *config,
                               ctrl_dtc_handle_t *ret_dtc);
 temsys_status_t ctrl_dtc_deinit(ctrl_dtc_handle_t dtc);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_dtc_create(const ctrl_dtc_config_t *config, ctrl_dtc_handle_t *ret_dtc);
+temsys_status_t ctrl_dtc_destroy(ctrl_dtc_handle_t dtc);
+#endif
 temsys_status_t ctrl_dtc_reset(ctrl_dtc_handle_t dtc);
 temsys_status_t ctrl_dtc_get_fault_flags(ctrl_dtc_handle_t dtc, temsys_fault_flags_t *out_flags);
 temsys_status_t ctrl_dtc_clear_fault_flags(ctrl_dtc_handle_t dtc);

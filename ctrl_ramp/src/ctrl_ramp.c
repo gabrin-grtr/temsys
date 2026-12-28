@@ -4,34 +4,19 @@
  */
 
 #include "ctrl_ramp.h"
+#include "ctrl_ramp_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct ctrl_ramp_t {
-    size_t dim;
-    temsys_real_t dt;
-    temsys_real_t max_rise_rate;
-    temsys_real_t max_fall_rate;
-    temsys_real_t max_accel;
-    temsys_real_t out_min;
-    temsys_real_t out_max;
-    temsys_real_t *pos;
-    temsys_real_t *vel;
-    temsys_fault_flags_t fault_flags;
-    bool clamped;
-    bool use_trapezoidal;
-    bool is_initialized;
-};
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
-TEMSYS_STATIC_ASSERT(sizeof(ctrl_ramp_storage_t) >= sizeof(struct ctrl_ramp_t), ctrl_ramp_storage_size);
-
-temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
-                               const ctrl_ramp_config_t *config,
-                               ctrl_ramp_handle_t *ret_ramp)
+static temsys_status_t ctrl_ramp_setup(struct ctrl_ramp_t *dev,
+                                       const ctrl_ramp_config_t *config,
+                                       temsys_real_t *buffer)
 {
-    if (storage == NULL || config == NULL || ret_ramp == NULL ||
-        config->dim == 0u || config->memory_buffer == NULL ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->max_rise_rate_per_s) || config->max_rise_rate_per_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->max_fall_rate_per_s) || !TEMSYS_ISFINITE(config->max_accel_per_s2) ||
         !TEMSYS_ISFINITE(config->out_min) || !TEMSYS_ISFINITE(config->out_max)) {
@@ -43,8 +28,6 @@ temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct ctrl_ramp_t *dev = (struct ctrl_ramp_t *)(void *)storage->bytes;
     dev->dim = config->dim;
     dev->dt = config->sample_period_s;
     dev->max_rise_rate = config->max_rise_rate_per_s;
@@ -56,11 +39,33 @@ temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
     dev->out_min = config->out_min;
     dev->out_max = config->out_max;
     dev->clamped = !unbounded;
-    dev->pos = &config->memory_buffer[0];
-    dev->vel = &config->memory_buffer[config->dim];
+    dev->pos = &buffer[0];
+    dev->vel = &buffer[config->dim];
     memset(dev->pos, 0, sizeof(temsys_real_t) * dev->dim * 2u);
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
+                               const ctrl_ramp_config_t *config,
+                               ctrl_ramp_handle_t *ret_ramp)
+{
+    if (storage == NULL || config == NULL || ret_ramp == NULL ||
+        config->dim == 0u || config->memory_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct ctrl_ramp_t *dev = (struct ctrl_ramp_t *)(void *)storage->bytes;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = ctrl_ramp_setup(dev, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_ramp = dev;
     return TEMSYS_OK;
@@ -77,6 +82,59 @@ temsys_status_t ctrl_ramp_deinit(ctrl_ramp_handle_t ramp)
     ramp->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_ramp_create(const ctrl_ramp_config_t *config, ctrl_ramp_handle_t *ret_ramp)
+{
+    if (config == NULL || ret_ramp == NULL || config->dim == 0u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct ctrl_ramp_t *dev = (struct ctrl_ramp_t *)calloc(1u, sizeof(struct ctrl_ramp_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(CTRL_RAMP_BUFFER_SIZE(config->dim), sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = ctrl_ramp_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_ramp = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_ramp_destroy(ctrl_ramp_handle_t ramp)
+{
+    if (ramp == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ramp->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    ramp->is_initialized = false;
+    if (ramp->internal_buffer != NULL) {
+        free(ramp->internal_buffer);
+    }
+    free(ramp);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t ctrl_ramp_reset(ctrl_ramp_handle_t ramp)
 {

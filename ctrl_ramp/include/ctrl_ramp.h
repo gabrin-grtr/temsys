@@ -13,7 +13,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_RAMP_BUFFER_SIZE(dim) ((dim) * 2u)
-#define CTRL_RAMP_STORAGE_BYTES    128u
+#define CTRL_RAMP_STORAGE_BYTES    160u
 
 typedef struct {
     union {
@@ -41,6 +41,11 @@ temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
                                const ctrl_ramp_config_t *config,
                                ctrl_ramp_handle_t *ret_ramp);
 temsys_status_t ctrl_ramp_deinit(ctrl_ramp_handle_t ramp);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_ramp_create(const ctrl_ramp_config_t *config, ctrl_ramp_handle_t *ret_ramp);
+temsys_status_t ctrl_ramp_destroy(ctrl_ramp_handle_t ramp);
+#endif
 temsys_status_t ctrl_ramp_reset(ctrl_ramp_handle_t ramp);
 temsys_status_t ctrl_ramp_set_value(ctrl_ramp_handle_t ramp, const temsys_real_t *values);
 temsys_status_t ctrl_ramp_get_fault_flags(ctrl_ramp_handle_t ramp, temsys_fault_flags_t *out_flags);

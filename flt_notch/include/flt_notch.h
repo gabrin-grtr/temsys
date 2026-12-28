@@ -13,7 +13,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_NOTCH_BUFFER_SIZE(dim) ((dim) * 2u)
-#define FLT_NOTCH_STORAGE_BYTES    128u
+#define FLT_NOTCH_STORAGE_BYTES    160u
 
 typedef struct {
     union {
@@ -38,6 +38,11 @@ temsys_status_t flt_notch_init(flt_notch_storage_t *storage,
                                const flt_notch_config_t *config,
                                flt_notch_handle_t *ret_flt);
 temsys_status_t flt_notch_deinit(flt_notch_handle_t flt);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_notch_create(const flt_notch_config_t *config, flt_notch_handle_t *ret_flt);
+temsys_status_t flt_notch_destroy(flt_notch_handle_t flt);
+#endif
 temsys_status_t flt_notch_reset(flt_notch_handle_t flt);
 temsys_status_t flt_notch_set_frequency(flt_notch_handle_t flt,
                                         temsys_real_t center_freq_hz,

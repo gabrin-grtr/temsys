@@ -4,37 +4,26 @@
  */
 
 #include "flt_biquad.h"
+#include "flt_biquad_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct flt_biquad_t {
-    size_t dim;
-    size_t num_sections;
-    temsys_real_t *coeffs; /* 5 * num_sections: [b0, b1, b2, a1, a2] */
-    temsys_real_t *state;  /* 2 * dim * num_sections: [z1, z2] */
-    temsys_fault_flags_t fault_flags;
-    bool all_first_order;
-    bool is_initialized;
-};
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
-TEMSYS_STATIC_ASSERT(sizeof(flt_biquad_storage_t) >= sizeof(struct flt_biquad_t), flt_biquad_storage_size);
-
-temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
-                                const flt_biquad_config_t *config,
-                                flt_biquad_handle_t *ret_flt)
+static temsys_status_t flt_biquad_setup(struct flt_biquad_t *dev,
+                                        const flt_biquad_config_t *config,
+                                        temsys_real_t *buffer)
 {
-    if (storage == NULL || config == NULL || ret_flt == NULL ||
-        config->dim == 0u || config->num_sections == 0u ||
-        config->sections == NULL || config->memory_buffer == NULL) {
+    if (config->sections == NULL) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct flt_biquad_t *dev = (struct flt_biquad_t *)(void *)storage->bytes;
     dev->dim = config->dim;
     dev->num_sections = config->num_sections;
-    dev->coeffs = &config->memory_buffer[0];
-    dev->state = &config->memory_buffer[config->num_sections * 5u];
+    dev->coeffs = &buffer[0];
+    dev->state = &buffer[config->num_sections * 5u];
 
     bool all_fo = true;
     for (size_t s = 0u; s < config->num_sections; ++s) {
@@ -42,7 +31,6 @@ temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
         if (!TEMSYS_ISFINITE(sec->b0) || !TEMSYS_ISFINITE(sec->b1) ||
             !TEMSYS_ISFINITE(sec->b2) || !TEMSYS_ISFINITE(sec->a1) ||
             !TEMSYS_ISFINITE(sec->a2)) {
-            memset(storage, 0, sizeof(*storage));
             return TEMSYS_ERR_INVALID_ARG;
         }
         if (sec->b2 != (temsys_real_t)0.0 || sec->a2 != (temsys_real_t)0.0) {
@@ -60,6 +48,29 @@ temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
     dev->all_first_order = all_fo;
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
+                                const flt_biquad_config_t *config,
+                                flt_biquad_handle_t *ret_flt)
+{
+    if (storage == NULL || config == NULL || ret_flt == NULL ||
+        config->dim == 0u || config->num_sections == 0u ||
+        config->sections == NULL || config->memory_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct flt_biquad_t *dev = (struct flt_biquad_t *)(void *)storage->bytes;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = flt_biquad_setup(dev, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_flt = dev;
     return TEMSYS_OK;
@@ -76,6 +87,61 @@ temsys_status_t flt_biquad_deinit(flt_biquad_handle_t flt)
     flt->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_biquad_create(const flt_biquad_config_t *config, flt_biquad_handle_t *ret_flt)
+{
+    if (config == NULL || ret_flt == NULL || config->dim == 0u ||
+        config->num_sections == 0u || config->sections == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct flt_biquad_t *dev = (struct flt_biquad_t *)calloc(1u, sizeof(struct flt_biquad_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(FLT_BIQUAD_BUFFER_SIZE(config->dim, config->num_sections),
+                                                       sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = flt_biquad_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_flt = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_biquad_destroy(flt_biquad_handle_t flt)
+{
+    if (flt == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!flt->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    flt->is_initialized = false;
+    if (flt->internal_buffer != NULL) {
+        free(flt->internal_buffer);
+    }
+    free(flt);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t flt_biquad_reset(flt_biquad_handle_t flt)
 {

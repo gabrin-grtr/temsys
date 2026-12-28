@@ -46,6 +46,11 @@ temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
                                 const obs_kalman_config_t *config,
                                 obs_kalman_handle_t *ret_obs);
 temsys_status_t obs_kalman_deinit(obs_kalman_handle_t obs);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t obs_kalman_create(const obs_kalman_config_t *config, obs_kalman_handle_t *ret_obs);
+temsys_status_t obs_kalman_destroy(obs_kalman_handle_t obs);
+#endif
 temsys_status_t obs_kalman_reset(obs_kalman_handle_t obs);
 
 temsys_status_t obs_kalman_set_state(obs_kalman_handle_t obs, const temsys_real_t *state);

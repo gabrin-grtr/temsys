@@ -4,31 +4,19 @@
  */
 
 #include "flt_complementary.h"
+#include "flt_complementary_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct flt_complementary_t {
-    size_t dim;
-    flt_complementary_mode_t mode;
-    temsys_real_t sample_period_s;
-    temsys_real_t alpha;
-    temsys_real_t one_minus_alpha;
-    temsys_real_t *state;
-    temsys_fault_flags_t fault_flags;
-    bool has_state;
-    bool is_initialized;
-};
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
-TEMSYS_STATIC_ASSERT(sizeof(flt_complementary_storage_t) >= sizeof(struct flt_complementary_t),
-                     flt_complementary_storage_size);
-
-temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
-                                       const flt_complementary_config_t *config,
-                                       flt_complementary_handle_t *ret_flt)
+static temsys_status_t flt_complementary_setup(struct flt_complementary_t *dev,
+                                               const flt_complementary_config_t *config,
+                                               temsys_real_t *buffer)
 {
-    if (storage == NULL || config == NULL || ret_flt == NULL ||
-        config->dim == 0u || config->memory_buffer == NULL ||
-        (config->mode != FLT_COMPLEMENTARY_MODE_DIRECT && config->mode != FLT_COMPLEMENTARY_MODE_INTEGRATE) ||
+    if ((config->mode != FLT_COMPLEMENTARY_MODE_DIRECT && config->mode != FLT_COMPLEMENTARY_MODE_INTEGRATE) ||
         !TEMSYS_ISFINITE(config->sample_period_s) || !TEMSYS_ISFINITE(config->alpha) ||
         !TEMSYS_ISFINITE(config->time_constant_s) || config->time_constant_s < (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
@@ -49,18 +37,38 @@ temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
         }
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct flt_complementary_t *dev = (struct flt_complementary_t *)(void *)storage->bytes;
     dev->dim = config->dim;
     dev->mode = config->mode;
     dev->sample_period_s = config->sample_period_s;
     dev->alpha = alpha;
     dev->one_minus_alpha = (temsys_real_t)1.0 - alpha;
-    dev->state = config->memory_buffer;
+    dev->state = buffer;
     memset(dev->state, 0, sizeof(temsys_real_t) * dev->dim);
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->has_state = false;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
+                                       const flt_complementary_config_t *config,
+                                       flt_complementary_handle_t *ret_flt)
+{
+    if (storage == NULL || config == NULL || ret_flt == NULL ||
+        config->dim == 0u || config->memory_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct flt_complementary_t *dev = (struct flt_complementary_t *)(void *)storage->bytes;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = flt_complementary_setup(dev, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_flt = dev;
     return TEMSYS_OK;
@@ -77,6 +85,61 @@ temsys_status_t flt_complementary_deinit(flt_complementary_handle_t flt)
     flt->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_complementary_create(const flt_complementary_config_t *config,
+                                         flt_complementary_handle_t *ret_flt)
+{
+    if (config == NULL || ret_flt == NULL || config->dim == 0u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct flt_complementary_t *dev = (struct flt_complementary_t *)calloc(1u, sizeof(struct flt_complementary_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(FLT_COMPLEMENTARY_BUFFER_SIZE(config->dim),
+                                                       sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = flt_complementary_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_flt = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_complementary_destroy(flt_complementary_handle_t flt)
+{
+    if (flt == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!flt->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    flt->is_initialized = false;
+    if (flt->internal_buffer != NULL) {
+        free(flt->internal_buffer);
+    }
+    free(flt);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t flt_complementary_reset(flt_complementary_handle_t flt)
 {

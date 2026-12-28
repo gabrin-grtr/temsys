@@ -18,7 +18,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_COMPLEMENTARY_BUFFER_SIZE(dim) (dim)
-#define FLT_COMPLEMENTARY_STORAGE_BYTES    96u
+#define FLT_COMPLEMENTARY_STORAGE_BYTES    128u
 
 typedef struct {
     union {
@@ -49,6 +49,12 @@ temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
                                        const flt_complementary_config_t *config,
                                        flt_complementary_handle_t *ret_flt);
 temsys_status_t flt_complementary_deinit(flt_complementary_handle_t flt);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_complementary_create(const flt_complementary_config_t *config,
+                                         flt_complementary_handle_t *ret_flt);
+temsys_status_t flt_complementary_destroy(flt_complementary_handle_t flt);
+#endif
 temsys_status_t flt_complementary_reset(flt_complementary_handle_t flt);
 temsys_status_t flt_complementary_get_fault_flags(flt_complementary_handle_t flt, temsys_fault_flags_t *out_flags);
 temsys_status_t flt_complementary_clear_fault_flags(flt_complementary_handle_t flt);

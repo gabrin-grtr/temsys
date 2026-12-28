@@ -57,3 +57,12 @@ jobs:
           -DBUILD_TESTING=OFF
       - name: Build
         run: cmake --build build-min -j
+
+  docs-doxygen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Doxygen
+        run: sudo apt-get update && sudo apt-get install -y doxygen
+      - name: Generate API Documentation
+        run: doxygen Doxyfile

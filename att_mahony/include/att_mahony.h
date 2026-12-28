@@ -42,6 +42,11 @@ temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
                                 const att_mahony_config_t *config,
                                 att_mahony_handle_t *ret_ahrs);
 temsys_status_t att_mahony_deinit(att_mahony_handle_t ahrs);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t att_mahony_create(const att_mahony_config_t *config, att_mahony_handle_t *ret_ahrs);
+temsys_status_t att_mahony_destroy(att_mahony_handle_t ahrs);
+#endif
 temsys_status_t att_mahony_reset(att_mahony_handle_t ahrs);
 temsys_status_t att_mahony_get_fault_flags(att_mahony_handle_t ahrs, temsys_fault_flags_t *out_flags);
 temsys_status_t att_mahony_clear_fault_flags(att_mahony_handle_t ahrs);

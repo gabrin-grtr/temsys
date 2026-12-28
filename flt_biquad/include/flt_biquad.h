@@ -18,7 +18,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) (((num_sections) * 5u) + ((dim) * (num_sections) * 2u))
-#define FLT_BIQUAD_STORAGE_BYTES                  96u
+#define FLT_BIQUAD_STORAGE_BYTES                  128u
 
 typedef struct {
     union {
@@ -50,6 +50,11 @@ temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
                                 const flt_biquad_config_t *config,
                                 flt_biquad_handle_t *ret_flt);
 temsys_status_t flt_biquad_deinit(flt_biquad_handle_t flt);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_biquad_create(const flt_biquad_config_t *config, flt_biquad_handle_t *ret_flt);
+temsys_status_t flt_biquad_destroy(flt_biquad_handle_t flt);
+#endif
 temsys_status_t flt_biquad_reset(flt_biquad_handle_t flt);
 temsys_status_t flt_biquad_get_fault_flags(flt_biquad_handle_t flt, temsys_fault_flags_t *out_flags);
 temsys_status_t flt_biquad_clear_fault_flags(flt_biquad_handle_t flt);

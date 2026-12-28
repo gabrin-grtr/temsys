@@ -4,34 +4,13 @@
  */
 
 #include "ctrl_dtc.h"
+#include "ctrl_dtc_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct ctrl_dtc_t {
-    ctrl_dtc_model_t model;
-    temsys_real_t dt;
-    temsys_real_t kp;
-    /* First-order exact ZOH coeffs. */
-    temsys_real_t fo_a;
-    temsys_real_t fo_b;
-    /* Second-order parameters. */
-    temsys_real_t wn_sq;
-    temsys_real_t two_zeta_wn;
-    /* Mismatch filter coeff: d_filt = alpha * d_filt + (1 - alpha) * d. */
-    temsys_real_t mismatch_alpha;
-    /* Internal states. */
-    temsys_real_t ym;
-    temsys_real_t dym;
-    temsys_real_t mismatch_filt;
-    size_t delay_steps;
-    size_t buf_len;
-    size_t head;
-    temsys_real_t *delay_buf;
-    temsys_fault_flags_t fault_flags;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(ctrl_dtc_storage_t) >= sizeof(struct ctrl_dtc_t), ctrl_dtc_storage_size);
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
 static void ctrl_dtc_step_so_rk4(struct ctrl_dtc_t *dev, temsys_real_t u)
 {
@@ -65,27 +44,23 @@ static void ctrl_dtc_step_so_rk4(struct ctrl_dtc_t *dev, temsys_real_t u)
     dev->dym = v0 + ((dt / (temsys_real_t)6.0) * (k1v + ((temsys_real_t)2.0 * (k2v + k3v)) + k4v));
 }
 
-temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
-                              const ctrl_dtc_config_t *config,
-                              ctrl_dtc_handle_t *ret_dtc)
+static temsys_status_t ctrl_dtc_setup(struct ctrl_dtc_t *dev,
+                                      const ctrl_dtc_config_t *config,
+                                      temsys_real_t *buffer)
 {
-    if (storage == NULL || config == NULL || ret_dtc == NULL || config->delay_buffer == NULL ||
-        (config->model != CTRL_DTC_MODEL_FIRST_ORDER && config->model != CTRL_DTC_MODEL_SECOND_ORDER) ||
+    if ((config->model != CTRL_DTC_MODEL_FIRST_ORDER && config->model != CTRL_DTC_MODEL_SECOND_ORDER) ||
         !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->plant_gain) ||
         !TEMSYS_ISFINITE(config->mismatch_filter_tau_s) || config->mismatch_filter_tau_s < (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct ctrl_dtc_t *dev = (struct ctrl_dtc_t *)(void *)storage->bytes;
     dev->model = config->model;
     dev->dt = config->sample_period_s;
     dev->kp = config->plant_gain;
 
     if (config->model == CTRL_DTC_MODEL_FIRST_ORDER) {
         if (!TEMSYS_ISFINITE(config->plant_time_constant_s) || config->plant_time_constant_s <= (temsys_real_t)0.0) {
-            memset(storage, 0, sizeof(*storage));
             return TEMSYS_ERR_INVALID_ARG;
         }
         dev->fo_a = TEMSYS_EXP(-dev->dt / config->plant_time_constant_s);
@@ -93,7 +68,6 @@ temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
     } else {
         if (!TEMSYS_ISFINITE(config->plant_natural_freq_rad_s) || config->plant_natural_freq_rad_s <= (temsys_real_t)0.0 ||
             !TEMSYS_ISFINITE(config->plant_damping_ratio) || config->plant_damping_ratio < (temsys_real_t)0.0) {
-            memset(storage, 0, sizeof(*storage));
             return TEMSYS_ERR_INVALID_ARG;
         }
         dev->wn_sq = config->plant_natural_freq_rad_s * config->plant_natural_freq_rad_s;
@@ -106,7 +80,7 @@ temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
 
     dev->delay_steps = config->delay_steps;
     dev->buf_len = config->delay_steps + 1u;
-    dev->delay_buf = config->delay_buffer;
+    dev->delay_buf = buffer;
     memset(dev->delay_buf, 0, sizeof(temsys_real_t) * dev->buf_len);
     dev->head = 0u;
     dev->ym = (temsys_real_t)0.0;
@@ -114,6 +88,27 @@ temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
     dev->mismatch_filt = (temsys_real_t)0.0;
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
+                              const ctrl_dtc_config_t *config,
+                              ctrl_dtc_handle_t *ret_dtc)
+{
+    if (storage == NULL || config == NULL || ret_dtc == NULL || config->delay_buffer == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct ctrl_dtc_t *dev = (struct ctrl_dtc_t *)(void *)storage->bytes;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = ctrl_dtc_setup(dev, config, config->delay_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_dtc = dev;
     return TEMSYS_OK;
@@ -130,6 +125,59 @@ temsys_status_t ctrl_dtc_deinit(ctrl_dtc_handle_t dtc)
     dtc->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_dtc_create(const ctrl_dtc_config_t *config, ctrl_dtc_handle_t *ret_dtc)
+{
+    if (config == NULL || ret_dtc == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct ctrl_dtc_t *dev = (struct ctrl_dtc_t *)calloc(1u, sizeof(struct ctrl_dtc_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->delay_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(CTRL_DTC_BUFFER_SIZE(config->delay_steps), sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = ctrl_dtc_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_dtc = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t ctrl_dtc_destroy(ctrl_dtc_handle_t dtc)
+{
+    if (dtc == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!dtc->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    dtc->is_initialized = false;
+    if (dtc->internal_buffer != NULL) {
+        free(dtc->internal_buffer);
+    }
+    free(dtc);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t ctrl_dtc_reset(ctrl_dtc_handle_t dtc)
 {

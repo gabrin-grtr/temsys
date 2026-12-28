@@ -13,7 +13,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_MEDIAN_BUFFER_SIZE(dim, win) (((dim) * (win)) + (win))
-#define FLT_MEDIAN_STORAGE_BYTES         96u
+#define FLT_MEDIAN_STORAGE_BYTES         128u
 
 typedef struct {
     union {
@@ -36,6 +36,11 @@ temsys_status_t flt_median_init(flt_median_storage_t *storage,
                                 const flt_median_config_t *config,
                                 flt_median_handle_t *ret_flt);
 temsys_status_t flt_median_deinit(flt_median_handle_t flt);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_median_create(const flt_median_config_t *config, flt_median_handle_t *ret_flt);
+temsys_status_t flt_median_destroy(flt_median_handle_t flt);
+#endif
 temsys_status_t flt_median_reset(flt_median_handle_t flt);
 temsys_status_t flt_median_get_fault_flags(flt_median_handle_t flt, temsys_fault_flags_t *out_flags);
 temsys_status_t flt_median_clear_fault_flags(flt_median_handle_t flt);

@@ -4,36 +4,22 @@
  */
 
 #include "att_mahony.h"
+#include "att_mahony_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct att_mahony_t {
-    temsys_real_t dt;
-    temsys_real_t two_kp;
-    temsys_real_t two_ki;
-    att_quat_t q;
-    temsys_real_t integral_fb_x;
-    temsys_real_t integral_fb_y;
-    temsys_real_t integral_fb_z;
-    temsys_fault_flags_t fault_flags;
-    bool is_initialized;
-};
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
-TEMSYS_STATIC_ASSERT(sizeof(att_mahony_storage_t) >= sizeof(struct att_mahony_t), att_mahony_storage_size);
-
-temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
-                                const att_mahony_config_t *config,
-                                att_mahony_handle_t *ret_ahrs)
+static temsys_status_t att_mahony_setup(struct att_mahony_t *dev, const att_mahony_config_t *config)
 {
-    if (storage == NULL || config == NULL || ret_ahrs == NULL ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->kp) || config->kp < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->ki) || config->ki < (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct att_mahony_t *dev = (struct att_mahony_t *)(void *)storage->bytes;
     dev->dt = config->sample_period_s;
     const temsys_real_t kp = (config->kp > (temsys_real_t)0.0) ? config->kp : ATT_MAHONY_DEFAULT_KP;
     dev->two_kp = (temsys_real_t)2.0 * kp;
@@ -44,6 +30,26 @@ temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
     dev->q.q3 = (temsys_real_t)0.0;
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
+                                const att_mahony_config_t *config,
+                                att_mahony_handle_t *ret_ahrs)
+{
+    if (storage == NULL || config == NULL || ret_ahrs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct att_mahony_t *dev = (struct att_mahony_t *)(void *)storage->bytes;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = att_mahony_setup(dev, config);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_ahrs = dev;
     return TEMSYS_OK;
@@ -60,6 +66,43 @@ temsys_status_t att_mahony_deinit(att_mahony_handle_t ahrs)
     ahrs->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t att_mahony_create(const att_mahony_config_t *config, att_mahony_handle_t *ret_ahrs)
+{
+    if (config == NULL || ret_ahrs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct att_mahony_t *dev = (struct att_mahony_t *)calloc(1u, sizeof(struct att_mahony_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = att_mahony_setup(dev, config);
+    if (status != TEMSYS_OK) {
+        free(dev);
+        return status;
+    }
+
+    *ret_ahrs = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t att_mahony_destroy(att_mahony_handle_t ahrs)
+{
+    if (ahrs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ahrs->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    ahrs->is_initialized = false;
+    free(ahrs);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t att_mahony_reset(att_mahony_handle_t ahrs)
 {

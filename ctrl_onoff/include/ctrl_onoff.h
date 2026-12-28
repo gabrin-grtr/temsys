@@ -13,7 +13,7 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_ONOFF_BUFFER_SIZE(dim) ((dim) * 2u)
-#define CTRL_ONOFF_STORAGE_BYTES    128u
+#define CTRL_ONOFF_STORAGE_BYTES    160u
 
 typedef struct {
     union {
@@ -45,6 +45,11 @@ temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
                                 const ctrl_onoff_config_t *config,
                                 ctrl_onoff_handle_t *ret_ctrl);
 temsys_status_t ctrl_onoff_deinit(ctrl_onoff_handle_t ctrl);
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t ctrl_onoff_create(const ctrl_onoff_config_t *config, ctrl_onoff_handle_t *ret_ctrl);
+temsys_status_t ctrl_onoff_destroy(ctrl_onoff_handle_t ctrl);
+#endif
 temsys_status_t ctrl_onoff_reset(ctrl_onoff_handle_t ctrl);
 temsys_status_t ctrl_onoff_enter_safe_state(ctrl_onoff_handle_t ctrl);
 temsys_status_t ctrl_onoff_clear_safe_state(ctrl_onoff_handle_t ctrl);

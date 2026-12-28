@@ -4,21 +4,13 @@
  */
 
 #include "flt_median.h"
+#include "flt_median_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct flt_median_t {
-    size_t dim;
-    size_t window_size;
-    size_t head;
-    size_t filled;
-    temsys_real_t *ring;
-    temsys_real_t *scratch;
-    temsys_fault_flags_t fault_flags;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(flt_median_storage_t) >= sizeof(struct flt_median_t), flt_median_storage_size);
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
 static void flt_median_sort(temsys_real_t *arr, size_t n)
 {
@@ -33,6 +25,22 @@ static void flt_median_sort(temsys_real_t *arr, size_t n)
     }
 }
 
+static temsys_status_t flt_median_setup(struct flt_median_t *dev,
+                                        const flt_median_config_t *config,
+                                        temsys_real_t *buffer)
+{
+    dev->dim = config->dim;
+    dev->window_size = config->window_size;
+    dev->ring = &buffer[0];
+    dev->scratch = &buffer[config->dim * config->window_size];
+    memset(dev->ring, 0, sizeof(temsys_real_t) * dev->dim * dev->window_size);
+    dev->head = 0u;
+    dev->filled = 0u;
+    dev->fault_flags = TEMSYS_FAULT_NONE;
+    dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
 temsys_status_t flt_median_init(flt_median_storage_t *storage,
                                 const flt_median_config_t *config,
                                 flt_median_handle_t *ret_flt)
@@ -45,15 +53,14 @@ temsys_status_t flt_median_init(flt_median_storage_t *storage,
 
     memset(storage, 0, sizeof(*storage));
     struct flt_median_t *dev = (struct flt_median_t *)(void *)storage->bytes;
-    dev->dim = config->dim;
-    dev->window_size = config->window_size;
-    dev->ring = &config->memory_buffer[0];
-    dev->scratch = &config->memory_buffer[config->dim * config->window_size];
-    memset(dev->ring, 0, sizeof(temsys_real_t) * dev->dim * dev->window_size);
-    dev->head = 0u;
-    dev->filled = 0u;
-    dev->fault_flags = TEMSYS_FAULT_NONE;
-    dev->is_initialized = true;
+    dev->internal_buffer = NULL;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = flt_median_setup(dev, config, config->memory_buffer);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_flt = dev;
     return TEMSYS_OK;
@@ -70,6 +77,62 @@ temsys_status_t flt_median_deinit(flt_median_handle_t flt)
     flt->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t flt_median_create(const flt_median_config_t *config, flt_median_handle_t *ret_flt)
+{
+    if (config == NULL || ret_flt == NULL ||
+        config->dim == 0u || config->window_size < 3u ||
+        (config->window_size % 2u) == 0u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct flt_median_t *dev = (struct flt_median_t *)calloc(1u, sizeof(struct flt_median_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    temsys_real_t *buffer = config->memory_buffer;
+    if (buffer == NULL) {
+        dev->internal_buffer = (temsys_real_t *)calloc(FLT_MEDIAN_BUFFER_SIZE(config->dim, config->window_size),
+                                                       sizeof(temsys_real_t));
+        if (dev->internal_buffer == NULL) {
+            free(dev);
+            return TEMSYS_ERR_NO_MEM;
+        }
+        buffer = dev->internal_buffer;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = flt_median_setup(dev, config, buffer);
+    if (status != TEMSYS_OK) {
+        if (dev->internal_buffer != NULL) {
+            free(dev->internal_buffer);
+        }
+        free(dev);
+        return status;
+    }
+
+    *ret_flt = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t flt_median_destroy(flt_median_handle_t flt)
+{
+    if (flt == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!flt->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    flt->is_initialized = false;
+    if (flt->internal_buffer != NULL) {
+        free(flt->internal_buffer);
+    }
+    free(flt);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t flt_median_reset(flt_median_handle_t flt)
 {

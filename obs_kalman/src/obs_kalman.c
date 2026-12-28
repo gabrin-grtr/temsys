@@ -4,22 +4,13 @@
  */
 
 #include "obs_kalman.h"
+#include "obs_kalman_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
-struct obs_kalman_t {
-    obs_kalman_model_t model;
-    size_t dim;
-    temsys_real_t q_intensity;
-    temsys_real_t init_cov;
-    temsys_real_t gate_sigma_sq;
-    temsys_real_t x[OBS_KALMAN_MAX_DIM];
-    temsys_real_t p[OBS_KALMAN_MAX_DIM][OBS_KALMAN_MAX_DIM];
-    temsys_fault_flags_t fault_flags;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(obs_kalman_storage_t) >= sizeof(struct obs_kalman_t), obs_kalman_storage_size);
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
 static void obs_kalman_reset_matrices(struct obs_kalman_t *dev)
 {
@@ -30,12 +21,9 @@ static void obs_kalman_reset_matrices(struct obs_kalman_t *dev)
     }
 }
 
-temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
-                                const obs_kalman_config_t *config,
-                                obs_kalman_handle_t *ret_obs)
+static temsys_status_t obs_kalman_setup(struct obs_kalman_t *dev, const obs_kalman_config_t *config)
 {
-    if (storage == NULL || config == NULL || ret_obs == NULL ||
-        (config->model != OBS_KALMAN_MODEL_1D &&
+    if ((config->model != OBS_KALMAN_MODEL_1D &&
          config->model != OBS_KALMAN_MODEL_CV &&
          config->model != OBS_KALMAN_MODEL_CA) ||
         !TEMSYS_ISFINITE(config->process_noise) || config->process_noise < (temsys_real_t)0.0 ||
@@ -44,8 +32,6 @@ temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    memset(storage, 0, sizeof(*storage));
-    struct obs_kalman_t *dev = (struct obs_kalman_t *)(void *)storage->bytes;
     dev->model = config->model;
     dev->dim = (size_t)config->model;
     dev->q_intensity = config->process_noise;
@@ -56,6 +42,26 @@ temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
     obs_kalman_reset_matrices(dev);
     dev->fault_flags = TEMSYS_FAULT_NONE;
     dev->is_initialized = true;
+    return TEMSYS_OK;
+}
+
+temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
+                                const obs_kalman_config_t *config,
+                                obs_kalman_handle_t *ret_obs)
+{
+    if (storage == NULL || config == NULL || ret_obs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct obs_kalman_t *dev = (struct obs_kalman_t *)(void *)storage->bytes;
+    dev->owns_struct = false;
+
+    const temsys_status_t status = obs_kalman_setup(dev, config);
+    if (status != TEMSYS_OK) {
+        memset(storage, 0, sizeof(*storage));
+        return status;
+    }
 
     *ret_obs = dev;
     return TEMSYS_OK;
@@ -72,6 +78,43 @@ temsys_status_t obs_kalman_deinit(obs_kalman_handle_t obs)
     obs->is_initialized = false;
     return TEMSYS_OK;
 }
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+temsys_status_t obs_kalman_create(const obs_kalman_config_t *config, obs_kalman_handle_t *ret_obs)
+{
+    if (config == NULL || ret_obs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    struct obs_kalman_t *dev = (struct obs_kalman_t *)calloc(1u, sizeof(struct obs_kalman_t));
+    if (dev == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    dev->owns_struct = true;
+    const temsys_status_t status = obs_kalman_setup(dev, config);
+    if (status != TEMSYS_OK) {
+        free(dev);
+        return status;
+    }
+
+    *ret_obs = dev;
+    return TEMSYS_OK;
+}
+
+temsys_status_t obs_kalman_destroy(obs_kalman_handle_t obs)
+{
+    if (obs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!obs->owns_struct) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+    obs->is_initialized = false;
+    free(obs);
+    return TEMSYS_OK;
+}
+#endif
 
 temsys_status_t obs_kalman_reset(obs_kalman_handle_t obs)
 {
