@@ -1,0 +1,65 @@
+/**
+ * @file ctrl_onoff.h
+ * @brief N-dimensional hysteresis (on/off) controller with minimum dwell times
+ *        and safety fault handling.
+ */
+
+#pragma once
+
+#include "temsys_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CTRL_ONOFF_BUFFER_SIZE(dim) ((dim) * 2u)
+#define CTRL_ONOFF_STORAGE_BYTES    128u
+
+typedef struct {
+    union {
+        void *align_ptr;
+        temsys_real_t align_real;
+        uint64_t align_u64;
+    } _align;
+    uint8_t bytes[CTRL_ONOFF_STORAGE_BYTES];
+} ctrl_onoff_storage_t;
+
+typedef struct {
+    size_t dim;                    /**< Channel count (> 0) */
+    temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
+    temsys_real_t hysteresis;      /**< Full hysteresis band width (>= 0) */
+    temsys_real_t on_output;       /**< Output when active (e.g., 1.0) */
+    temsys_real_t off_output;      /**< Output when inactive (e.g., 0.0) */
+    temsys_real_t safe_output;     /**< Output in safe state or fault */
+    temsys_real_t min_on_time_s;   /**< Minimum ON dwell time [s] (>= 0) */
+    temsys_real_t min_off_time_s;  /**< Minimum OFF dwell time [s] (>= 0) */
+    temsys_real_t meas_min;        /**< Optional lower measurement bound; both 0 disables */
+    temsys_real_t meas_max;        /**< Optional upper measurement bound */
+    bool invert;                   /**< false: heating (ON when y < sp - h/2); true: cooling */
+    temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_ONOFF_BUFFER_SIZE(dim) */
+} ctrl_onoff_config_t;
+
+typedef struct ctrl_onoff_t *ctrl_onoff_handle_t;
+
+temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
+                                const ctrl_onoff_config_t *config,
+                                ctrl_onoff_handle_t *ret_ctrl);
+temsys_status_t ctrl_onoff_deinit(ctrl_onoff_handle_t ctrl);
+temsys_status_t ctrl_onoff_reset(ctrl_onoff_handle_t ctrl);
+temsys_status_t ctrl_onoff_enter_safe_state(ctrl_onoff_handle_t ctrl);
+temsys_status_t ctrl_onoff_clear_safe_state(ctrl_onoff_handle_t ctrl);
+temsys_status_t ctrl_onoff_get_fault_flags(ctrl_onoff_handle_t ctrl, temsys_fault_flags_t *out_flags);
+temsys_status_t ctrl_onoff_clear_fault_flags(ctrl_onoff_handle_t ctrl);
+
+temsys_status_t ctrl_onoff_process(ctrl_onoff_handle_t ctrl,
+                                   const temsys_real_t *setpoints,
+                                   const temsys_real_t *measurements,
+                                   temsys_real_t *out_control_signals);
+temsys_status_t ctrl_onoff_process_scalar(ctrl_onoff_handle_t ctrl,
+                                          temsys_real_t setpoint,
+                                          temsys_real_t measurement,
+                                          temsys_real_t *out_control_signal);
+
+#ifdef __cplusplus
+}
+#endif

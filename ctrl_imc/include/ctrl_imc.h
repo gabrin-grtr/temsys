@@ -31,8 +31,8 @@ extern "C" {
 #endif
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
-#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 11u)
-#define CTRL_IMC_STORAGE_BYTES    192u
+#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 17u)
+#define CTRL_IMC_STORAGE_BYTES    256u
 
 /* Minimal quick-start initializer; leaves output saturation and rate limiting disabled. */
 #define CTRL_IMC_CONFIG_DEFAULT(dim_val, dt_s, kp_val, tau_p_s, tau_c_s, buf_ptr) \
@@ -58,6 +58,12 @@ typedef enum {
     CTRL_IMC_MODE_MANUAL = 1
 } ctrl_imc_mode_t;
 
+/* Internal plant model order (delay-free rational core; compose with ctrl_dtc for dead-time). */
+typedef enum {
+    CTRL_IMC_ORDER_FIRST = 0,  /**< First-order: Gp(s) = kp / (tau_p * s + 1) */
+    CTRL_IMC_ORDER_SECOND = 1  /**< Second-order: Gp(s) = kp / (a2*s^2 + a1*s + 1) */
+} ctrl_imc_order_t;
+
 /* Caller-owned opaque storage for static instantiation. */
 typedef struct {
     union {
@@ -70,14 +76,18 @@ typedef struct {
 
 typedef struct {
     size_t dim;                                       /**< Channel count (> 0) */
-    temsys_real_t sample_period_s;                       /**< Sampling period in seconds (> 0) */
+    ctrl_imc_order_t order;                           /**< Model order: FIRST (default) or SECOND */
+    temsys_real_t sample_period_s;                    /**< Sampling period in seconds (> 0) */
 
     /* Per-channel plant parameters (optional; NULL uses scalar values) */
     const temsys_real_t *plant_gain_array;               /**< Plant static gains [y/u] (size dim, may be NULL) */
     const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s] (size dim, may be NULL) */
     const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s] (size dim, may be NULL) */
     temsys_real_t plant_gain;                            /**< Scalar plant static gain [y/u] (!= 0) */
-    temsys_real_t plant_time_constant_s;                 /**< Scalar plant time constant [s] (> 0) */
+    temsys_real_t plant_time_constant_s;                 /**< Scalar plant time constant [s] (> 0 for FIRST or real-pole SECOND) */
+    temsys_real_t plant_time_constant2_s;                /**< Second real time constant [s] (> 0 for SECOND if wn == 0) */
+    temsys_real_t plant_natural_freq_rad_s;              /**< Natural frequency wn [rad/s] (> 0 for general SECOND) */
+    temsys_real_t plant_damping_ratio;                   /**< Damping ratio zeta (>= 0, paired with wn > 0) */
     temsys_real_t control_time_constant_s;               /**< Scalar closed-loop time constant [s] (> 0) */
 
     /* Output limits (optional; NULL uses scalar values).

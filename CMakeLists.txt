@@ -16,6 +16,10 @@ if(DEFINED IDF_VER)
             "att_mahony/src/att_mahony.c"
             "ctrl_pid/src/ctrl_pid.c"
             "ctrl_imc/src/ctrl_imc.c"
+            "ctrl_dtc/src/ctrl_dtc.c"
+            "ctrl_onoff/src/ctrl_onoff.c"
+            "ctrl_ramp/src/ctrl_ramp.c"
+            "ctrl_leadlag/src/ctrl_leadlag.c"
         INCLUDE_DIRS
             "core/include"
             "sig_utils/include"
@@ -33,6 +37,10 @@ if(DEFINED IDF_VER)
             "att_mahony/include"
             "ctrl_pid/include"
             "ctrl_imc/include"
+            "ctrl_dtc/include"
+            "ctrl_onoff/include"
+            "ctrl_ramp/include"
+            "ctrl_leadlag/include"
     )
 else()
     cmake_minimum_required(VERSION 3.16)
@@ -64,6 +72,10 @@ else()
     option(TEMSYS_BUILD_ATT_MAHONY "Build att_mahony module" ON)
     option(TEMSYS_BUILD_CTRL_PID "Build ctrl_pid module" ON)
     option(TEMSYS_BUILD_CTRL_IMC "Build ctrl_imc module" ON)
+    option(TEMSYS_BUILD_CTRL_DTC "Build ctrl_dtc module" ON)
+    option(TEMSYS_BUILD_CTRL_ONOFF "Build ctrl_onoff module" ON)
+    option(TEMSYS_BUILD_CTRL_RAMP "Build ctrl_ramp module" ON)
+    option(TEMSYS_BUILD_CTRL_LEADLAG "Build ctrl_leadlag module" ON)
 
     if(TEMSYS_STRICT_WARNINGS)
         if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -162,6 +174,22 @@ else()
     if(TEMSYS_BUILD_CTRL_IMC)
         add_subdirectory(ctrl_imc)
         target_link_libraries(temsys_all INTERFACE ctrl_imc)
+    endif()
+    if(TEMSYS_BUILD_CTRL_DTC)
+        add_subdirectory(ctrl_dtc)
+        target_link_libraries(temsys_all INTERFACE ctrl_dtc)
+    endif()
+    if(TEMSYS_BUILD_CTRL_ONOFF)
+        add_subdirectory(ctrl_onoff)
+        target_link_libraries(temsys_all INTERFACE ctrl_onoff)
+    endif()
+    if(TEMSYS_BUILD_CTRL_RAMP)
+        add_subdirectory(ctrl_ramp)
+        target_link_libraries(temsys_all INTERFACE ctrl_ramp)
+    endif()
+    if(TEMSYS_BUILD_CTRL_LEADLAG)
+        add_subdirectory(ctrl_leadlag)
+        target_link_libraries(temsys_all INTERFACE ctrl_leadlag)
     endif()
     if(TEMSYS_BUILD_SIM)
         add_subdirectory(sim)

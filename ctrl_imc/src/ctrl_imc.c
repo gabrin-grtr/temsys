@@ -14,26 +14,57 @@
 
 static void ctrl_imc_recompute_gains(struct ctrl_imc_t *dev, size_t ch)
 {
-    /* Tustin discretization of C(s) = (tau_p*s + 1) / (tau_c*kp*s). */
-    const temsys_real_t denom = dev->control_time_constant_s[ch] * dev->plant_gain[ch];
-    const temsys_real_t half_dt_term = dev->sample_period_s / (denom * (temsys_real_t)2.0);
-    const temsys_real_t ratio_term = dev->plant_time_constant_s[ch] / denom;
-    dev->k1[ch] = half_dt_term + ratio_term;
-    dev->k2[ch] = half_dt_term - ratio_term;
+    const temsys_real_t kp = dev->plant_gain[ch];
+    const temsys_real_t tau_c = dev->control_time_constant_s[ch];
+
+    if (dev->order == CTRL_IMC_ORDER_FIRST) {
+        /* Tustin discretization of C(s) = (tau_p*s + 1) / (tau_c*kp*s). */
+        const temsys_real_t denom = tau_c * kp;
+        const temsys_real_t half_dt_term = dev->sample_period_s / (denom * (temsys_real_t)2.0);
+        const temsys_real_t ratio_term = dev->plant_time_constant_s[ch] / denom;
+        dev->k1[ch] = half_dt_term + ratio_term;
+        dev->k2[ch] = half_dt_term - ratio_term;
+        dev->k3[ch] = (temsys_real_t)0.0;
+        dev->k_du[ch] = (temsys_real_t)0.0;
+    } else {
+        /* Second-order IMC with F(s) = 1 / (tau_c*s + 1)^2:
+         * C(s) = (a2*s^2 + a1*s + 1) / (kp * s * (tau_c^2*s + 2*tau_c))
+         * Tustin (g = 2/dt) yields exact incremental form:
+         *   du[k] = k_du * du[k-1] + k1*e[k] + k2*e[k-1] + k3*e[k-2]
+         */
+        const temsys_real_t g = (temsys_real_t)2.0 / dev->sample_period_s;
+        const temsys_real_t g2 = g * g;
+        const temsys_real_t a1 = dev->plant_a1[ch];
+        const temsys_real_t a2 = dev->plant_a2[ch];
+        const temsys_real_t tc2_g2 = tau_c * tau_c * g2;
+        const temsys_real_t two_tc_g = (temsys_real_t)2.0 * tau_c * g;
+        const temsys_real_t d0 = kp * (tc2_g2 + two_tc_g);
+        const temsys_real_t d2 = kp * (tc2_g2 - two_tc_g);
+        const temsys_real_t inv_d0 = (temsys_real_t)1.0 / d0;
+
+        dev->k1[ch] = ((a2 * g2) + (a1 * g) + (temsys_real_t)1.0) * inv_d0;
+        dev->k2[ch] = ((temsys_real_t)2.0 - ((temsys_real_t)2.0 * a2 * g2)) * inv_d0;
+        dev->k3[ch] = ((a2 * g2) - (a1 * g) + (temsys_real_t)1.0) * inv_d0;
+        dev->k_du[ch] = d2 * inv_d0;
+    }
 }
 
 static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
                                             const ctrl_imc_config_t *config,
                                             temsys_real_t *buf)
 {
-    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
+    if ((config->order != CTRL_IMC_ORDER_FIRST && config->order != CTRL_IMC_ORDER_SECOND) ||
+        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
         return TEMSYS_ERR_INVALID_ARG;
     }
     if (!TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
     if (!TEMSYS_ISFINITE(config->meas_min) || !TEMSYS_ISFINITE(config->meas_max) ||
-        !TEMSYS_ISFINITE(config->stale_sample_epsilon) || config->stale_sample_epsilon < (temsys_real_t)0.0) {
+        !TEMSYS_ISFINITE(config->stale_sample_epsilon) || config->stale_sample_epsilon < (temsys_real_t)0.0 ||
+        !TEMSYS_ISFINITE(config->plant_time_constant2_s) ||
+        !TEMSYS_ISFINITE(config->plant_natural_freq_rad_s) ||
+        !TEMSYS_ISFINITE(config->plant_damping_ratio)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
@@ -44,6 +75,7 @@ static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
     }
 
     dev->dim = config->dim;
+    dev->order = config->order;
     dev->sample_period_s = config->sample_period_s;
     dev->max_rate_per_s = config->max_rate_per_s;
     dev->safe_output = config->safe_output;
@@ -56,15 +88,21 @@ static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
 
     dev->prev_output             = &buf[0];
     dev->prev_error              = &buf[config->dim];
-    dev->prev_measurement        = &buf[2u * config->dim];
-    dev->k1                      = &buf[3u * config->dim];
-    dev->k2                      = &buf[4u * config->dim];
-    dev->plant_gain              = &buf[5u * config->dim];
-    dev->plant_time_constant_s   = &buf[6u * config->dim];
-    dev->control_time_constant_s = &buf[7u * config->dim];
-    dev->stale_count             = &buf[8u * config->dim];
-    dev->out_min                 = &buf[9u * config->dim];
-    dev->out_max                 = &buf[10u * config->dim];
+    dev->prev_error2             = &buf[2u * config->dim];
+    dev->prev_du                 = &buf[3u * config->dim];
+    dev->prev_measurement        = &buf[4u * config->dim];
+    dev->k1                      = &buf[5u * config->dim];
+    dev->k2                      = &buf[6u * config->dim];
+    dev->k3                      = &buf[7u * config->dim];
+    dev->k_du                    = &buf[8u * config->dim];
+    dev->plant_gain              = &buf[9u * config->dim];
+    dev->plant_time_constant_s   = &buf[10u * config->dim];
+    dev->plant_a1                = &buf[11u * config->dim];
+    dev->plant_a2                = &buf[12u * config->dim];
+    dev->control_time_constant_s = &buf[13u * config->dim];
+    dev->stale_count             = &buf[14u * config->dim];
+    dev->out_min                 = &buf[15u * config->dim];
+    dev->out_max                 = &buf[16u * config->dim];
 
     const bool scalar_unbounded = (config->out_min_array == NULL &&
                                    config->out_max_array == NULL &&
@@ -83,15 +121,42 @@ static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
         const temsys_real_t o_max = scalar_unbounded ? TEMSYS_REAL_MAX
                                  : ((config->out_max_array != NULL) ? config->out_max_array[i] : config->out_max);
 
-        if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(tau_p) || !TEMSYS_ISFINITE(tau_c) ||
+        if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(tau_c) ||
             !TEMSYS_ISFINITE(o_min) || !TEMSYS_ISFINITE(o_max) ||
-            TEMSYS_FABS(kp) < (temsys_real_t)1e-6 || tau_p <= (temsys_real_t)0.0 ||
+            TEMSYS_FABS(kp) < (temsys_real_t)1e-6 ||
             tau_c <= (temsys_real_t)0.0 || o_max <= o_min) {
             return TEMSYS_ERR_INVALID_ARG;
         }
 
+        temsys_real_t a1 = (temsys_real_t)0.0;
+        temsys_real_t a2 = (temsys_real_t)0.0;
+        if (config->order == CTRL_IMC_ORDER_FIRST) {
+            if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0) {
+                return TEMSYS_ERR_INVALID_ARG;
+            }
+            a1 = tau_p;
+        } else {
+            if (config->plant_natural_freq_rad_s > (temsys_real_t)0.0) {
+                if (config->plant_damping_ratio < (temsys_real_t)0.0) {
+                    return TEMSYS_ERR_INVALID_ARG;
+                }
+                const temsys_real_t wn = config->plant_natural_freq_rad_s;
+                a1 = ((temsys_real_t)2.0 * config->plant_damping_ratio) / wn;
+                a2 = (temsys_real_t)1.0 / (wn * wn);
+            } else {
+                if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0 ||
+                    config->plant_time_constant2_s <= (temsys_real_t)0.0) {
+                    return TEMSYS_ERR_INVALID_ARG;
+                }
+                a1 = tau_p + config->plant_time_constant2_s;
+                a2 = tau_p * config->plant_time_constant2_s;
+            }
+        }
+
         dev->plant_gain[i] = kp;
         dev->plant_time_constant_s[i] = tau_p;
+        dev->plant_a1[i] = a1;
+        dev->plant_a2[i] = a2;
         dev->control_time_constant_s[i] = tau_c;
         ctrl_imc_recompute_gains(dev, i);
         dev->out_min[i] = o_min;
@@ -100,6 +165,8 @@ static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
 
     memset(dev->prev_output, 0, sizeof(temsys_real_t) * dev->dim);
     memset(dev->prev_error, 0, sizeof(temsys_real_t) * dev->dim);
+    memset(dev->prev_error2, 0, sizeof(temsys_real_t) * dev->dim);
+    memset(dev->prev_du, 0, sizeof(temsys_real_t) * dev->dim);
     memset(dev->prev_measurement, 0, sizeof(temsys_real_t) * dev->dim);
     memset(dev->stale_count, 0, sizeof(temsys_real_t) * dev->dim);
 
@@ -216,6 +283,8 @@ temsys_status_t ctrl_imc_reset(ctrl_imc_handle_t imc)
 
     memset(imc->prev_output, 0, sizeof(temsys_real_t) * imc->dim);
     memset(imc->prev_error, 0, sizeof(temsys_real_t) * imc->dim);
+    memset(imc->prev_error2, 0, sizeof(temsys_real_t) * imc->dim);
+    memset(imc->prev_du, 0, sizeof(temsys_real_t) * imc->dim);
     memset(imc->prev_measurement, 0, sizeof(temsys_real_t) * imc->dim);
     memset(imc->stale_count, 0, sizeof(temsys_real_t) * imc->dim);
     imc->fault_flags = TEMSYS_FAULT_NONE;
@@ -401,6 +470,8 @@ temsys_status_t ctrl_imc_track_output(ctrl_imc_handle_t imc,
     for (size_t i = 0; i < imc->dim; ++i) {
         imc->prev_output[i] = TEMSYS_CLAMP(manual_outputs[i], imc->out_min[i], imc->out_max[i]);
         imc->prev_error[i] = references[i] - measurements[i];
+        imc->prev_error2[i] = imc->prev_error[i];
+        imc->prev_du[i] = (temsys_real_t)0.0;
         imc->prev_measurement[i] = measurements[i];
         imc->stale_count[i] = (temsys_real_t)0.0;
     }
@@ -623,8 +694,18 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
 
     for (size_t i = 0; i < imc->dim; ++i) {
         const temsys_real_t e = references[i] - measurements[i];
-        /* Use saturated prev_output[i] as u[k-1] so the incremental form does not wind up. */
-        const temsys_real_t u_raw = imc->prev_output[i] + (imc->k1[i] * e) + (imc->k2[i] * imc->prev_error[i]);
+        temsys_real_t u_raw = (temsys_real_t)0.0;
+        if (imc->order == CTRL_IMC_ORDER_FIRST) {
+            /* Fast path: first-order incremental Tustin form. */
+            u_raw = imc->prev_output[i] + (imc->k1[i] * e) + (imc->k2[i] * imc->prev_error[i]);
+        } else {
+            /* Second-order incremental Tustin form (integrates from saturated prev_output). */
+            const temsys_real_t du = (imc->k_du[i] * imc->prev_du[i]) +
+                                     (imc->k1[i] * e) +
+                                     (imc->k2[i] * imc->prev_error[i]) +
+                                     (imc->k3[i] * imc->prev_error2[i]);
+            u_raw = imc->prev_output[i] + du;
+        }
 
         temsys_real_t u_sat = u_raw;
         if (u_sat > imc->out_max[i]) {
@@ -647,7 +728,9 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
         }
 
         out_control_signals[i] = u_sat;
+        imc->prev_du[i] = u_sat - imc->prev_output[i];
         imc->prev_output[i] = u_sat;
+        imc->prev_error2[i] = imc->prev_error[i];
         imc->prev_error[i]  = e;
         imc->prev_measurement[i] = measurements[i];
     }

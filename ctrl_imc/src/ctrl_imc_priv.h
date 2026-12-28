@@ -9,6 +9,7 @@
 
 struct ctrl_imc_t {
     size_t dim;
+    ctrl_imc_order_t order;
     temsys_real_t sample_period_s;
     temsys_real_t max_rate_per_s;
     temsys_real_t safe_output;
@@ -20,11 +21,17 @@ struct ctrl_imc_t {
     temsys_real_t *internal_buffer;
     temsys_real_t *prev_output;
     temsys_real_t *prev_error;
+    temsys_real_t *prev_error2;
+    temsys_real_t *prev_du;
     temsys_real_t *prev_measurement;
     temsys_real_t *k1;
     temsys_real_t *k2;
+    temsys_real_t *k3;
+    temsys_real_t *k_du;
     temsys_real_t *plant_gain;
     temsys_real_t *plant_time_constant_s;
+    temsys_real_t *plant_a1;
+    temsys_real_t *plant_a2;
     temsys_real_t *control_time_constant_s;
     temsys_real_t *stale_count;
     temsys_real_t *out_min;
