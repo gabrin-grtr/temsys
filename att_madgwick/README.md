@@ -41,7 +41,7 @@ $$
 | :--- | :--- |
 | Header | `include/att_madgwick.h` |
 | Standard | C99 (`core/include/temsys_types.h`) |
-| Numeric type | `float` |
+| Numeric type | `temsys_real_t` |
 | Static storage | `att_madgwick_storage_t` (caller-owned, zero heap by default) |
 | Quaternion layout | `[q0, q1, q2, q3] = [w, x, y, z]` (unit norm, identity `[1, 0, 0, 0]`) |
 | Euler convention | Intrinsic ZYX (`roll` X, `pitch` Y in $-\pi/2$ to $\pi/2$, `yaw` Z) |

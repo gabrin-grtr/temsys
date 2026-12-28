@@ -37,13 +37,6 @@ extern "C" {
         .memory_buffer = (buf_ptr)                           \
     }
 
-/* Status aliases retained for legacy callers. */
-typedef temsys_status_t flt_ema_status_t;
-#define FLT_EMA_OK                TEMSYS_OK
-#define FLT_EMA_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
-#define FLT_EMA_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
-#define FLT_EMA_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
-
 /* Opaque caller-allocated instance storage. */
 typedef struct {
     union {

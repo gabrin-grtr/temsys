@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "N-dimensional first-order Internal Model Control (IMC) controller in C."
+description: "N-dimensional Internal Model Control controller for first-order and second-order plants."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "N-dimensional fixed-window median filter in C."
+description: "N-dimensional fixed-window median filter."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

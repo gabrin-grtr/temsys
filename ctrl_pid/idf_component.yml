@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "N-dimensional PID controller with anti-windup, bumpless transfer, and fault detection."
+description: "N-dimensional PID controller with anti-windup, manual transfer, and fault checks."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "Signal conditioning, sensor voter, Welford stats, CUSUM, and I/Q primitives in C."
+description: "Signal conditioning, angle unwrapping, Welford statistics, sensor voting, CUSUM, and I/Q helpers."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

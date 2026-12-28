@@ -28,13 +28,6 @@ extern "C" {
         .sample_period_s = (dt_s)         \
     }
 
-/* Status aliases retained for legacy callers. */
-typedef temsys_status_t att_madgwick_status_t;
-#define ATT_MADGWICK_OK                TEMSYS_OK
-#define ATT_MADGWICK_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
-#define ATT_MADGWICK_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
-#define ATT_MADGWICK_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
-
 /* Opaque caller-allocated instance storage. */
 typedef struct {
     union {

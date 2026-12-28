@@ -42,13 +42,6 @@ extern "C" {
         .memory_buffer = (buf_ptr)                                                \
     }
 
-/* Status aliases retained for legacy callers. */
-typedef temsys_status_t ctrl_imc_status_t;
-#define CTRL_IMC_OK                TEMSYS_OK
-#define CTRL_IMC_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
-#define CTRL_IMC_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
-#define CTRL_IMC_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
-
 /* Operating mode for manual and automatic transfers. */
 typedef enum {
     CTRL_IMC_MODE_AUTO = 0,
@@ -142,13 +135,13 @@ temsys_status_t ctrl_imc_set_measurement_limits(ctrl_imc_handle_t imc, temsys_re
 temsys_status_t ctrl_imc_set_stale_detection(ctrl_imc_handle_t imc, uint32_t sample_limit, temsys_real_t epsilon);
 
 /**
- * @brief Switch between automatic and manual modes for bumpless transfer.
+ * @brief Switch between automatic and manual operating modes.
  */
 temsys_status_t ctrl_imc_set_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t mode);
 temsys_status_t ctrl_imc_get_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t *out_mode);
 
 /**
- * @brief Preload output and error history so switching MANUAL -> AUTO is bumpless.
+ * @brief Preload output and error history for manual to automatic transfer.
  */
 temsys_status_t ctrl_imc_track_output(ctrl_imc_handle_t imc,
                                       const temsys_real_t *manual_outputs,

@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "N-dimensional Tustin lead-lag compensator in C."
+description: "N-dimensional Tustin lead-lag compensator."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

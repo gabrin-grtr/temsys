@@ -32,13 +32,6 @@ extern "C" {
         .memory_buffer = (buf_ptr)                                             \
     }
 
-/* Status aliases retained for legacy callers. */
-typedef temsys_status_t flt_abg_status_t;
-#define FLT_ABG_OK                TEMSYS_OK
-#define FLT_ABG_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
-#define FLT_ABG_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
-#define FLT_ABG_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
-
 /* Opaque caller-allocated instance storage. */
 typedef struct {
     union {
@@ -92,11 +85,6 @@ typedef struct {
     temsys_real_t velocity;
     temsys_real_t acceleration;
 } flt_abg_output_scalar_t;
-
-typedef flt_abg_output_t flt_abg_output_nd_t;
-typedef flt_abg_output_t flt_abg_state_nd_t;
-typedef flt_abg_output_scalar_t flt_abg_output_1d_t;
-typedef flt_abg_output_scalar_t flt_abg_state_1d_t;
 
 typedef struct flt_abg_t *flt_abg_handle_t;
 

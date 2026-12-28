@@ -1,5 +1,5 @@
 version: "0.5.0"
-description: "Mahony AHRS orientation estimator (6-DOF/9-DOF) with PI bias correction in C."
+description: "Mahony AHRS orientation estimator with PI gyroscope bias correction."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"
