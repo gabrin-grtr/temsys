@@ -1,6 +1,6 @@
 /**
  * @file flt_notch.h
- * @brief N-dimensional biquad notch filter parameterized by center frequency and Q.
+ * @brief Biquad notch filter parameterized by center frequency and Q.
  */
 
 #pragma once

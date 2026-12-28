@@ -1,6 +1,6 @@
 /**
  * @file sig_spectral.c
- * @brief Goertzel detector and static radix-2 real FFT implementation.
+ * @brief Goertzel detector and radix-2 real FFT implementation.
  */
 
 #include "sig_spectral.h"

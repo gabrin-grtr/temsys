@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional fixed-window median filter.
+Median filter.
 
 ## Storage
 
@@ -17,10 +17,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `window_size` | samples | odd integer `>= 3` | required |
-
-## Constraints
-
-* Rejects non-finite inputs without modifying the ring buffer when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

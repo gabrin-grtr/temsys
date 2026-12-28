@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional complementary filter combining a slow source and a fast source.
+Complementary filter combining a slow source and a fast source.
 
 ## Mathematical Model
 

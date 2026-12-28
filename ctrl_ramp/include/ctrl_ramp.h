@@ -1,6 +1,6 @@
 /**
  * @file ctrl_ramp.h
- * @brief N-dimensional setpoint ramp limiter and trapezoidal profile generator.
+ * @brief Setpoint ramp limiter and trapezoidal profile generator.
  */
 
 #pragma once

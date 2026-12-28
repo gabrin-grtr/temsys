@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional alpha-beta-gamma kinematic tracking filter.
+Alpha-beta-gamma kinematic tracking filter.
 
 ## Mathematical Model
 

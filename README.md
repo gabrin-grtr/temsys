@@ -1,6 +1,6 @@
 # Temsys
 
-Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control on Linux and embedded microcontrollers.
+C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control on Linux and embedded microcontrollers.
 
 ## Module Catalog
 
@@ -8,7 +8,7 @@ Modular C library collection for signal conditioning, filtering, state observati
 | :--- | :--- | :--- |
 | `core` | Shared Infrastructure | `temsys_config.h`, `temsys_types.h`, `temsys_port.h`, `att_math.h` |
 | `sig` | Signal Utilities and Spectral Analysis | `sig_utils`, `sig_spectral` |
-| `flt` | Causal Filtering | `flt_lpf`, `flt_ema`, `flt_abg`, `flt_median`, `flt_biquad`, `flt_notch`, `flt_complementary`, `flt_diff` |
+| `flt` | Filtering | `flt_lpf`, `flt_ema`, `flt_abg`, `flt_median`, `flt_biquad`, `flt_notch`, `flt_complementary`, `flt_diff` |
 | `obs` | State Observation | `obs_kalman` |
 | `att` | Attitude Estimation | `att_madgwick`, `att_mahony` |
 | `ctrl` | Control and Compensation | `ctrl_pid`, `ctrl_imc`, `ctrl_dtc`, `ctrl_onoff`, `ctrl_ramp`, `ctrl_leadlag`, `ctrl_autotune` |

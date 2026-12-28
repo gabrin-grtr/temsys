@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional lead-lag compensator.
+Lead-lag compensator.
 
 ## Mathematical Model
 
@@ -26,10 +26,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `gain` | dimensionless | finite | `0` |
 | `tau_zero_s`, `tau_pole_s` | s | `>= 0` | `0` |
 | `out_min`, `out_max` | sig | `max > min` or both `0` | unbounded |
-
-## Constraints
-
-* Rejects non-finite inputs without modifying state when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

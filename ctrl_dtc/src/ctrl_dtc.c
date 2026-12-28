@@ -1,6 +1,6 @@
 /**
  * @file ctrl_dtc.c
- * @brief Decoupled dead-time compensator implementation.
+ * @brief Dead-time compensator implementation.
  */
 
 #include "ctrl_dtc.h"

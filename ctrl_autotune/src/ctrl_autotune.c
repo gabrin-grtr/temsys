@@ -1,6 +1,6 @@
 /**
  * @file ctrl_autotune.c
- * @brief Non-blocking relay and FOPDT step-response autotuner implementation.
+ * @brief Relay and FOPDT step-response autotuner implementation.
  */
 
 #include "ctrl_autotune.h"

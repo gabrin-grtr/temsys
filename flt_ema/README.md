@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional exponential moving average filter.
+Exponential moving average filter.
 
 ## Mathematical Model
 
@@ -29,10 +29,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `mode` | — | `ALPHA` or `WINDOW` | `FLT_EMA_INIT_ALPHA` |
 | `alpha` | dimensionless | `(0, 1]` | required in `ALPHA` |
 | `window_samples` | samples | `>= 1` | required in `WINDOW` |
-
-## Constraints
-
-* Rejects non-finite samples without modifying state when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

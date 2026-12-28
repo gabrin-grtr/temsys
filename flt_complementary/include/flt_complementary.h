@@ -1,6 +1,6 @@
 /**
  * @file flt_complementary.h
- * @brief N-dimensional complementary filter combining two signal sources.
+ * @brief Complementary filter combining two signal sources.
  *
  * Direct mode:
  *   y[k] = alpha * fast[k] + (1 - alpha) * slow[k]

@@ -1,6 +1,6 @@
 /**
  * @file sim_sensor.h
- * @brief Deterministic sensor channel model with noise, drift, quantization, and faults.
+ * @brief Sensor channel model with noise, drift, quantization, and faults.
  *
  * Processing pipeline per sample:
  *   y_clean -> bias + drift -> gaussian noise -> outliers -> quantize -> dropout or non-finite -> y_meas
@@ -59,7 +59,7 @@ typedef struct {
     size_t latency_samples;        /**< Measurement delay [samples] */
     temsys_real_t *latency_buffer; /**< Caller buffer of SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) elements */
 
-    /* Deterministic NaN injection for safety testing */
+    /* Scheduled NaN injection for safety testing */
     bool enable_non_finite;
     sim_schedule_t non_finite_schedule;
 } sim_sensor_config_t;

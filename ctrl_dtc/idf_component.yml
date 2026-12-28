@@ -1,5 +1,5 @@
 version: "0.6.0"
-description: "Decoupled dead-time compensator with Smith predictor and mismatch filter."
+description: "Dead-time compensator with Smith predictor and mismatch filter."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

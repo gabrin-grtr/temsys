@@ -1,5 +1,5 @@
 version: "0.6.0"
-description: "N-dimensional hysteresis controller with minimum dwell timers."
+description: "Hysteresis controller with minimum dwell timers."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

@@ -8,8 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-* `ctrl_autotune`: non-blocking relay feedback and open-loop FOPDT step-response autotuner outputting tuning parameters for `ctrl_pid`, `ctrl_imc`, and `ctrl_dtc`, with hysteresis, optional measurement filtering, safety bounds, and timeout fallback.
-* `sim/include/sim_interface.h` and `sim/src/sim_runner.c`: generic `sim_controller_if_t` and `sim_estimator_if_t` contracts with `sim_run_closed_loop()` supporting deterministic `dt` jitter and CSV trace output.
+* `ctrl_autotune`: relay feedback and open-loop FOPDT step-response autotuner outputting tuning parameters for `ctrl_pid`, `ctrl_imc`, and `ctrl_dtc`, with hysteresis, optional measurement filtering, safety bounds, and timeout fallback.
+* `sim/include/sim_interface.h` and `sim/src/sim_runner.c`: `sim_controller_if_t` and `sim_estimator_if_t` interfaces with `sim_run_closed_loop()` supporting `dt` jitter and CSV trace output.
 * Burst dropout configuration (`dropout_burst_min`, `dropout_burst_max`) and independent measurement bus latency (`latency_samples`, `SIM_SENSOR_LATENCY_BUFFER_SIZE`) in `sim_sensor`.
 * `sim_metrics_write_json()` in `sim_metrics` for structured regression reports.
 * End-to-end SIL commissioning and interchangeable-controller tests in `sim/test/test_sim_host.c`.

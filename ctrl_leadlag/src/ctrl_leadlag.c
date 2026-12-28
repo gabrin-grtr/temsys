@@ -1,6 +1,6 @@
 /**
  * @file ctrl_leadlag.c
- * @brief N-dimensional Tustin lead-lag compensator implementation.
+ * @brief Tustin lead-lag compensator implementation.
  */
 
 #include "ctrl_leadlag.h"

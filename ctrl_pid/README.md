@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional parallel PID controller with anti-windup, manual transfer, and fault checks.
+Parallel PID controller with anti-windup, manual transfer, and fault checks.
 
 ## Mathematical Model
 

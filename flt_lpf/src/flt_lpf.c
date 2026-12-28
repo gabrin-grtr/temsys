@@ -1,6 +1,6 @@
 /**
  * @file flt_lpf.c
- * @brief N-dimensional first-order low-pass filter implementation.
+ * @brief First-order low-pass filter implementation.
  */
 
 #include "flt_lpf.h"

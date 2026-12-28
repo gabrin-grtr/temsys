@@ -1,5 +1,5 @@
 version: "0.6.0"
-description: "Goertzel tone detector and static radix-2 real FFT."
+description: "Goertzel tone detector and radix-2 real FFT."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

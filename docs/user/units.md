@@ -1,6 +1,6 @@
 # Units and Conventions
 
-Temsys modules do not enforce fixed physical units for process, control, or generic signal values. Callers choose a consistent unit per signal, while time, frequency, angle, percentage, and ratio quantities follow the definitions below.
+Temsys separates fixed physical units (time, frequency, angle, percentage, and decibels) from signal-dependent symbols chosen by the caller for each process or actuator variable.
 
 ## Fixed Units
 

@@ -1,6 +1,6 @@
 /**
  * @file flt_lpf.h
- * @brief N-dimensional first-order low-pass IIR filter.
+ * @brief First-order low-pass IIR filter.
  *
  * Difference equation per channel:
  *   y[k] = alpha * u[k] + (1 - alpha) * y[k-1]

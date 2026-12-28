@@ -1,6 +1,6 @@
 /**
  * @file flt_median.c
- * @brief N-dimensional static median filter implementation.
+ * @brief Median filter implementation.
  */
 
 #include "flt_median.h"

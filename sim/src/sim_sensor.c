@@ -1,6 +1,6 @@
 /**
  * @file sim_sensor.c
- * @brief Deterministic sensor channel simulator implementation.
+ * @brief Sensor channel simulator implementation.
  */
 
 #include "sim_sensor.h"

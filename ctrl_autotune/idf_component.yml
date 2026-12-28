@@ -1,5 +1,5 @@
 version: "0.6.0"
-description: "Non-blocking relay and FOPDT step-response autotuner."
+description: "Relay and FOPDT step-response autotuner."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

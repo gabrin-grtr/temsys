@@ -2,7 +2,7 @@
 
 ## Summary
 
-Host-only simulation suite for closed-loop validation, fault injection, metrics evaluation, and external host bridging.
+Simulation suite for closed-loop validation, fault injection, metrics evaluation, and external host bridging.
 
 ## Storage
 

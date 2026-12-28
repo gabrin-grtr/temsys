@@ -1,6 +1,6 @@
 /**
  * @file sim_runner.c
- * @brief Generic closed-loop SIL runner supporting timing jitter and external blocks.
+ * @brief Closed-loop SIL runner supporting timing jitter and external blocks.
  */
 
 #include "sim_interface.h"

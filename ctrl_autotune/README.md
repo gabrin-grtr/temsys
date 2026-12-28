@@ -2,7 +2,7 @@
 
 ## Summary
 
-Non-blocking relay feedback and open-loop FOPDT step-response autotuner for commissioning `ctrl_pid`, `ctrl_imc`, and `ctrl_dtc`.
+Relay feedback and open-loop FOPDT step-response autotuner for commissioning `ctrl_pid`, `ctrl_imc`, and `ctrl_dtc`.
 
 ## Mathematical Model
 

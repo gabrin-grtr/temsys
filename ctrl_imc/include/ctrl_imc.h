@@ -1,6 +1,6 @@
 /**
  * @file ctrl_imc.h
- * @brief N-dimensional Internal Model Control controller.
+ * @brief Internal Model Control controller.
  *
  * Supports first-order and second-order delay-free plant models discretized
  * with Tustin. For dead-time compensation, pair this controller with ctrl_dtc.
@@ -104,7 +104,7 @@ typedef struct {
 typedef struct ctrl_imc_t *ctrl_imc_handle_t;
 
 /**
- * @brief Initialize an IMC instance using caller-owned storage.
+ * @brief Initialize an IMC instance.
  */
 temsys_status_t ctrl_imc_init(ctrl_imc_storage_t *storage,
                            const ctrl_imc_config_t *config,

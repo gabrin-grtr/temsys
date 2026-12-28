@@ -1,6 +1,6 @@
 /**
  * @file flt_diff.h
- * @brief N-dimensional filtered discrete differentiator.
+ * @brief Filtered differentiator.
  *
  * Backward-Euler discretization of D(s) = s / (tau_d * s + 1):
  *   d[k] = a * d[k-1] + b * (x[k] - x[k-1])

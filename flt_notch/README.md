@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional biquad notch filter parameterized by center frequency and quality factor.
+Biquad notch filter parameterized by center frequency and quality factor.
 
 ## Storage
 
@@ -19,10 +19,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `sample_rate_hz` | Hz | `> 0` | required |
 | `center_freq_hz` | Hz | `(0, sample_rate_hz / 2)` | required |
 | `q_factor` | dimensionless | `> 0` | required |
-
-## Constraints
-
-* Rejects non-finite inputs without modifying state when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

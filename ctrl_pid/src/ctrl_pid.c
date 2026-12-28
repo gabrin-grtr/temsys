@@ -1,6 +1,6 @@
 /**
  * @file ctrl_pid.c
- * @brief N-dimensional PID controller implementation.
+ * @brief PID controller implementation.
  */
 
 #include "ctrl_pid.h"

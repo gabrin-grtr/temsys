@@ -1,6 +1,6 @@
 /**
  * @file flt_diff.c
- * @brief Filtered discrete differentiator implementation.
+ * @brief Filtered differentiator implementation.
  */
 
 #include "flt_diff.h"

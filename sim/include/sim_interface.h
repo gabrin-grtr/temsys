@@ -1,6 +1,6 @@
 /**
  * @file sim_interface.h
- * @brief Interchangeable controller and estimator contracts for host SIL loops.
+ * @brief Controller and estimator interfaces for host SIL loops.
  *
  * Allows Temsys modules and external C blocks to be evaluated under identical
  * plant dynamics, sensor faults, timing jitter, and performance metrics.

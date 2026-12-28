@@ -1,10 +1,9 @@
 /**
  * @file ctrl_autotune.h
- * @brief Non-blocking relay and FOPDT step-response autotuner.
+ * @brief Relay and FOPDT step-response autotuner.
  *
- * Identifies plant dynamics or ultimate oscillation parameters online without
- * blocking loops or heap allocation, emitting tuning parameters for ctrl_pid,
- * ctrl_imc, and ctrl_dtc.
+ * Identifies plant dynamics or ultimate oscillation parameters online,
+ * emitting tuning parameters for ctrl_pid, ctrl_imc, and ctrl_dtc.
  */
 
 #pragma once

@@ -1,6 +1,6 @@
 /**
  * @file flt_abg.c
- * @brief N-dimensional alpha-beta-gamma filter implementation.
+ * @brief Alpha-beta-gamma filter implementation.
  */
 
 #include "flt_abg.h"

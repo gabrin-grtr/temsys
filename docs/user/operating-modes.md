@@ -1,6 +1,6 @@
 # Operating Modes
 
-`ctrl_pid` and `ctrl_imc` support switching between automatic closed-loop regulation and manual pass-through without sudden actuator jumps.
+`ctrl_pid` and `ctrl_imc` provide bumpless transfer between automatic closed-loop regulation and manual pass-through.
 
 ## Modes
 

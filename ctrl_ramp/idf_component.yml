@@ -1,5 +1,5 @@
 version: "0.6.0"
-description: "N-dimensional setpoint ramp limiter and trapezoidal profile generator."
+description: "Setpoint ramp limiter and trapezoidal profile generator."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

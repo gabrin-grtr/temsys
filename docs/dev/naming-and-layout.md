@@ -7,7 +7,7 @@ All modules follow the prefix registry and consistent naming rules below.
 | Prefix | Base Term | Shared Role |
 | :--- | :--- | :--- |
 | `sig` | signal | Stateless helpers, statistics, voting, event detection, and block spectral analysis |
-| `flt` | filter | Causal sample-by-sample filtering |
+| `flt` | filter | Discrete filters |
 | `obs` | observer | State observers with explicit predict and update steps |
 | `att` | attitude | 3D orientation estimators using `att_quat_t` and `att_euler_t` |
 | `ctrl` | control | Controllers, compensators, and setpoint profile generators |
@@ -26,7 +26,7 @@ Each algorithm module (`sig_*`, `flt_*`, `obs_*`, `att_*`, and `ctrl_*`) contain
 * `test/test_host/` with `CMakeLists.txt` and `test_<module>_host.c`
 * `README.md`
 
-The host-only `sim/` directory omits `idf_component.yml`, groups multiple `sim_*.h` and `sim_*.c` components, and keeps its tests in `sim/test/`.
+The `sim/` directory targets host builds, omits `idf_component.yml`, groups `sim_*.h` and `sim_*.c` components, and keeps its tests in `sim/test/`.
 
 ## Symbol Symmetry
 

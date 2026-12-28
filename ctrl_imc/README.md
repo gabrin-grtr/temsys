@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional Internal Model Control controller for first-order and second-order plants.
+Internal Model Control controller for first-order and second-order plants.
 
 ## Mathematical Model
 
