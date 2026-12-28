@@ -38,7 +38,7 @@ typedef enum {
 typedef struct {
     obs_kalman_model_t model;      /**< State transition model */
     temsys_real_t process_noise;   /**< Process noise intensity [meas²/s] (1D), [meas²/s³] (CV), or [meas²/s⁵] (CA) */
-    temsys_real_t initial_cov;     /**< Initial diagonal covariance scalar ([meas²] for position; shared across P diagonal in CV/CA). Zero selects 1.0 */
+    temsys_real_t initial_cov;     /**< Initial diagonal covariance [meas²] for position, applied across the P diagonal. Zero selects 1.0 */
     temsys_real_t gate_sigma;      /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
     size_t history_len;            /**< Optional history capacity in recorded steps for delayed updates [samples]. Zero disables */
     temsys_real_t *history_buffer; /**< Caller-owned buffer of OBS_KALMAN_HISTORY_BUFFER_SIZE(history_len) elements; NULL when history_len == 0 */

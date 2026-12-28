@@ -149,7 +149,7 @@ static void test_optional_dynamic_create(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for N-D flt_lpf ---\n");
+    printf("--- Running Unit Tests for flt_lpf ---\n");
     test_invalid_parameters();
     test_scalar_1d();
     test_multidimensional_8d();
@@ -157,6 +157,6 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All N-D flt_lpf host tests passed successfully! ---\n");
+    printf("--- All flt_lpf unit tests passed! ---\n");
     return 0;
 }

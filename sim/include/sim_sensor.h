@@ -3,7 +3,8 @@
  * @brief Sensor channel model with noise, drift, quantization, and faults.
  *
  * Processing pipeline per sample:
- *   y_clean -> bias + drift -> gaussian noise -> outliers -> quantize -> dropout or non-finite -> y_meas
+ *   y_clean -> bias + drift -> Gaussian noise -> outliers -> quantize -> bus latency -> y_meas
+ *   (overridden by dropout freeze or scheduled non-finite injection)
  */
 
 #pragma once
@@ -31,19 +32,19 @@ typedef struct {
     temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
     uint32_t seed;                 /**< PRNG seed. Zero selects a fixed non-zero default */
 
-    /* Additive bias and linear thermal drift */
-    temsys_real_t bias;
+    /* Additive bias and linear thermal drift. */
+    temsys_real_t bias;            /**< Constant offset [meas] */
     temsys_real_t drift_per_s;     /**< Drift rate [meas/s] */
 
-    /* Gaussian white noise */
-    temsys_real_t noise_std;       /**< Standard deviation, non-negative. Zero disables */
+    /* Gaussian white noise. */
+    temsys_real_t noise_std;       /**< Standard deviation [meas], non-negative. Zero disables */
     sim_schedule_t noise_schedule;
 
     /* Uniform quantization step. Zero disables. */
-    temsys_real_t quantization_step;
+    temsys_real_t quantization_step; /**< Quantization step [meas], non-negative */
 
     /* Impulsive outliers triggered by probability or schedule. */
-    temsys_real_t outlier_magnitude;
+    temsys_real_t outlier_magnitude; /**< Additive spike magnitude [meas] */
     temsys_real_t outlier_prob;    /**< Per-sample probability in [0, 1] */
     bool enable_scheduled_outlier;
     sim_schedule_t outlier_schedule;
@@ -59,7 +60,7 @@ typedef struct {
     size_t latency_samples;        /**< Measurement delay [samples] */
     temsys_real_t *latency_buffer; /**< Caller buffer of SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) elements */
 
-    /* Scheduled NaN injection for safety testing */
+    /* Scheduled NaN injection for safety testing. */
     bool enable_non_finite;
     sim_schedule_t non_finite_schedule;
 } sim_sensor_config_t;

@@ -46,13 +46,13 @@ typedef temsys_status_t (*obs_ekf_meas_fn_t)(const temsys_real_t *x,
                                              void *user_ctx);
 
 typedef struct {
-    size_t dim;                              /**< State vector dimension in [1, OBS_EKF_MAX_DIM] */
+    size_t dim;                              /**< State vector dimension [states] in [1, OBS_EKF_MAX_DIM] */
     obs_ekf_predict_fn_t predict_fn;         /**< State transition and Jacobian callback */
     void *user_ctx;                          /**< Optional context pointer passed to predict_fn; may be NULL */
-    const temsys_real_t *process_noise_std;  /**< Optional per-state process noise std dev [dim], scaled by sqrt(dt) */
-    temsys_real_t process_noise_std_scalar;  /**< Scalar process noise std dev used when process_noise_std is NULL */
-    const temsys_real_t *initial_std;        /**< Optional per-state initial std dev [dim] */
-    temsys_real_t initial_std_scalar;        /**< Scalar initial std dev used when initial_std is NULL. Zero selects 1.0 */
+    const temsys_real_t *process_noise_std;  /**< Optional per-state process noise std dev array of length dim [state/√s], scaled by sqrt(dt) */
+    temsys_real_t process_noise_std_scalar;  /**< Scalar process noise std dev [state/√s] used when process_noise_std is NULL */
+    const temsys_real_t *initial_std;        /**< Optional per-state initial std dev array of length dim [state] */
+    temsys_real_t initial_std_scalar;        /**< Scalar initial std dev [state] used when initial_std is NULL. Zero selects 1.0 */
     temsys_real_t gate_sigma;                /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
 } obs_ekf_config_t;
 

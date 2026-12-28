@@ -1,6 +1,6 @@
 /**
  * @file test_obs_ekf.c
- * @brief Host unit and numerical stability tests for obs_ekf.
+ * @brief Unit and numerical stability tests for obs_ekf.
  */
 
 #include <assert.h>
@@ -145,9 +145,9 @@ static void test_ill_conditioned_float32_stability(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for obs_ekf ---\n");
+    printf("--- Running Unit Tests for obs_ekf ---\n");
     test_nonlinear_range_tracking_and_gating();
     test_ill_conditioned_float32_stability();
-    printf("--- All obs_ekf host tests passed! ---\n");
+    printf("--- All obs_ekf unit tests passed! ---\n");
     return 0;
 }

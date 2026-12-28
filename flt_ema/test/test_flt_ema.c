@@ -129,13 +129,13 @@ static void test_optional_dynamic_create(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for N-D flt_ema ---\n");
+    printf("--- Running Unit Tests for flt_ema ---\n");
     test_invalid_parameters();
     test_multidimensional_3d();
     test_multidimensional_distinct_parameters();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All N-D flt_ema host tests passed successfully! ---\n");
+    printf("--- All flt_ema unit tests passed! ---\n");
     return 0;
 }

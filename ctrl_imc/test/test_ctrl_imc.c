@@ -275,13 +275,13 @@ static void test_second_order_closed_loop(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for N-D ctrl_imc ---\n");
+    printf("--- Running Unit Tests for ctrl_imc ---\n");
     test_invalid_arguments();
     test_multidimensional_2d_simulation();
     test_multidimensional_distinct_parameters();
     test_safety_and_defaults();
     test_bumpless_tuning_and_faults();
     test_second_order_closed_loop();
-    printf("--- All N-D ctrl_imc host tests passed successfully! ---\n");
+    printf("--- All ctrl_imc unit tests passed! ---\n");
     return 0;
 }

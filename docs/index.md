@@ -35,7 +35,7 @@ Guides for architecture, conventions, building, and releasing:
 Public C signatures, types, units, and macro contracts are documented in the module headers and generated with Doxygen using `Doxyfile`:
 
 ```bash
-doxygen Doxyfile
+mkdir -p build && doxygen Doxyfile
 ```
 
 Generated HTML output is written to `build/doxygen/html/index.html`.

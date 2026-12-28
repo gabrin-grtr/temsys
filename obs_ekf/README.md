@@ -15,11 +15,11 @@ $$
 Each scalar measurement $z = h(x) + v$ with standard deviation $r$ applies Potter's square-root update:
 
 $$
-f = S^\top H^\top, \quad s = f^\top f + r^2, \quad \alpha = \frac{1}{s + r \sqrt{s}}
+v = S^\top H^\top, \quad s = v^\top v + r^2, \quad \gamma = \frac{1}{s + r \sqrt{s}}
 $$
 
 $$
-K = \frac{S f}{s}, \quad x^+ = x + K (z - h(x)), \quad S^+ = S - \alpha (S f) f^\top
+K = \frac{S v}{s}, \quad x^+ = x + K (z - h(x)), \quad S^+ = S - \gamma (S v) v^\top
 $$
 
 ## Storage
@@ -32,11 +32,11 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
-| `dim` | — | `1` to `OBS_EKF_MAX_DIM` (`6`) | required |
+| `dim` | states | `1` to `OBS_EKF_MAX_DIM` (`6`) | required |
 | `predict_fn` | — | state transition and Jacobian callback | required |
 | `user_ctx` | — | optional context pointer for `predict_fn` | `NULL` |
-| `process_noise_std` | state / s^(1/2) | optional per-state array of length `dim`, `>= 0` | `NULL` |
-| `process_noise_std_scalar` | state / s^(1/2) | `>= 0`; used when `process_noise_std` is `NULL` | `0.0` |
+| `process_noise_std` | state/√s | optional per-state array of length `dim`, `>= 0` | `NULL` |
+| `process_noise_std_scalar` | state/√s | `>= 0`; used when `process_noise_std` is `NULL` | `0.0` |
 | `initial_std` | state | optional per-state initial std dev array of length `dim`, `>= 0` | `NULL` |
 | `initial_std_scalar` | state | `>= 0`; used when `initial_std` is `NULL` | `0` selects `1.0` |
 | `gate_sigma` | dimensionless | innovation std dev; `<= 0` disables gating | disabled |
@@ -51,7 +51,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 ## Core Functions
 
 * Lifecycle: `obs_ekf_init`, `obs_ekf_deinit`, `obs_ekf_reset`
-* Dynamic allocation: `obs_ekf_create`, `obs_ekf_destroy` (when `TEMSYS_ENABLE_DYNAMIC_ALLOC` is `1`)
 * Estimation: `obs_ekf_predict`, `obs_ekf_update_scalar`
 * State access: `obs_ekf_set_state`, `obs_ekf_get_state`, `obs_ekf_get_covariance`, `obs_ekf_get_sqrt_covariance`
 * Faults: `obs_ekf_get_fault_flags`, `obs_ekf_clear_fault_flags`

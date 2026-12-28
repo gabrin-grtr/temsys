@@ -443,11 +443,11 @@ temsys_status_t obs_ekf_update_scalar(obs_ekf_handle_t ekf,
         sv[i] = sum;
     }
 
-    const temsys_real_t alpha = (temsys_real_t)1.0 / s_inn;
+    const temsys_real_t inv_s = (temsys_real_t)1.0 / s_inn;
     const temsys_real_t gamma = (temsys_real_t)1.0 / (s_inn + (meas_std_r * TEMSYS_SQRT(s_inn)));
 
     for (size_t i = 0u; i < n; ++i) {
-        ekf->x[i] += (alpha * nu) * sv[i];
+        ekf->x[i] += (inv_s * nu) * sv[i];
         for (size_t j = 0u; j < n; ++j) {
             ekf->s[i][j] -= (gamma * sv[i]) * v[j];
         }

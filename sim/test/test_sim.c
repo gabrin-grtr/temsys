@@ -1111,7 +1111,7 @@ static void test_sil_commissioning_and_interchangeable_runner(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for sim ---\n");
+    printf("--- Running Unit Tests for sim ---\n");
     test_schedule_modes();
     test_signal_generator();
     test_plant_models_and_delay();
@@ -1128,6 +1128,6 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_dynamic_create_destroy_parity();
 #endif
-    printf("--- All sim host tests passed successfully! ---\n");
+    printf("--- All sim unit tests passed! ---\n");
     return 0;
 }

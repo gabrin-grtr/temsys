@@ -31,5 +31,5 @@ cmake --build build-min -j
 ## Generating API Documentation
 
 ```bash
-doxygen Doxyfile
+mkdir -p build && doxygen Doxyfile
 ```

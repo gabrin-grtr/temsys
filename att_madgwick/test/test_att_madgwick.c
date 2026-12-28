@@ -92,13 +92,13 @@ static void test_optional_dynamic_create(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for att_madgwick ---\n");
+    printf("--- Running Unit Tests for att_madgwick ---\n");
     test_invalid_arguments();
     test_axis_remapping();
     test_static_leveling_and_defaults();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All att_madgwick host tests passed successfully! ---\n");
+    printf("--- All att_madgwick unit tests passed! ---\n");
     return 0;
 }

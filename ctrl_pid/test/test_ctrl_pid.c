@@ -396,7 +396,7 @@ static void test_stale_and_range_faults(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for N-D ctrl_pid ---\n");
+    printf("--- Running Unit Tests for ctrl_pid ---\n");
     test_invalid_arguments();
     test_anti_windup_clamping_scalar();
     test_multidimensional_3d_control();
@@ -409,6 +409,6 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All N-D ctrl_pid host tests passed successfully! ---\n");
+    printf("--- All ctrl_pid unit tests passed! ---\n");
     return 0;
 }

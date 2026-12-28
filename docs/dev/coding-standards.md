@@ -3,7 +3,7 @@
 ## Language Subset
 
 * Target ISO C99. Keep compiler extensions inside `core/include/temsys_port.h`.
-* Compile cleanly under `-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion`.
+* Compile cleanly under `-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes`.
 * Use `temsys_real_t` and `TEMSYS_*` math macros so modules work identically under `float` and `double`.
 
 ## Memory and Errors

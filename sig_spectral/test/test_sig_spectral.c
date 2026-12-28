@@ -66,9 +66,9 @@ static void test_rfft_peak(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for sig_spectral ---\n");
+    printf("--- Running Unit Tests for sig_spectral ---\n");
     test_goertzel_tone();
     test_rfft_peak();
-    printf("--- All sig_spectral host tests passed! ---\n");
+    printf("--- All sig_spectral unit tests passed! ---\n");
     return 0;
 }

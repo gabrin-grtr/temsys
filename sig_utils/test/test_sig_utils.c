@@ -98,10 +98,10 @@ static void test_voter_and_iq(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for sig_utils ---\n");
+    printf("--- Running Unit Tests for sig_utils ---\n");
     test_conditioning_and_unwrap();
     test_stats_and_cusum();
     test_voter_and_iq();
-    printf("--- All sig_utils host tests passed! ---\n");
+    printf("--- All sig_utils unit tests passed! ---\n");
     return 0;
 }

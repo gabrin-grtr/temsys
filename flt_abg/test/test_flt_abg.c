@@ -197,7 +197,7 @@ static void test_optional_dynamic_create(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for N-D flt_abg ---\n");
+    printf("--- Running Unit Tests for flt_abg ---\n");
     test_invalid_arguments();
     test_multidimensional_3d_tracking();
     test_multidimensional_distinct_parameters();
@@ -206,6 +206,6 @@ int main(void)
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_optional_dynamic_create();
 #endif
-    printf("--- All N-D flt_abg host tests passed successfully! ---\n");
+    printf("--- All flt_abg unit tests passed! ---\n");
     return 0;
 }

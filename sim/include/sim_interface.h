@@ -45,7 +45,7 @@ typedef struct {
 } sim_loop_config_t;
 
 /**
- * @brief Run a closed-loop SIL simulation using generic controller and optional estimator contracts.
+ * @brief Run a closed-loop SIL simulation with the configured controller and optional estimator.
  *
  * Resets plant, sensor, metrics, and provided hooks before stepping num_steps
  * samples. When estimator is non-NULL, its first state entry feeds both the

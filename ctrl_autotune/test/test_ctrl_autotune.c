@@ -176,10 +176,10 @@ static void test_safety_timeout_and_dynamic(void)
 
 int main(void)
 {
-    printf("--- Running Host Tests for ctrl_autotune ---\n");
+    printf("--- Running Unit Tests for ctrl_autotune ---\n");
     test_relay_autotune_fopdt();
     test_step_fopdt_identification();
     test_safety_timeout_and_dynamic();
-    printf("--- All ctrl_autotune host tests passed! ---\n");
+    printf("--- All ctrl_autotune unit tests passed! ---\n");
     return 0;
 }

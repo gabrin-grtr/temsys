@@ -2,9 +2,9 @@
 
 ## Test Environments
 
-* **Native C99 unit tests:** `<module>/test/test_<module>.c`, written against standard C99 (`<assert.h>`) with no external test framework.
+* **Native C99 unit tests:** `<module>/test/test_<module>.c`, written in standard C99 using `<assert.h>`.
 * **SIL integration tests:** `sim/test/test_sim.c`, combining controllers, filters, observers, plants, and fault injection on host platforms.
-* **Target hardware tests:** algorithm sources are hardware-agnostic C99; board-specific or SDK-specific tests (such as ESP-IDF Unity suites) belong in the downstream target application rather than inside module directories.
+* **Target hardware tests:** algorithm sources are hardware-agnostic C99; board-specific or SDK-specific tests live in downstream target applications.
 
 ## Running Tests with CMake and CTest
 

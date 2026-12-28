@@ -103,4 +103,4 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 
 ## Minimal Example
 
-See [Simulation Guide](../docs/user/simulation.md) and `sim/test/test_sim_host.c`.
+See [Simulation Guide](../docs/user/simulation.md) and `sim/test/test_sim.c`.
