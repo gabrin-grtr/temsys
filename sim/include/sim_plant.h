@@ -1,6 +1,6 @@
 /**
  * @file sim_plant.h
- * @brief Modular dynamic plant simulator with transport delay and actuator nonlinearities.
+ * @brief Dynamic plant simulator with transport delay and actuator nonlinearities.
  *
  * Processing pipeline per step:
  *   u -> clamp[u_min, u_max] -> deadzone -> +scheduled_disturbance -> delay_line -> plant_dynamics -> y_clean
