@@ -2,9 +2,7 @@
  * @file temsys_port.h
  * @brief Platform hooks for fault notification and microsecond timing.
  *
- * Defaults to C no-ops. Target ports can replace these definitions.
- * Using static inline keeps zero call overhead when unimplemented and avoids
- * symbol collisions across frameworks.
+ * Defaults to no-ops. Target ports may override these definitions.
  */
 
 #pragma once
@@ -30,7 +28,7 @@ static inline void temsys_port_notify_fault(const char *module_tag, temsys_fault
     (void)flags;
 }
 
-/* Returns a monotonic timestamp in microseconds (0 when unimplemented). */
+/* Returns a monotonic timestamp in microseconds, or 0 when unimplemented. */
 static inline uint64_t temsys_port_timestamp_us(void)
 {
     return 0ULL;

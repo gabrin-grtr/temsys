@@ -231,6 +231,48 @@ static void test_bumpless_tuning_and_faults(void)
     printf("[PASS] test_bumpless_tuning_and_faults\n");
 }
 
+static void test_second_order_closed_loop(void)
+{
+    ctrl_imc_storage_t storage;
+    ctrl_imc_handle_t imc = NULL;
+    temsys_real_t mem_buf[CTRL_IMC_BUFFER_SIZE(1)];
+    const temsys_real_t dt = 0.01f;
+    const temsys_real_t kp = 2.0f;
+    const temsys_real_t wn = 5.0f;
+    const temsys_real_t zeta = 0.7f;
+
+    const ctrl_imc_config_t config = {
+        .dim = 1u,
+        .order = CTRL_IMC_ORDER_SECOND,
+        .sample_period_s = dt,
+        .plant_gain = kp,
+        .plant_natural_freq_rad_s = wn,
+        .plant_damping_ratio = zeta,
+        .control_time_constant_s = 0.2f,
+        .out_min = -50.0f,
+        .out_max = 50.0f,
+        .memory_buffer = mem_buf
+    };
+    assert(ctrl_imc_init(&storage, &config, &imc) == TEMSYS_OK);
+
+    temsys_real_t y = 0.0f;
+    temsys_real_t dy = 0.0f;
+    temsys_real_t u = 0.0f;
+    const temsys_real_t sp = 4.0f;
+
+    for (int k = 0; k < 300; ++k) {
+        assert(ctrl_imc_process_scalar(imc, sp, y, &u) == TEMSYS_OK);
+        /* Euler/semi-implicit integration of Gp(s) = kp*wn^2 / (s^2 + 2*zeta*wn*s + wn^2). */
+        const temsys_real_t ddy = (wn * wn * ((kp * u) - y)) - ((temsys_real_t)2.0 * zeta * wn * dy);
+        dy += ddy * dt;
+        y += dy * dt;
+    }
+
+    assert((float)TEMSYS_FABS(y - sp) < 0.05f);
+    assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
+    printf("[PASS] test_second_order_closed_loop (y=%.3f)\n", (double)y);
+}
+
 int main(void)
 {
     printf("--- Running Host Tests for N-D ctrl_imc ---\n");
@@ -239,6 +281,7 @@ int main(void)
     test_multidimensional_distinct_parameters();
     test_safety_and_defaults();
     test_bumpless_tuning_and_faults();
+    test_second_order_closed_loop();
     printf("--- All N-D ctrl_imc host tests passed successfully! ---\n");
     return 0;
 }

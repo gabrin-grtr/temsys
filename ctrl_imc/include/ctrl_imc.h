@@ -1,25 +1,22 @@
 /**
  * @file ctrl_imc.h
- * @brief N-dimensional first-order Internal Model Control (IMC) controller.
+ * @brief N-dimensional Internal Model Control controller.
  *
- * Regulates first-order physical plants (such as thermal chambers, DC motor
- * velocity loops, or fluid levels) using plant parameters rather than manual
- * PID gain tuning.
+ * Supports first-order and second-order delay-free plant models discretized
+ * with Tustin. For dead-time compensation, pair this controller with ctrl_dtc.
  *
- * Continuous model and tuning filter:
- *   Plant:  Gp(s) = kp / (tau_p * s + 1)
- *   Filter: F(s)  = 1 / (tau_c * s + 1)
+ * First-order model:
+ *   Gp(s) = kp / (tau_p * s + 1)
+ *   F(s)  = 1 / (tau_c * s + 1)
+ *   u[k]  = u[k-1] + k1 * e[k] + k2 * e[k-1]
+ *   k1    = dt / (2 * tau_c * kp) + tau_p / (tau_c * kp)
+ *   k2    = dt / (2 * tau_c * kp) - tau_p / (tau_c * kp)
  *
- * Tustin-discretized control law per channel (dt = sample_period_s):
- *   e[k] = r[k] - y[k]
- *   u[k] = u[k-1] + k1 * e[k] + k2 * e[k-1]
- *   k1   = dt / (2 * tau_c * kp) + tau_p / (tau_c * kp)
- *   k2   = dt / (2 * tau_c * kp) - tau_p / (tau_c * kp)
- *
- * Units:
- *   - r, y: measurement unit [y]
- *   - u, out_min, out_max, safe_output: actuator unit [u]
- *   - kp (plant_gain): [y/u] (!= 0), tau_p, tau_c, dt: [s] (> 0)
+ * Second-order model:
+ *   Gp(s) = kp / (a2 * s^2 + a1 * s + 1)
+ *   F(s)  = 1 / (tau_c * s + 1)^2
+ *   du[k] = k_du * du[k-1] + k1 * e[k] + k2 * e[k-1] + k3 * e[k-2]
+ *   u[k]  = u[k-1] + du[k]
  */
 
 #pragma once
@@ -31,10 +28,10 @@ extern "C" {
 #endif
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
-#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 11u)
-#define CTRL_IMC_STORAGE_BYTES    192u
+#define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 17u)
+#define CTRL_IMC_STORAGE_BYTES    256u
 
-/* Minimal quick-start initializer; leaves output saturation and rate limiting disabled. */
+/* Default initializer. Saturation and rate limiting start disabled. */
 #define CTRL_IMC_CONFIG_DEFAULT(dim_val, dt_s, kp_val, tau_p_s, tau_c_s, buf_ptr) \
     {                                                                             \
         .dim = (dim_val),                                                         \
@@ -45,20 +42,19 @@ extern "C" {
         .memory_buffer = (buf_ptr)                                                \
     }
 
-/* Backward-compatibility aliases for v0.1 callers. */
-typedef temsys_status_t ctrl_imc_status_t;
-#define CTRL_IMC_OK                TEMSYS_OK
-#define CTRL_IMC_ERR_INVALID_ARG   TEMSYS_ERR_INVALID_ARG
-#define CTRL_IMC_ERR_INVALID_STATE TEMSYS_ERR_INVALID_STATE
-#define CTRL_IMC_ERR_NO_MEM        TEMSYS_ERR_NO_MEM
-
-/* Operating mode for bumpless manual/automatic transitions. */
+/* Operating mode for manual and automatic transfers. */
 typedef enum {
     CTRL_IMC_MODE_AUTO = 0,
     CTRL_IMC_MODE_MANUAL = 1
 } ctrl_imc_mode_t;
 
-/* Caller-owned opaque storage for static instantiation. */
+/* Rational plant model order without transport delay. */
+typedef enum {
+    CTRL_IMC_ORDER_FIRST = 0,  /**< First-order plant model */
+    CTRL_IMC_ORDER_SECOND = 1  /**< Second-order plant model */
+} ctrl_imc_order_t;
+
+/* Opaque caller-allocated instance storage. */
 typedef struct {
     union {
         void *align_ptr;
@@ -69,36 +65,39 @@ typedef struct {
 } ctrl_imc_storage_t;
 
 typedef struct {
-    size_t dim;                                       /**< Channel count (> 0) */
-    temsys_real_t sample_period_s;                       /**< Sampling period in seconds (> 0) */
+    size_t dim;                                          /**< Channel count, greater than 0 */
+    ctrl_imc_order_t order;                              /**< Plant model order */
+    temsys_real_t sample_period_s;                       /**< Sampling period [s], greater than 0 */
 
-    /* Per-channel plant parameters (optional; NULL uses scalar values) */
-    const temsys_real_t *plant_gain_array;               /**< Plant static gains [y/u] (size dim, may be NULL) */
-    const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s] (size dim, may be NULL) */
-    const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s] (size dim, may be NULL) */
-    temsys_real_t plant_gain;                            /**< Scalar plant static gain [y/u] (!= 0) */
-    temsys_real_t plant_time_constant_s;                 /**< Scalar plant time constant [s] (> 0) */
-    temsys_real_t control_time_constant_s;               /**< Scalar closed-loop time constant [s] (> 0) */
+    /* Optional per-channel arrays. When NULL, the scalar value applies to all channels. */
+    const temsys_real_t *plant_gain_array;               /**< Plant static gains [meas/ctrl], size dim, may be NULL */
+    const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s], size dim, may be NULL */
+    const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s], size dim, may be NULL */
+    temsys_real_t plant_gain;                            /**< Scalar plant static gain [meas/ctrl], non-zero */
+    temsys_real_t plant_time_constant_s;                 /**< First time constant [s], greater than 0 */
+    temsys_real_t plant_time_constant2_s;                /**< Second real time constant [s] when natural frequency is 0 */
+    temsys_real_t plant_natural_freq_rad_s;              /**< Natural frequency [rad/s] for second-order mode */
+    temsys_real_t plant_damping_ratio;                   /**< Damping ratio [dimensionless], non-negative, used when natural frequency exceeds 0 */
+    temsys_real_t control_time_constant_s;               /**< Closed-loop time constant [s], greater than 0 */
 
-    /* Output limits (optional; NULL uses scalar values).
-     * When both out_min and out_max are 0, saturation is disabled [-TEMSYS_REAL_MAX, +TEMSYS_REAL_MAX]. */
-    const temsys_real_t *out_min_array;                  /**< Lower limits (size dim, may be NULL) */
-    const temsys_real_t *out_max_array;                  /**< Upper limits (size dim, may be NULL) */
-    temsys_real_t out_min;                               /**< Scalar lower limit */
-    temsys_real_t out_max;                               /**< Scalar upper limit (> out_min, or both 0 for unbounded) */
+    /* Optional output bounds. When both scalar bounds are 0 and arrays are NULL, output is unbounded. */
+    const temsys_real_t *out_min_array;                  /**< Lower output limits [ctrl], size dim, may be NULL */
+    const temsys_real_t *out_max_array;                  /**< Upper output limits [ctrl], size dim, may be NULL */
+    temsys_real_t out_min;                               /**< Scalar lower output limit [ctrl] */
+    temsys_real_t out_max;                               /**< Scalar upper output limit [ctrl] */
 
-    temsys_real_t max_rate_per_s;                        /**< Slew-rate limit [units/s]; <= 0 disables */
-    temsys_real_t safe_output;                           /**< Output emitted in safe state or on non-finite input */
+    temsys_real_t max_rate_per_s;                        /**< Output slew-rate limit [ctrl/s]. Values <= 0 disable */
+    temsys_real_t safe_output;                           /**< Output emitted during safe state or input fault [ctrl] */
 
-    /* Measurement plausibility and frozen-sensor detection (0 disables each check). */
-    temsys_real_t meas_min;                              /**< Lower valid measurement bound [y] */
-    temsys_real_t meas_max;                              /**< Upper valid measurement bound [y] (> meas_min, or both 0) */
-    uint32_t stale_sample_limit;                         /**< Consecutive identical samples before fault; 0 disables */
-    temsys_real_t stale_sample_epsilon;                  /**< Tolerance for identical sample comparison (>= 0) */
-    bool auto_safe_on_fault;                             /**< Latch safe state automatically on stale/range faults */
+    /* Measurement range and stale-sample detection. Zero disables each check. */
+    temsys_real_t meas_min;                              /**< Lower valid measurement bound [meas] */
+    temsys_real_t meas_max;                              /**< Upper valid measurement bound [meas] */
+    uint32_t stale_sample_limit;                         /**< Consecutive identical samples required to flag a fault */
+    temsys_real_t stale_sample_epsilon;                  /**< Equality tolerance for stale-sample comparison, non-negative */
+    bool auto_safe_on_fault;                             /**< Enter safe state on stale-sample or range faults */
 
-    /* Caller-allocated array of CTRL_IMC_BUFFER_SIZE(dim) elements.
-     * Required for ctrl_imc_init(); may be NULL in ctrl_imc_create(). */
+    /* Caller buffer of CTRL_IMC_BUFFER_SIZE(dim) temsys_real_t elements.
+     * Required for ctrl_imc_init. Optional in ctrl_imc_create. */
     temsys_real_t *memory_buffer;
 } ctrl_imc_config_t;
 
@@ -136,13 +135,13 @@ temsys_status_t ctrl_imc_set_measurement_limits(ctrl_imc_handle_t imc, temsys_re
 temsys_status_t ctrl_imc_set_stale_detection(ctrl_imc_handle_t imc, uint32_t sample_limit, temsys_real_t epsilon);
 
 /**
- * @brief Switch between automatic and manual modes for bumpless transfer.
+ * @brief Switch between automatic and manual operating modes.
  */
 temsys_status_t ctrl_imc_set_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t mode);
 temsys_status_t ctrl_imc_get_mode(ctrl_imc_handle_t imc, ctrl_imc_mode_t *out_mode);
 
 /**
- * @brief Preload output and error history so switching MANUAL -> AUTO is bumpless.
+ * @brief Preload output and error history for manual to automatic transfer.
  */
 temsys_status_t ctrl_imc_track_output(ctrl_imc_handle_t imc,
                                       const temsys_real_t *manual_outputs,
@@ -157,18 +156,22 @@ temsys_status_t ctrl_imc_clear_safe_state(ctrl_imc_handle_t imc);
 temsys_status_t ctrl_imc_clear_fault_flags(ctrl_imc_handle_t imc);
 
 temsys_status_t ctrl_imc_get_fault_flags(ctrl_imc_handle_t imc, temsys_fault_flags_t *out_flags);
+#if TEMSYS_ENABLE_DIAGNOSTICS
 temsys_status_t ctrl_imc_get_last_output(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value);
 temsys_status_t ctrl_imc_get_last_error(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_value);
 temsys_status_t ctrl_imc_get_gains(ctrl_imc_handle_t imc, size_t channel, temsys_real_t *out_k1, temsys_real_t *out_k2);
 temsys_status_t ctrl_imc_is_saturated(ctrl_imc_handle_t imc, size_t channel, bool *out_saturated);
+#endif
 
 /**
- * @brief Compute N-dimensional IMC control outputs for one sample.
+ * @brief Compute control outputs for one sample across all channels.
+ *
+ * Returns TEMSYS_ERR_NON_FINITE on non-finite input without mutating state.
  *
  * @param[in]  imc                 Controller handle.
- * @param[in]  references          Target setpoints (size dim).
- * @param[in]  measurements        Current process measurements (size dim).
- * @param[out] out_control_signals Computed control outputs (size dim).
+ * @param[in]  references          Target setpoints, size dim.
+ * @param[in]  measurements        Process measurements, size dim.
+ * @param[out] out_control_signals Computed control outputs, size dim.
  */
 temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
                               const temsys_real_t *references,
@@ -176,7 +179,7 @@ temsys_status_t ctrl_imc_process(ctrl_imc_handle_t imc,
                               temsys_real_t *out_control_signals);
 
 /**
- * @brief Single-channel variant of ctrl_imc_process() (requires dim == 1).
+ * @brief Single-channel variant of ctrl_imc_process. Requires dim == 1.
  */
 temsys_status_t ctrl_imc_process_scalar(ctrl_imc_handle_t imc,
                                      temsys_real_t reference,

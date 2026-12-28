@@ -8,10 +8,10 @@
 #include "att_madgwick.h"
 
 struct att_madgwick_t {
-    float sample_period_s;
-    float beta;
+    temsys_real_t sample_period_s;
+    temsys_real_t beta;
     att_madgwick_axis_remap_t remap;
-    att_madgwick_quaternion_t q;
+    att_quat_t q;
     temsys_fault_flags_t fault_flags;
     bool is_initialized;
     bool owns_struct;

@@ -1,6 +1,6 @@
 /**
  * @file sim_schedule.h
- * @brief Time-window scheduler for simulation events (disturbances, noise, faults).
+ * @brief Time-window scheduler for simulation events.
  */
 
 #pragma once
@@ -19,9 +19,9 @@ typedef enum {
 
 typedef struct {
     sim_schedule_mode_t mode;
-    temsys_real_t start_s;      /**< Activation start time [s] (>= 0) */
-    temsys_real_t duration_s;   /**< Active window [s] (<= 0 means unbounded for ALWAYS/ONCE) */
-    temsys_real_t period_s;     /**< Repetition period [s] (> 0 for PERIODIC) */
+    temsys_real_t start_s;      /**< Activation start time [s], non-negative */
+    temsys_real_t duration_s;   /**< Active window [s]. Values <= 0 are unbounded for ALWAYS and ONCE */
+    temsys_real_t period_s;     /**< Repetition period [s] for PERIODIC mode, greater than 0 */
 } sim_schedule_t;
 
 /**

@@ -1,6 +1,6 @@
 /**
  * @file sim_metrics.c
- * @brief Online control and DSP performance evaluator implementation.
+ * @brief Control and signal-processing metrics evaluator implementation.
  */
 
 #include "sim_metrics.h"

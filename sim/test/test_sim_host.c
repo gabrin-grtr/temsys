@@ -10,9 +10,22 @@
 #include "sim_plant.h"
 #include "sim_sensor.h"
 #include "sim_metrics.h"
+#include "sim_rls.h"
 #include "ctrl_pid.h"
 #include "ctrl_imc.h"
-#include "filter_lpf.h"
+#include "ctrl_dtc.h"
+#include "ctrl_ramp.h"
+#include "ctrl_leadlag.h"
+#include "ctrl_onoff.h"
+#include "flt_biquad.h"
+#include "flt_complementary.h"
+#include "flt_diff.h"
+#include "flt_lpf.h"
+#include "flt_median.h"
+#include "flt_notch.h"
+#include "obs_kalman.h"
+#include "att_mahony.h"
+#include "sig_spectral.h"
 
 static void test_schedule_modes(void)
 {
@@ -163,8 +176,10 @@ static void test_sil_closed_loop_pid_and_imc(void)
     sim_sensor_storage_t sensor_mem;
     sim_sensor_handle_t sensor = NULL;
     sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(dt, 1u);
+#if TEMSYS_ENABLE_SAFETY_CHECKS
     sensor_cfg.enable_non_finite = true;
     sensor_cfg.non_finite_schedule = (sim_schedule_t){ .mode = SIM_SCHEDULE_ONCE, .start_s = 1.495f, .duration_s = 0.01f };
+#endif
 
     /* IMC controller matching plant parameters */
     ctrl_imc_storage_t imc_mem;
@@ -190,12 +205,16 @@ static void test_sil_closed_loop_pid_and_imc(void)
         assert(sim_sensor_apply(sensor, y_clean, &y_meas) == TEMSYS_OK);
 
         const temsys_status_t st = ctrl_imc_process_scalar(imc, 4.0f, y_meas, &u);
+#if TEMSYS_ENABLE_SAFETY_CHECKS
         if (k == 150u) {
             assert(st == TEMSYS_ERR_NON_FINITE);
             assert(TEMSYS_FABS(u) < (temsys_real_t)1e-6);
         } else {
             assert(st == TEMSYS_OK);
         }
+#else
+        assert(st == TEMSYS_OK);
+#endif
 
         assert(sim_plant_step(plant, u, &y_clean) == TEMSYS_OK);
         assert(sim_metrics_update(metrics, 4.0f, y_clean, y_meas, y_clean, u) == TEMSYS_OK);
@@ -211,7 +230,7 @@ static void test_sil_closed_loop_pid_and_imc(void)
            (double)report.iae, (double)report.steady_state_error, (double)report.control_tv);
 }
 
-static void test_sil_filter_lpf_snr_gain(void)
+static void test_sil_flt_lpf_snr_gain(void)
 {
     const temsys_real_t dt = 0.005f;
     const sim_signal_config_t sig = SIM_SIGNAL_DEFAULT_SINE(dt, 1.0f, 1.0f);
@@ -221,17 +240,17 @@ static void test_sil_filter_lpf_snr_gain(void)
     sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(dt, 123u);
     sensor_cfg.noise_std = 0.25f;
 
-    filter_lpf_storage_t lpf_mem;
-    temsys_real_t lpf_buf[FILTER_LPF_BUFFER_SIZE(1)];
-    filter_lpf_handle_t lpf = NULL;
-    filter_lpf_config_t lpf_cfg = FILTER_LPF_CONFIG_CUTOFF(1u, 5.0f, dt, lpf_buf);
+    flt_lpf_storage_t lpf_mem;
+    temsys_real_t lpf_buf[FLT_LPF_BUFFER_SIZE(1)];
+    flt_lpf_handle_t lpf = NULL;
+    flt_lpf_config_t lpf_cfg = FLT_LPF_CONFIG_CUTOFF(1u, 5.0f, dt, lpf_buf);
 
     sim_metrics_storage_t metrics_mem;
     sim_metrics_handle_t metrics = NULL;
     sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(dt, 0.0f);
 
     assert(sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor) == TEMSYS_OK);
-    assert(filter_lpf_init(&lpf_mem, &lpf_cfg, &lpf) == TEMSYS_OK);
+    assert(flt_lpf_init(&lpf_mem, &lpf_cfg, &lpf) == TEMSYS_OK);
     assert(sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics) == TEMSYS_OK);
 
     for (size_t k = 0u; k < 400u; ++k) {
@@ -240,7 +259,7 @@ static void test_sil_filter_lpf_snr_gain(void)
         temsys_real_t y_filt = 0.0f;
 
         assert(sim_sensor_apply(sensor, y_clean, &y_meas) == TEMSYS_OK);
-        assert(filter_lpf_process_scalar(lpf, y_meas, &y_filt) == TEMSYS_OK);
+        assert(flt_lpf_process_scalar(lpf, y_meas, &y_filt) == TEMSYS_OK);
         assert(sim_metrics_update(metrics, y_clean, y_clean, y_meas, y_filt, 0.0f) == TEMSYS_OK);
     }
 
@@ -248,9 +267,385 @@ static void test_sil_filter_lpf_snr_gain(void)
     assert(sim_metrics_get_report(metrics, &report) == TEMSYS_OK);
     assert(report.snr_gain_db > (temsys_real_t)3.0);
 
-    printf("[PASS] test_sil_filter_lpf_snr_gain (RMSE=%.4f, SNR_gain=%.2f dB)\n",
+    printf("[PASS] test_sil_flt_lpf_snr_gain (RMSE=%.4f, SNR_gain=%.2f dB)\n",
            (double)report.rmse, (double)report.snr_gain_db);
 }
+
+static void test_sim_rls_identification(void)
+{
+    const temsys_real_t dt = 0.02f;
+    const temsys_real_t kp = 2.0f;
+    const temsys_real_t tau = 0.25f;
+    const temsys_real_t a_true = TEMSYS_EXP(-dt / tau);
+    const temsys_real_t b_true = kp * ((temsys_real_t)1.0 - a_true);
+
+    sim_plant_storage_t plant_mem;
+    sim_plant_handle_t plant = NULL;
+    sim_plant_config_t plant_cfg = SIM_PLANT_DEFAULT_FOPDT(dt, kp, tau, 0u, NULL);
+    assert(sim_plant_init(&plant_mem, &plant_cfg, &plant) == TEMSYS_OK);
+
+    sim_rls_t rls;
+    assert(sim_rls_init(&rls, 2u, 0.99f, 100.0f) == TEMSYS_OK);
+
+    temsys_real_t y_prev = 0.0f;
+    for (size_t k = 0u; k < 150u; ++k) {
+        const temsys_real_t u = ((k % 20u) < 10u) ? 1.5f : -0.5f;
+        temsys_real_t y = 0.0f;
+        assert(sim_plant_step(plant, u, &y) == TEMSYS_OK);
+        const temsys_real_t phi[2] = { y_prev, u };
+        assert(sim_rls_update(&rls, phi, y) == TEMSYS_OK);
+        y_prev = y;
+    }
+
+    temsys_real_t theta[2] = { 0 };
+    assert(sim_rls_get_params(&rls, theta) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(theta[0] - a_true) < 1e-2f);
+    assert((float)TEMSYS_FABS(theta[1] - b_true) < 1e-2f);
+    printf("[PASS] test_sim_rls_identification (a=%.4f vs %.4f, b=%.4f vs %.4f)\n",
+           (double)theta[0], (double)a_true, (double)theta[1], (double)b_true);
+}
+
+static void test_sil_median_and_kalman_against_outliers(void)
+{
+    const temsys_real_t dt = 0.02f;
+    sim_sensor_storage_t sens_mem;
+    sim_sensor_handle_t sens = NULL;
+    sim_sensor_config_t sens_cfg = SIM_SENSOR_DEFAULT(dt, 77u);
+    sens_cfg.noise_std = 0.05f;
+    sens_cfg.outlier_prob = 0.08f;
+    sens_cfg.outlier_magnitude = 12.0f;
+    assert(sim_sensor_init(&sens_mem, &sens_cfg, &sens) == TEMSYS_OK);
+
+    flt_median_storage_t med_mem;
+    temsys_real_t med_buf[FLT_MEDIAN_BUFFER_SIZE(1, 5)];
+    flt_median_handle_t med = NULL;
+    const flt_median_config_t med_cfg = { .dim = 1u, .window_size = 5u, .memory_buffer = med_buf };
+    assert(flt_median_init(&med_mem, &med_cfg, &med) == TEMSYS_OK);
+
+    obs_kalman_storage_t kf_mem;
+    obs_kalman_handle_t kf = NULL;
+    const obs_kalman_config_t kf_cfg = {
+        .model = OBS_KALMAN_MODEL_CV, .process_noise = 0.1f, .initial_cov = 5.0f, .gate_sigma = 4.0f
+    };
+    assert(obs_kalman_init(&kf_mem, &kf_cfg, &kf) == TEMSYS_OK);
+
+    temsys_real_t truth = 0.0f;
+    for (size_t k = 1u; k <= 150u; ++k) {
+        truth = (temsys_real_t)1.2 * ((temsys_real_t)k * dt);
+        temsys_real_t y_noisy = 0.0f;
+        temsys_real_t y_med = 0.0f;
+        assert(sim_sensor_apply(sens, truth, &y_noisy) == TEMSYS_OK);
+        assert(flt_median_process_scalar(med, y_noisy, &y_med) == TEMSYS_OK);
+        assert(obs_kalman_predict(kf, dt) == TEMSYS_OK);
+        (void)obs_kalman_update(kf, y_med, 0.02f);
+    }
+
+    temsys_real_t x_est[2] = { 0 };
+    assert(obs_kalman_get_state(kf, x_est) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(x_est[0] - truth) < 0.25f);
+    assert((float)TEMSYS_FABS(x_est[1] - 1.2f) < 0.35f);
+    printf("[PASS] test_sil_median_and_kalman_against_outliers (pos=%.3f vs %.3f, vel=%.3f)\n",
+           (double)x_est[0], (double)truth, (double)x_est[1]);
+}
+
+static void test_sil_ramp_pid_dtc_and_imc_so(void)
+{
+    const temsys_real_t dt = 0.02f;
+    enum { DELAY = 10 };
+
+    /* 1. Ramp + PID + DTC on delayed 1st-order plant with load disturbance. */
+    sim_plant_storage_t p_mem;
+    temsys_real_t p_delay_buf[DELAY];
+    sim_plant_handle_t plant = NULL;
+    sim_plant_config_t p_cfg = SIM_PLANT_DEFAULT_FOPDT(dt, 1.5f, 0.3f, DELAY, p_delay_buf);
+    p_cfg.disturbance = -0.3f;
+    p_cfg.disturbance_schedule.mode = SIM_SCHEDULE_ONCE;
+    p_cfg.disturbance_schedule.start_s = 3.0f;
+    p_cfg.disturbance_schedule.duration_s = 1.0f;
+    assert(sim_plant_init(&p_mem, &p_cfg, &plant) == TEMSYS_OK);
+
+    ctrl_ramp_storage_t r_mem;
+    temsys_real_t r_buf[CTRL_RAMP_BUFFER_SIZE(1)];
+    ctrl_ramp_handle_t ramp = NULL;
+    const ctrl_ramp_config_t r_cfg = {
+        .dim = 1u, .sample_period_s = dt, .max_rise_rate_per_s = 3.0f, .memory_buffer = r_buf
+    };
+    assert(ctrl_ramp_init(&r_mem, &r_cfg, &ramp) == TEMSYS_OK);
+
+    ctrl_pid_storage_t pid_mem;
+    temsys_real_t pid_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_handle_t pid = NULL;
+    ctrl_pid_config_t pid_cfg = CTRL_PID_CONFIG_DEFAULT(1u, dt, 1.5f, 4.0f, 0.0f, pid_buf);
+    pid_cfg.out_min = -10.0f;
+    pid_cfg.out_max = 10.0f;
+    assert(ctrl_pid_init(&pid_mem, &pid_cfg, &pid) == TEMSYS_OK);
+
+    ctrl_dtc_storage_t dtc_mem;
+    temsys_real_t dtc_buf[CTRL_DTC_BUFFER_SIZE(DELAY)];
+    ctrl_dtc_handle_t dtc = NULL;
+    const ctrl_dtc_config_t dtc_cfg = {
+        .model = CTRL_DTC_MODEL_FIRST_ORDER,
+        .sample_period_s = dt,
+        .plant_gain = 1.5f,
+        .plant_time_constant_s = 0.3f,
+        .delay_steps = DELAY,
+        .mismatch_filter_tau_s = 0.05f,
+        .delay_buffer = dtc_buf
+    };
+    assert(ctrl_dtc_init(&dtc_mem, &dtc_cfg, &dtc) == TEMSYS_OK);
+
+    temsys_real_t y = 0.0f;
+    for (size_t k = 0u; k < 300u; ++k) {
+        temsys_real_t sp_ramped = 0.0f;
+        temsys_real_t y_comp = 0.0f;
+        temsys_real_t u = 0.0f;
+        assert(ctrl_ramp_process_scalar(ramp, 3.0f, &sp_ramped) == TEMSYS_OK);
+        assert(ctrl_dtc_compensate(dtc, y, &y_comp) == TEMSYS_OK);
+        assert(ctrl_pid_process_scalar(pid, sp_ramped, y_comp, 0.0f, NULL, &u) == TEMSYS_OK);
+        assert(ctrl_dtc_update_control(dtc, u) == TEMSYS_OK);
+        assert(sim_plant_step(plant, u, &y) == TEMSYS_OK);
+    }
+    assert((float)TEMSYS_FABS(y - 3.0f) < 0.08f);
+
+    /* 2. IMC (SO) + DTC on delayed 2nd-order plant with slight gain mismatch. */
+    sim_plant_storage_t p2_mem;
+    temsys_real_t p2_delay_buf[8];
+    sim_plant_handle_t plant2 = NULL;
+    sim_plant_config_t p2_cfg = SIM_PLANT_DEFAULT_SOPDT(dt, 1.05f, 4.0f, 0.7f);
+    p2_cfg.delay_samples = 8u;
+    p2_cfg.delay_buffer = p2_delay_buf;
+    assert(sim_plant_init(&p2_mem, &p2_cfg, &plant2) == TEMSYS_OK);
+
+    ctrl_imc_storage_t imc_mem;
+    temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
+    ctrl_imc_handle_t imc = NULL;
+    const ctrl_imc_config_t imc_cfg = {
+        .dim = 1u, .order = CTRL_IMC_ORDER_SECOND, .sample_period_s = dt,
+        .plant_gain = 1.0f, .plant_natural_freq_rad_s = 4.0f, .plant_damping_ratio = 0.7f,
+        .control_time_constant_s = 0.25f, .out_min = -20.0f, .out_max = 20.0f, .memory_buffer = imc_buf
+    };
+    assert(ctrl_imc_init(&imc_mem, &imc_cfg, &imc) == TEMSYS_OK);
+
+    ctrl_dtc_storage_t dtc2_mem;
+    temsys_real_t dtc2_buf[CTRL_DTC_BUFFER_SIZE(8)];
+    ctrl_dtc_handle_t dtc2 = NULL;
+    const ctrl_dtc_config_t dtc2_cfg = {
+        .model = CTRL_DTC_MODEL_SECOND_ORDER,
+        .sample_period_s = dt,
+        .plant_gain = 1.0f,
+        .plant_natural_freq_rad_s = 4.0f,
+        .plant_damping_ratio = 0.7f,
+        .delay_steps = 8u,
+        .mismatch_filter_tau_s = 0.1f,
+        .delay_buffer = dtc2_buf
+    };
+    assert(ctrl_dtc_init(&dtc2_mem, &dtc2_cfg, &dtc2) == TEMSYS_OK);
+
+    temsys_real_t y2 = 0.0f;
+    for (size_t k = 0u; k < 300u; ++k) {
+        temsys_real_t y_comp = 0.0f;
+        temsys_real_t u = 0.0f;
+        assert(ctrl_dtc_compensate(dtc2, y2, &y_comp) == TEMSYS_OK);
+        assert(ctrl_imc_process_scalar(imc, 2.0f, y_comp, &u) == TEMSYS_OK);
+        assert(ctrl_dtc_update_control(dtc2, u) == TEMSYS_OK);
+        assert(sim_plant_step(plant2, u, &y2) == TEMSYS_OK);
+    }
+    assert((float)TEMSYS_FABS(y2 - 2.0f) < 0.08f);
+
+    /* 3. sig_spectral detecting a sine wave generated by sim_signal. */
+    enum { FFT_N = 64 };
+    const temsys_real_t fs = 320.0f;
+    const sim_signal_config_t tone = SIM_SIGNAL_DEFAULT_SINE((temsys_real_t)1.0 / fs, 1.0f, 40.0f);
+    temsys_real_t samples[FFT_N];
+    temsys_real_t work[SIG_SPECTRAL_RFFT_BUFFER_SIZE(FFT_N)];
+    temsys_real_t mag[FFT_N / 2 + 1];
+    sig_spectral_goertzel_t goertzel;
+    assert(sig_spectral_goertzel_init(&goertzel, 40.0f, fs, FFT_N) == TEMSYS_OK);
+
+    bool g_ready = false;
+    for (size_t k = 0u; k < FFT_N; ++k) {
+        samples[k] = sim_signal_sample(&tone, k);
+        assert(sig_spectral_goertzel_push(&goertzel, samples[k], &g_ready) == TEMSYS_OK);
+    }
+    assert(g_ready == true);
+    temsys_real_t g_mag = 0.0f;
+    assert(sig_spectral_goertzel_get_magnitude(&goertzel, &g_mag) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(g_mag - 1.0f) < 0.05f);
+
+    sig_spectral_rfft_t rfft;
+    assert(sig_spectral_rfft_init(&rfft, FFT_N, false, work) == TEMSYS_OK);
+    assert(sig_spectral_rfft_compute(&rfft, samples, mag) == TEMSYS_OK);
+    temsys_real_t peak_hz = 0.0f;
+    assert(sig_spectral_rfft_peak_freq(mag, FFT_N, fs, NULL, &peak_hz, NULL) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(peak_hz - 40.0f) < 1e-3f);
+
+    printf("[PASS] test_sil_ramp_pid_dtc_and_imc_so (y_pid=%.3f, y_imc2=%.3f, peak=%.1f Hz)\n",
+           (double)y, (double)y2, (double)peak_hz);
+}
+
+static void test_sil_combined_fault_stress(void)
+{
+    const temsys_real_t dt = (temsys_real_t)0.02;
+    sim_plant_storage_t p_st;
+    sim_plant_handle_t plant = NULL;
+    sim_plant_config_t p_cfg = SIM_PLANT_DEFAULT_FOPDT(dt, 1.0f, 0.5f, 0u, NULL);
+    assert(sim_plant_init(&p_st, &p_cfg, &plant) == TEMSYS_OK);
+
+    sim_sensor_storage_t s_st;
+    sim_sensor_handle_t sensor = NULL;
+    sim_sensor_config_t s_cfg = SIM_SENSOR_DEFAULT(dt, 42u);
+    s_cfg.noise_std = (temsys_real_t)0.05;
+    s_cfg.outlier_prob = (temsys_real_t)0.05;
+    s_cfg.outlier_magnitude = (temsys_real_t)25.0;
+    s_cfg.dropout_prob = (temsys_real_t)0.05;
+    assert(sim_sensor_init(&s_st, &s_cfg, &sensor) == TEMSYS_OK);
+
+    flt_median_storage_t m_st;
+    temsys_real_t m_buf[FLT_MEDIAN_BUFFER_SIZE(1, 5)];
+    flt_median_handle_t med = NULL;
+    flt_median_config_t m_cfg = { .dim = 1u, .window_size = 5u, .memory_buffer = m_buf };
+    assert(flt_median_init(&m_st, &m_cfg, &med) == TEMSYS_OK);
+
+    obs_kalman_storage_t k_st;
+    obs_kalman_handle_t kal = NULL;
+    obs_kalman_config_t k_cfg = {
+        .model = OBS_KALMAN_MODEL_CV,
+        .process_noise = (temsys_real_t)0.2,
+        .initial_cov = (temsys_real_t)1.0,
+        .gate_sigma = (temsys_real_t)4.0
+    };
+    assert(obs_kalman_init(&k_st, &k_cfg, &kal) == TEMSYS_OK);
+
+    ctrl_pid_storage_t c_st;
+    temsys_real_t c_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_handle_t pid = NULL;
+    ctrl_pid_config_t c_cfg = CTRL_PID_CONFIG_DEFAULT(1u, dt, 2.0f, 1.5f, 0.05f, c_buf);
+    c_cfg.out_min = (temsys_real_t)-10.0;
+    c_cfg.out_max = (temsys_real_t)10.0;
+    c_cfg.meas_min = (temsys_real_t)-50.0;
+    c_cfg.meas_max = (temsys_real_t)50.0;
+    c_cfg.stale_sample_limit = 5u;
+    c_cfg.stale_sample_epsilon = (temsys_real_t)1e-6;
+    assert(ctrl_pid_init(&c_st, &c_cfg, &pid) == TEMSYS_OK);
+
+    temsys_real_t y = (temsys_real_t)0.0;
+    temsys_real_t u = (temsys_real_t)0.0;
+    int nan_rejected = 0;
+
+    for (int k = 0; k < 250; ++k) {
+        assert(sim_plant_step(plant, u, &y) == TEMSYS_OK);
+        temsys_real_t y_meas = (temsys_real_t)0.0;
+        assert(sim_sensor_apply(sensor, y, &y_meas) == TEMSYS_OK);
+
+        if (k == 100) {
+            y_meas = (temsys_real_t)NAN;
+            temsys_real_t tmp = (temsys_real_t)0.0;
+            if (flt_median_process_scalar(med, y_meas, &tmp) == TEMSYS_ERR_NON_FINITE) {
+                ++nan_rejected;
+            }
+            continue;
+        }
+
+        temsys_real_t y_med = (temsys_real_t)0.0;
+        assert(flt_median_process_scalar(med, y_meas, &y_med) == TEMSYS_OK);
+        assert(obs_kalman_predict(kal, dt) == TEMSYS_OK);
+        temsys_status_t kst = obs_kalman_update(kal, y_med, (temsys_real_t)0.05);
+        assert(kst == TEMSYS_OK || kst == TEMSYS_ERR_FAULT_ACTIVE);
+
+        temsys_real_t state[2] = { 0 };
+        assert(obs_kalman_get_state(kal, state) == TEMSYS_OK);
+        assert(TEMSYS_ISFINITE(state[0]));
+
+        temsys_status_t cst = ctrl_pid_process_scalar(pid, (temsys_real_t)5.0, state[0], (temsys_real_t)0.0, NULL, &u);
+        assert(cst == TEMSYS_OK || cst == TEMSYS_ERR_FAULT_ACTIVE);
+        assert(TEMSYS_ISFINITE(u));
+        assert(u >= (temsys_real_t)-10.0 && u <= (temsys_real_t)10.0);
+    }
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    assert(nan_rejected == 1);
+#else
+    (void)nan_rejected;
+#endif
+    assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
+    assert(obs_kalman_deinit(kal) == TEMSYS_OK);
+    assert(flt_median_deinit(med) == TEMSYS_OK);
+    printf("[PASS] test_sil_combined_fault_stress (final_y=%.3f, final_u=%.3f)\n", (double)y, (double)u);
+}
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+static void test_dynamic_create_destroy_parity(void)
+{
+    att_mahony_handle_t mah = NULL;
+    att_mahony_config_t mah_cfg = { .sample_period_s = (temsys_real_t)0.01, .kp = (temsys_real_t)1.0 };
+    assert(att_mahony_create(&mah_cfg, &mah) == TEMSYS_OK);
+    assert(att_mahony_destroy(mah) == TEMSYS_OK);
+
+    obs_kalman_handle_t kal = NULL;
+    obs_kalman_config_t kal_cfg = { .model = OBS_KALMAN_MODEL_CV, .process_noise = (temsys_real_t)0.1 };
+    assert(obs_kalman_create(&kal_cfg, &kal) == TEMSYS_OK);
+    assert(obs_kalman_destroy(kal) == TEMSYS_OK);
+
+    ctrl_dtc_handle_t dtc = NULL;
+    ctrl_dtc_config_t dtc_cfg = {
+        .model = CTRL_DTC_MODEL_FIRST_ORDER,
+        .sample_period_s = (temsys_real_t)0.1,
+        .plant_gain = (temsys_real_t)1.0,
+        .plant_time_constant_s = (temsys_real_t)1.0,
+        .delay_steps = 4u
+    };
+    assert(ctrl_dtc_create(&dtc_cfg, &dtc) == TEMSYS_OK);
+    assert(ctrl_dtc_destroy(dtc) == TEMSYS_OK);
+
+    ctrl_leadlag_handle_t ll = NULL;
+    ctrl_leadlag_config_t ll_cfg = { .dim = 1u, .sample_period_s = (temsys_real_t)0.01, .gain = (temsys_real_t)1.0 };
+    assert(ctrl_leadlag_create(&ll_cfg, &ll) == TEMSYS_OK);
+    assert(ctrl_leadlag_destroy(ll) == TEMSYS_OK);
+
+    ctrl_onoff_handle_t oo = NULL;
+    ctrl_onoff_config_t oo_cfg = { .dim = 1u, .sample_period_s = (temsys_real_t)0.1, .hysteresis = (temsys_real_t)1.0 };
+    assert(ctrl_onoff_create(&oo_cfg, &oo) == TEMSYS_OK);
+    assert(ctrl_onoff_destroy(oo) == TEMSYS_OK);
+
+    ctrl_ramp_handle_t rm = NULL;
+    ctrl_ramp_config_t rm_cfg = { .dim = 1u, .sample_period_s = (temsys_real_t)0.1, .max_rise_rate_per_s = (temsys_real_t)1.0 };
+    assert(ctrl_ramp_create(&rm_cfg, &rm) == TEMSYS_OK);
+    assert(ctrl_ramp_destroy(rm) == TEMSYS_OK);
+
+    const flt_biquad_section_t sec = { .b0 = (temsys_real_t)1.0 };
+    flt_biquad_handle_t bq = NULL;
+    flt_biquad_config_t bq_cfg = { .dim = 1u, .num_sections = 1u, .sections = &sec };
+    assert(flt_biquad_create(&bq_cfg, &bq) == TEMSYS_OK);
+    assert(flt_biquad_destroy(bq) == TEMSYS_OK);
+
+    flt_complementary_handle_t cp = NULL;
+    flt_complementary_config_t cp_cfg = { .dim = 1u, .mode = FLT_COMPLEMENTARY_MODE_DIRECT, .alpha = (temsys_real_t)0.9 };
+    assert(flt_complementary_create(&cp_cfg, &cp) == TEMSYS_OK);
+    assert(flt_complementary_destroy(cp) == TEMSYS_OK);
+
+    flt_diff_handle_t df = NULL;
+    flt_diff_config_t df_cfg = { .dim = 1u, .sample_period_s = (temsys_real_t)0.01 };
+    assert(flt_diff_create(&df_cfg, &df) == TEMSYS_OK);
+    assert(flt_diff_destroy(df) == TEMSYS_OK);
+
+    flt_median_handle_t md = NULL;
+    flt_median_config_t md_cfg = { .dim = 1u, .window_size = 3u };
+    assert(flt_median_create(&md_cfg, &md) == TEMSYS_OK);
+    assert(flt_median_destroy(md) == TEMSYS_OK);
+
+    flt_notch_handle_t nt = NULL;
+    flt_notch_config_t nt_cfg = {
+        .dim = 1u,
+        .sample_rate_hz = (temsys_real_t)1000.0,
+        .center_freq_hz = (temsys_real_t)60.0,
+        .q_factor = (temsys_real_t)5.0
+    };
+    assert(flt_notch_create(&nt_cfg, &nt) == TEMSYS_OK);
+    assert(flt_notch_destroy(nt) == TEMSYS_OK);
+
+    printf("[PASS] test_dynamic_create_destroy_parity (11/11 modules)\n");
+}
+#endif
 
 int main(void)
 {
@@ -260,7 +655,14 @@ int main(void)
     test_plant_models_and_delay();
     test_sensor_noise_quantization_and_faults();
     test_sil_closed_loop_pid_and_imc();
-    test_sil_filter_lpf_snr_gain();
+    test_sil_flt_lpf_snr_gain();
+    test_sim_rls_identification();
+    test_sil_median_and_kalman_against_outliers();
+    test_sil_ramp_pid_dtc_and_imc_so();
+    test_sil_combined_fault_stress();
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+    test_dynamic_create_destroy_parity();
+#endif
     printf("--- All sim host tests passed successfully! ---\n");
     return 0;
 }

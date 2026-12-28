@@ -20,4 +20,16 @@ else()
     target_compile_definitions(temsys_core INTERFACE TEMSYS_USE_DOUBLE=0)
 endif()
 
+if(DEFINED TEMSYS_ENABLE_SAFETY_CHECKS AND NOT TEMSYS_ENABLE_SAFETY_CHECKS)
+    target_compile_definitions(temsys_core INTERFACE TEMSYS_ENABLE_SAFETY_CHECKS=0)
+else()
+    target_compile_definitions(temsys_core INTERFACE TEMSYS_ENABLE_SAFETY_CHECKS=1)
+endif()
+
+if(DEFINED TEMSYS_ENABLE_DIAGNOSTICS AND NOT TEMSYS_ENABLE_DIAGNOSTICS)
+    target_compile_definitions(temsys_core INTERFACE TEMSYS_ENABLE_DIAGNOSTICS=0)
+else()
+    target_compile_definitions(temsys_core INTERFACE TEMSYS_ENABLE_DIAGNOSTICS=1)
+endif()
+
 target_link_libraries(temsys_core INTERFACE m)

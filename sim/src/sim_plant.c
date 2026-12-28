@@ -1,6 +1,6 @@
 /**
  * @file sim_plant.c
- * @brief Modular dynamic plant simulator implementation.
+ * @brief Dynamic plant simulator implementation.
  */
 
 #include "sim_plant.h"

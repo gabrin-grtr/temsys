@@ -1,7 +1,0 @@
-version: "0.4.0"
-description: "N-dimensional exponential moving average (EMA) filter in C."
-license: "Apache-2.0"
-maintainers:
-  - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"
-dependencies:
-  idf: ">=4.4"

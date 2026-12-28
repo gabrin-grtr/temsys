@@ -11,28 +11,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (Static + Simulation + Strict Warnings + Sanitizers)
+      - name: Configure (Static + Float + Simulation + Strict Warnings + Sanitizers)
         run: >
           cmake -S . -B build-static
           -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF
+          -DTEMSYS_USE_DOUBLE=OFF
           -DTEMSYS_BUILD_SIM=ON
           -DTEMSYS_STRICT_WARNINGS=ON
           -DTEMSYS_ENABLE_SANITIZERS=ON
       - name: Build
-        run: cmake --build build-static
+        run: cmake --build build-static -j
       - name: Test
         run: ctest --test-dir build-static --output-on-failure
 
-  host-hybrid-dynamic:
+  host-dynamic-double-sanitizers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (Dynamic + Strict Warnings)
+      - name: Configure (Dynamic + Double + Simulation + Strict Warnings + Sanitizers)
         run: >
           cmake -S . -B build-dynamic
           -DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON
+          -DTEMSYS_USE_DOUBLE=ON
+          -DTEMSYS_BUILD_SIM=ON
           -DTEMSYS_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_SANITIZERS=ON
       - name: Build
-        run: cmake --build build-dynamic
+        run: cmake --build build-dynamic -j
       - name: Test
         run: ctest --test-dir build-dynamic --output-on-failure
+
+  host-stripped-lto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (Stripped + LTO + Strict Warnings)
+        run: >
+          cmake -S . -B build-min
+          -DTEMSYS_BUILD_SIM=OFF
+          -DTEMSYS_ENABLE_SANITIZERS=OFF
+          -DTEMSYS_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_SAFETY_CHECKS=OFF
+          -DTEMSYS_ENABLE_DIAGNOSTICS=OFF
+          -DTEMSYS_ENABLE_LTO=ON
+          -DBUILD_TESTING=OFF
+      - name: Build
+        run: cmake --build build-min -j
+
+  docs-doxygen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Doxygen
+        run: sudo apt-get update && sudo apt-get install -y doxygen
+      - name: Generate API Documentation
+        run: doxygen Doxyfile

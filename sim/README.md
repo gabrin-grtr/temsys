@@ -1,81 +1,46 @@
-# Simulation & SIL Evaluation Module
+# `sim`
 
-Host-only simulation engine for validating controllers, filters, and observers in closed loop without external runtime dependencies.
+## Summary
 
-Use `sim` during development and automated testing to model physical plants, inject scheduled load disturbances or sensor faults, and compute quantitative control and DSP metrics. It is compiled only when `TEMSYS_BUILD_SIM=ON` and is never included in production firmware builds.
+Host-only simulation suite for closed-loop validation, fault injection, metrics evaluation, and external host bridging.
 
-## Architecture
+## Storage
 
-```text
-[ sim_signal ] ─► [ ctrl_* ] ─► [ sim_plant ] ─► [ sim_sensor ] ─► [ filter_* / ctrl_* ]
-                                      │                  │
-                                      └──────► [ sim_metrics / CSV ] ◄──────┘
-```
+Each simulator component uses its own storage struct (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) and caller buffers for transport delays or IIR state.
 
-* **`sim_schedule.h`:** unified time-window scheduler (`ALWAYS`, `ONCE`, `PERIODIC`) shared across disturbances, noise bursts, outliers, dropouts, and `NaN` injection.
-* **`sim_signal`:** deterministic reference and excitation waveforms (`STEP`, `RAMP`, `SINE`, `CHIRP`).
-* **`sim_plant`:** first-order (exact ZOH), second-order (RK4), integrator, and general discrete IIR ($B(z)/A(z)$) plants with optional transport delay, actuator clamping, deadzone, and scheduled load disturbance.
-* **`sim_sensor`:** deterministic `xorshift32` PRNG, Gaussian white noise (Box-Muller), bias and linear drift, uniform quantization (`quantization_step`), outliers, frozen-sample dropouts, and `NaN` injection.
-* **`sim_metrics`:** constant-memory online evaluator for IAE, ITAE, peak overshoot, settling time, steady-state error, control total variation (TV), RMSE, and SNR gain, plus optional CSV export.
+## Parameters
 
-## Specifications
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
 
-| Property | Details |
-| :--- | :--- |
-| Headers | `include/sim_schedule.h`, `include/sim_signal.h`, `include/sim_plant.h`, `include/sim_sensor.h`, `include/sim_metrics.h` |
-| Standard | C99 (`core/include/temsys_types.h`) |
-| Numeric type | `temsys_real_t` (`float` by default, `double` if `TEMSYS_USE_DOUBLE=ON`) |
-| Memory model | Static caller-owned storage (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) |
+| Component | Key Fields | Unit |
+| :--- | :--- | :--- |
+| `sim_plant` | `sample_period_s`, `tau_s` | s |
+| `sim_plant` | `natural_freq_rad_s` | rad/s |
+| `sim_plant` | `gain`, `damping_ratio` | meas/ctrl, dimensionless |
+| `sim_plant` | `u_min`, `u_max`, `deadzone` | ctrl |
+| `sim_plant` | `delay_samples` | samples |
+| `sim_sensor` | `sample_period_s`, `drift_per_s` | s, meas/s |
+| `sim_sensor` | `bias`, `noise_std`, `quantization_step`, `outlier_magnitude` | meas |
+| `sim_signal` | `sample_period_s`, `start_s`, `duration_s` | s |
+| `sim_signal` | `freq_hz`, `end_freq_hz`, `phase_rad` | Hz, Hz, rad |
+| `sim_signal` | `amplitude`, `offset` | sig (ramp slope: sig/s) |
+| `sim_rls` | `forgetting_factor`, `initial_cov` | dimensionless, meas² |
 
-## Quick Start
+## Constraints
 
-```c
-#include "sim_plant.h"
-#include "sim_sensor.h"
-#include "sim_metrics.h"
-#include "ctrl_imc.h"
+* Targets host environments only and is excluded from ESP-IDF builds.
+* Built only when `TEMSYS_BUILD_SIM` is `ON`.
 
-static sim_plant_storage_t plant_mem;
-static sim_sensor_storage_t sensor_mem;
-static sim_metrics_storage_t metrics_mem;
-static ctrl_imc_storage_t imc_mem;
-static temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
+## Core Functions
 
-sim_plant_config_t plant_cfg = SIM_PLANT_DEFAULT_FOPDT(0.01f, 2.0f, 0.5f, 0u, NULL);
-sim_sensor_config_t sensor_cfg = SIM_SENSOR_DEFAULT(0.01f, 42u);
-sensor_cfg.noise_std = 0.02f;
+* Scheduler: `sim_schedule_active`
+* Signals: `sim_signal_sample`
+* Plant: `sim_plant_init`, `sim_plant_reset`, `sim_plant_set_disturbance`, `sim_plant_step`, `sim_plant_get_output`
+* Sensor: `sim_sensor_init`, `sim_sensor_reset`, `sim_sensor_apply`
+* Metrics: `sim_metrics_init`, `sim_metrics_reset`, `sim_metrics_update`, `sim_metrics_get_report`
+* Identification: `sim_rls_init`, `sim_rls_update`, `sim_rls_get_params`
+* Bridge: `sim_bridge_abi_version`
 
-sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(0.01f, 5.0f);
-ctrl_imc_config_t imc_cfg = CTRL_IMC_CONFIG_DEFAULT(1u, 0.01f, 2.0f, 0.5f, 0.15f, imc_buf);
+## Minimal Example
 
-sim_plant_handle_t plant = NULL;
-sim_sensor_handle_t sensor = NULL;
-sim_metrics_handle_t metrics = NULL;
-ctrl_imc_handle_t imc = NULL;
-
-sim_plant_init(&plant_mem, &plant_cfg, &plant);
-sim_sensor_init(&sensor_mem, &sensor_cfg, &sensor);
-sim_metrics_init(&metrics_mem, &metrics_cfg, &metrics);
-ctrl_imc_init(&imc_mem, &imc_cfg, &imc);
-
-temsys_real_t y_clean = 0.0f, y_meas = 0.0f, u = 0.0f;
-for (size_t k = 0; k < 300; ++k) {
-    sim_sensor_apply(sensor, y_clean, &y_meas);
-    ctrl_imc_process_scalar(imc, 5.0f, y_meas, &u);
-    sim_plant_step(plant, u, &y_clean);
-    sim_metrics_update(metrics, 5.0f, y_clean, y_meas, y_clean, u);
-}
-
-sim_metrics_report_t report;
-sim_metrics_get_report(metrics, &report);
-```
-
-## Building and Testing
-
-From the repository root:
-
-```bash
-cmake -S . -B build -DTEMSYS_BUILD_SIM=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+See [Simulation Guide](../docs/user/simulation.md) and `sim/test/test_sim_host.c`.

@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+* `sig_utils`: inline conditioning helpers, angle unwrapping, Welford statistics, redundant sensor voting, CUSUM event detection, and I/Q phase and frequency primitives.
+* `sig_spectral`: Goertzel tone detector and static radix-2 real FFT.
+* Filtering modules: `flt_median`, `flt_biquad`, `flt_notch`, `flt_complementary`, and `flt_diff`.
+* Estimation and attitude modules: `obs_kalman`, `att_mahony`, and `core/include/att_math.h`.
+* Control modules: `ctrl_dtc`, `ctrl_onoff`, `ctrl_ramp`, `ctrl_leadlag`, and second-order model support in `ctrl_imc`.
+* Compile-time options `TEMSYS_ENABLE_SAFETY_CHECKS`, `TEMSYS_ENABLE_DIAGNOSTICS`, `TEMSYS_ENABLE_GC_SECTIONS`, and `TEMSYS_ENABLE_LTO`.
+* `sim_rls` estimator, multi-module SIL integration and combined-fault stress tests in `sim/test/test_sim_host.c`, and optional host benchmarks via `TEMSYS_BUILD_BENCHMARKS`.
+* Private headers under `src/*_priv.h` and optional `*_create` / `*_destroy` wrappers across the 11 opaque-handle modules added in this release, plus `IDF_VER`-guarded Unity adapters under `test/test_mcu/`.
+* Unit glossary in `docs/user/units.md`, guides under `docs/user/` and `docs/dev/`, `Doxyfile`, `AGENTS.md`, and `llms.txt`.
+
+### Changed
+
+* **BREAKING:** Standardized the 3–4 letter prefix registry by renaming `filter_lpf`, `filter_ema`, and `filter_abg` to `flt_lpf`, `flt_ema`, and `flt_abg`.
+* **BREAKING:** Migrated `att_madgwick` to `temsys_real_t` and shared `att_quat_t` / `att_euler_t` types from `core/include/att_math.h`.
+* **BREAKING:** Removed unused `v0.1` status aliases (`*_status_t`, `*_OK`, `*_ERR_*`) and `flt_abg` typedef aliases (`flt_abg_*_nd_t`, `flt_abg_*_1d_t`).
+* Unified unit tokens and notation across module `README.md` parameter tables and public `.h` Doxygen annotations (`meas`, `ctrl`, `sig`, SI units, and compound notation).
+* Updated `.github/workflows/ci.yml` to run static `float` with sanitizers, dynamic `double` with sanitizers, stripped LTO, and Doxygen checks.
+* Removed duplicate module-level `LICENSE` and `.gitignore` files and normalized `idf_component.yml` descriptions.
+* Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.5.0`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

@@ -1,0 +1,7 @@
+version: "0.5.0"
+description: "Linear Kalman observer for 1D, constant-velocity, and constant-acceleration models."
+license: "Apache-2.0"
+maintainers:
+  - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"
+dependencies:
+  idf: ">=4.4"
