@@ -6,7 +6,7 @@ Provides inline signal conditioning helpers, phase unwrapping, incremental stati
 
 ## Storage
 
-Caller-owned component structs; no separate working buffer macro.
+Caller-owned component structs.
 
 ## Parameters
 
