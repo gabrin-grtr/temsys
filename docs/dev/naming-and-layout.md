@@ -23,7 +23,7 @@ Each algorithm module (`sig_*`, `flt_*`, `obs_*`, `att_*`, and `ctrl_*`) contain
 * `idf_component.yml` synchronized with the repository version
 * `include/<module>.h`
 * `src/<module>.c`
-* `test/test_host/` with `CMakeLists.txt` and `test_<module>_host.c`
+* `test/` with `CMakeLists.txt` and `test_<module>.c`
 * `README.md`
 
 The `sim/` directory targets host builds, omits `idf_component.yml`, groups `sim_*.h` and `sim_*.c` components, and keeps its tests in `sim/test/`.

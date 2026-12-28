@@ -1,12 +1,12 @@
 # Testing
 
-## Test Levels
+## Test Environments
 
-* **Host unit tests:** `<module>/test/test_host/test_<module>_host.c`, executed via CTest.
-* **SIL integration tests:** `sim/test/test_sim_host.c`, combining controllers, filters, observers, plants, and fault injection.
-* **ESP-IDF Unity adapters:** `<module>/test/test_mcu/`, guarded by `if(DEFINED IDF_VER)`.
+* **Native C99 unit tests:** `<module>/test/test_<module>.c`, written against standard C99 (`<assert.h>`) with no external test framework.
+* **SIL integration tests:** `sim/test/test_sim.c`, combining controllers, filters, observers, plants, and fault injection on host platforms.
+* **Target hardware tests:** algorithm sources are hardware-agnostic C99; board-specific or SDK-specific tests (such as ESP-IDF Unity suites) belong in the downstream target application rather than inside module directories.
 
-## Running Host Tests
+## Running Tests with CMake and CTest
 
 ```bash
 ctest --test-dir build --output-on-failure
@@ -15,7 +15,15 @@ ctest --test-dir build --output-on-failure
 Run a single test target by name:
 
 ```bash
-ctest --test-dir build -R test_<module>_host --output-on-failure
+ctest --test-dir build -R test_<module> --output-on-failure
+```
+
+## Direct C99 Compilation
+
+Any module test can be compiled directly without CMake:
+
+```bash
+cc -std=c99 -Icore/include -Iobs_ekf/include obs_ekf/src/obs_ekf.c obs_ekf/test/test_obs_ekf.c -lm -o test_obs_ekf && ./test_obs_ekf
 ```
 
 ## Verification Matrix
