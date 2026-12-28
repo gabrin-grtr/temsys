@@ -1,6 +1,6 @@
 /**
  * @file sig_spectral.h
- * @brief Goertzel tone detector and static radix-2 real FFT.
+ * @brief Goertzel tone detector and radix-2 real FFT.
  */
 
 #pragma once
@@ -43,7 +43,7 @@ temsys_status_t sig_spectral_goertzel_get_power(const sig_spectral_goertzel_t *g
 temsys_status_t sig_spectral_goertzel_get_magnitude(const sig_spectral_goertzel_t *g,
                                                     temsys_real_t *out_magnitude);
 
-/* Static radix-2 real FFT */
+/* Radix-2 real FFT */
 
 /* Number of temsys_real_t elements required in work_buffer for FFT length n. */
 #define SIG_SPECTRAL_RFFT_BUFFER_SIZE(n) ((n) * 2u)

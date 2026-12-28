@@ -34,4 +34,4 @@ No algorithm module depends on another algorithm module. Only `core/include/` he
 
 Opaque storage structs wrap a byte array aligned via a union of `void *`, `temsys_real_t`, and `uint64_t`. Every `.c` file verifies capacity at compile time with `TEMSYS_STATIC_ASSERT`.
 
-Multi-channel modules partition a single caller-supplied flat `temsys_real_t` buffer into contiguous per-channel slices during `*_init()`, avoiding separate heap allocations and keeping working arrays adjacent in memory.
+Multi-channel modules partition a single flat `temsys_real_t` buffer into contiguous per-channel slices during `*_init()`, keeping working arrays adjacent in memory.

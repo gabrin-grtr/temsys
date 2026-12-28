@@ -1,6 +1,6 @@
 /**
  * @file ctrl_onoff.h
- * @brief N-dimensional hysteresis controller with minimum dwell times.
+ * @brief Hysteresis controller with minimum dwell times.
  */
 
 #pragma once

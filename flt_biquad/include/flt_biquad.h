@@ -1,6 +1,6 @@
 /**
  * @file flt_biquad.h
- * @brief N-dimensional cascaded second-order sections IIR filter.
+ * @brief Cascaded second-order sections IIR filter.
  *
  * Difference equation per section with a0 normalized to 1:
  *   H(z) = (b0 + b1*z^-1 + b2*z^-2) / (1 + a1*z^-1 + a2*z^-2)

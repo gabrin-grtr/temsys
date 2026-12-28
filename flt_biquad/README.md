@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional cascaded second-order sections IIR filter.
+Cascaded second-order sections IIR filter.
 
 ## Mathematical Model
 

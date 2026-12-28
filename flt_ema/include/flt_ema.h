@@ -1,6 +1,6 @@
 /**
  * @file flt_ema.h
- * @brief N-dimensional exponential moving average filter.
+ * @brief Exponential moving average filter.
  *
  * Difference equation per channel:
  *   S[k] = alpha * Y[k] + (1 - alpha) * S[k-1]

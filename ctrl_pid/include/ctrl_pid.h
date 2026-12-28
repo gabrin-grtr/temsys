@@ -1,6 +1,6 @@
 /**
  * @file ctrl_pid.h
- * @brief N-dimensional parallel PID controller with anti-windup and safety limits.
+ * @brief Parallel PID controller with anti-windup and safety limits.
  *
  * Control law per channel at sample k:
  *   e[k] = r[k] - y[k]
@@ -92,7 +92,7 @@ typedef struct {
 typedef struct ctrl_pid_t *ctrl_pid_handle_t;
 
 /**
- * @brief Initialize a PID instance using caller-owned storage.
+ * @brief Initialize a PID instance.
  */
 temsys_status_t ctrl_pid_init(ctrl_pid_storage_t *storage,
                            const ctrl_pid_config_t *config,

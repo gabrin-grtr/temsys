@@ -1,5 +1,5 @@
-version: "0.5.1"
-description: "N-dimensional cascaded second-order sections IIR filter."
+version: "0.6.0"
+description: "Cascaded second-order sections IIR filter."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

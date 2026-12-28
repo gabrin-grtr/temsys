@@ -2,7 +2,7 @@
 
 ## Summary
 
-Provides a Goertzel single-tone detector and a static radix-2 real FFT.
+Goertzel single-tone detector and radix-2 real FFT.
 
 ## Storage
 

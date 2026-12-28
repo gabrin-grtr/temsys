@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional hysteresis controller with minimum active and inactive dwell timers.
+Hysteresis controller with minimum active and inactive dwell timers.
 
 ## Storage
 

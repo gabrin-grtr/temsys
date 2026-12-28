@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+* `ctrl_autotune`: relay feedback and open-loop FOPDT step-response autotuner outputting tuning parameters for `ctrl_pid`, `ctrl_imc`, and `ctrl_dtc`, with hysteresis, optional measurement filtering, safety bounds, and timeout fallback.
+* `sim/include/sim_interface.h` and `sim/src/sim_runner.c`: `sim_controller_if_t` and `sim_estimator_if_t` interfaces with `sim_run_closed_loop()` supporting `dt` jitter and CSV trace output.
+* Burst dropout configuration (`dropout_burst_min`, `dropout_burst_max`) and independent measurement bus latency (`latency_samples`, `SIM_SENSOR_LATENCY_BUFFER_SIZE`) in `sim_sensor`.
+* `sim_metrics_write_json()` in `sim_metrics` for structured regression reports.
+* End-to-end SIL commissioning and interchangeable-controller tests in `sim/test/test_sim_host.c`.
+
+### Changed
+
+* Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.6.0`.
+
 ## [0.5.1] - 2026-12-28
 
 ### Changed

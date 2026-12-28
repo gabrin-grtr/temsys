@@ -1,6 +1,6 @@
 # Units and Conventions
 
-Temsys modules do not enforce fixed physical units for process, control, or generic signal values. Callers choose a consistent unit per signal, while time, frequency, angle, percentage, and ratio quantities follow the definitions below.
+Temsys separates fixed physical units (time, frequency, angle, percentage, and decibels) from signal-dependent symbols chosen by the caller for each process or actuator variable.
 
 ## Fixed Units
 
@@ -28,6 +28,7 @@ Temsys modules do not enforce fixed physical units for process, control, or gene
 | `channels` | Parallel signal channel count | `dim` |
 | `samples` | Discrete sample count or window length | Ring buffer length, delay steps |
 | `stages` | Cascaded filter section count | Biquad section count |
+| `cycles` | Complete oscillation cycle count | Relay autotune cycles |
 | `dimensionless` | Unitless gain, ratio, or normalized parameter | `alpha`, `beta`, `Q`, `gate_sigma`, biquad coefficients |
 
 ## Compound Units

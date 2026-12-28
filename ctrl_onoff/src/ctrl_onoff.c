@@ -1,6 +1,6 @@
 /**
  * @file ctrl_onoff.c
- * @brief N-dimensional hysteresis controller with dwell timers and safety checks.
+ * @brief Hysteresis controller with dwell timers and safety checks.
  */
 
 #include "ctrl_onoff.h"

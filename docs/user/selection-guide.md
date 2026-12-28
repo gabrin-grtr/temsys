@@ -43,3 +43,4 @@ Choose the smallest module that satisfies your signal, estimation, or control re
 | Relay or valve regulation with hysteresis and minimum dwell times | `ctrl_onoff` |
 | Limit setpoint slew rate or acceleration before a controller | `ctrl_ramp` |
 | Shape phase margin with a single zero and pole | `ctrl_leadlag` |
+| Identify FOPDT dynamics or relay ultimate parameters online | `ctrl_autotune` |

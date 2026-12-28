@@ -1,5 +1,5 @@
-version: "0.5.1"
-description: "N-dimensional alpha-beta-gamma kinematic tracking filter."
+version: "0.6.0"
+description: "Alpha-beta-gamma kinematic tracking filter."
 license: "Apache-2.0"
 maintainers:
   - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"

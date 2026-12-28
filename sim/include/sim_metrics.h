@@ -72,7 +72,7 @@ temsys_status_t sim_metrics_update(sim_metrics_handle_t metrics,
 
 temsys_status_t sim_metrics_get_report(sim_metrics_handle_t metrics, sim_metrics_report_t *out_report);
 
-/* Optional CSV trace helpers for host inspection and plotting. */
+/* Optional CSV and JSON helpers for host inspection and CI regression tracking. */
 temsys_status_t sim_csv_write_header(FILE *fp);
 temsys_status_t sim_csv_write_row(FILE *fp,
                                temsys_real_t t_s,
@@ -80,6 +80,9 @@ temsys_status_t sim_csv_write_row(FILE *fp,
                                temsys_real_t y_clean,
                                temsys_real_t y_meas,
                                temsys_real_t u);
+temsys_status_t sim_metrics_write_json(FILE *fp,
+                                       const char *label,
+                                       const sim_metrics_report_t *report);
 
 #ifdef __cplusplus
 }

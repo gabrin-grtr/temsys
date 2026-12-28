@@ -1,6 +1,6 @@
 /**
  * @file ctrl_ramp.c
- * @brief N-dimensional ramp limiter and trapezoidal profiler implementation.
+ * @brief Ramp limiter and trapezoidal profiler implementation.
  */
 
 #include "ctrl_ramp.h"

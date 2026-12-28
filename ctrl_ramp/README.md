@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional setpoint ramp limiter and trapezoidal profile generator.
+Setpoint ramp limiter and trapezoidal profile generator.
 
 ## Storage
 
@@ -21,10 +21,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `max_fall_rate_per_s` | sig/s | finite | defaults to `max_rise_rate_per_s` |
 | `max_accel_per_s2` | sig/s² | finite | `<= 0` selects linear ramp |
 | `out_min`, `out_max` | sig | `max > min` or both `0` | unbounded |
-
-## Constraints
-
-* Rejects non-finite targets without modifying position or velocity when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

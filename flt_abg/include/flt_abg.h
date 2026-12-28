@@ -1,6 +1,6 @@
 /**
  * @file flt_abg.h
- * @brief N-dimensional alpha-beta-gamma kinematic tracking filter.
+ * @brief Alpha-beta-gamma kinematic tracking filter.
  *
  * State update per channel with sampling period dt:
  *   x_pred = x[k-1] + dt * v[k-1] + 0.5 * dt^2 * a[k-1]

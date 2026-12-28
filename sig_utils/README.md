@@ -2,7 +2,7 @@
 
 ## Summary
 
-Provides inline signal conditioning helpers, phase unwrapping, incremental statistics, redundant sensor voting, CUSUM event detection, and I/Q frequency estimation.
+Signal conditioning helpers, phase unwrapping, incremental statistics, redundant sensor voting, CUSUM event detection, and I/Q frequency estimation.
 
 ## Storage
 

@@ -1,6 +1,6 @@
 /**
  * @file flt_complementary.c
- * @brief N-dimensional complementary filter implementation.
+ * @brief Complementary filter implementation.
  */
 
 #include "flt_complementary.h"

@@ -1,6 +1,6 @@
 /**
  * @file ctrl_leadlag.h
- * @brief N-dimensional lead-lag compensator discretized with Tustin.
+ * @brief Lead-lag compensator discretized with Tustin.
  *
  * Transfer function per channel:
  *   C(s) = gain * (tau_zero * s + 1) / (tau_pole * s + 1)

@@ -1,6 +1,6 @@
 /**
  * @file sim_signal.h
- * @brief Deterministic reference and excitation signal generator.
+ * @brief Reference and excitation signal generator.
  */
 
 #pragma once

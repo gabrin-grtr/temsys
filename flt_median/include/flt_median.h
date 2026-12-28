@@ -1,6 +1,6 @@
 /**
  * @file flt_median.h
- * @brief N-dimensional fixed-window median filter for outlier rejection.
+ * @brief Median filter for outlier rejection.
  */
 
 #pragma once

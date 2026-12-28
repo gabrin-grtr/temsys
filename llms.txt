@@ -1,6 +1,6 @@
 # Temsys
 
-> Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control.
+> C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control.
 
 ## Core Headers
 
@@ -12,15 +12,15 @@
 ## Modules
 
 - [sig_utils/include/sig_utils.h](sig_utils/include/sig_utils.h): Conditioning helpers, unwrapper, Welford stats, sensor voter, CUSUM, and I/Q helpers
-- [sig_spectral/include/sig_spectral.h](sig_spectral/include/sig_spectral.h): Goertzel tone detector and static radix-2 real FFT (`SIG_SPECTRAL_RFFT_BUFFER_SIZE`)
+- [sig_spectral/include/sig_spectral.h](sig_spectral/include/sig_spectral.h): Goertzel tone detector and radix-2 real FFT (`SIG_SPECTRAL_RFFT_BUFFER_SIZE`)
 - [flt_lpf/include/flt_lpf.h](flt_lpf/include/flt_lpf.h): First-order low-pass filter (`FLT_LPF_BUFFER_SIZE`)
 - [flt_ema/include/flt_ema.h](flt_ema/include/flt_ema.h): Exponential moving average filter (`FLT_EMA_BUFFER_SIZE`)
 - [flt_abg/include/flt_abg.h](flt_abg/include/flt_abg.h): Alpha-beta-gamma tracker (`FLT_ABG_BUFFER_SIZE`)
-- [flt_median/include/flt_median.h](flt_median/include/flt_median.h): Fixed-window median filter (`FLT_MEDIAN_BUFFER_SIZE`)
+- [flt_median/include/flt_median.h](flt_median/include/flt_median.h): Median filter (`FLT_MEDIAN_BUFFER_SIZE`)
 - [flt_biquad/include/flt_biquad.h](flt_biquad/include/flt_biquad.h): Cascaded second-order sections IIR filter (`FLT_BIQUAD_BUFFER_SIZE`)
 - [flt_notch/include/flt_notch.h](flt_notch/include/flt_notch.h): Biquad notch filter (`FLT_NOTCH_BUFFER_SIZE`)
 - [flt_complementary/include/flt_complementary.h](flt_complementary/include/flt_complementary.h): Two-source complementary filter (`FLT_COMPLEMENTARY_BUFFER_SIZE`)
-- [flt_diff/include/flt_diff.h](flt_diff/include/flt_diff.h): Filtered discrete differentiator (`FLT_DIFF_BUFFER_SIZE`)
+- [flt_diff/include/flt_diff.h](flt_diff/include/flt_diff.h): Filtered differentiator (`FLT_DIFF_BUFFER_SIZE`)
 - [obs_kalman/include/obs_kalman.h](obs_kalman/include/obs_kalman.h): Linear Kalman observer for 1D, CV, and CA models
 - [att_madgwick/include/att_madgwick.h](att_madgwick/include/att_madgwick.h): Madgwick 6-DOF and 9-DOF AHRS estimator
 - [att_mahony/include/att_mahony.h](att_mahony/include/att_mahony.h): Mahony 6-DOF and 9-DOF AHRS estimator
@@ -30,6 +30,7 @@
 - [ctrl_onoff/include/ctrl_onoff.h](ctrl_onoff/include/ctrl_onoff.h): Hysteresis controller with dwell timers (`CTRL_ONOFF_BUFFER_SIZE`)
 - [ctrl_ramp/include/ctrl_ramp.h](ctrl_ramp/include/ctrl_ramp.h): Ramp limiter and trapezoidal profile generator (`CTRL_RAMP_BUFFER_SIZE`)
 - [ctrl_leadlag/include/ctrl_leadlag.h](ctrl_leadlag/include/ctrl_leadlag.h): Tustin lead-lag compensator (`CTRL_LEADLAG_BUFFER_SIZE`)
+- [ctrl_autotune/include/ctrl_autotune.h](ctrl_autotune/include/ctrl_autotune.h): Relay and FOPDT step-response autotuner
 
 ## Consumer Guides
 

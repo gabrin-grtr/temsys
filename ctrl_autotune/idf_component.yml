@@ -1,0 +1,7 @@
+version: "0.6.0"
+description: "Relay and FOPDT step-response autotuner."
+license: "Apache-2.0"
+maintainers:
+  - "Gabriel Rincon (Gartur) <gabrin.grtr@gmail.com>"
+dependencies:
+  idf: ">=4.4"

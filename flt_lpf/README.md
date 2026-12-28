@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional first-order low-pass IIR filter.
+First-order low-pass IIR filter.
 
 ## Mathematical Model
 
@@ -30,10 +30,6 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `alpha` | dimensionless | `(0, 1]` | required in `DIRECT` |
 | `cutoff_freq_hz` | Hz | `> 0` | required in `CUTOFF` |
 | `sample_period_s` | s | `> 0` | required in `CUTOFF` |
-
-## Constraints
-
-* Rejects non-finite samples without modifying state when `TEMSYS_ENABLE_SAFETY_CHECKS` is enabled.
 
 ## Core Functions
 

@@ -1,6 +1,6 @@
 /**
  * @file sim_sensor.h
- * @brief Deterministic sensor channel model with noise, drift, quantization, and faults.
+ * @brief Sensor channel model with noise, drift, quantization, and faults.
  *
  * Processing pipeline per sample:
  *   y_clean -> bias + drift -> gaussian noise -> outliers -> quantize -> dropout or non-finite -> y_meas
@@ -14,7 +14,9 @@
 extern "C" {
 #endif
 
-#define SIM_SENSOR_STORAGE_BYTES 320u
+/* Number of temsys_real_t elements required in config->latency_buffer. */
+#define SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) ((latency_samples) + 1u)
+#define SIM_SENSOR_STORAGE_BYTES                        384u
 
 typedef struct {
     union {
@@ -48,10 +50,16 @@ typedef struct {
 
     /* Sample freeze holding the last valid output. */
     temsys_real_t dropout_prob;    /**< Per-sample probability in [0, 1] */
+    size_t dropout_burst_min;      /**< Minimum burst length [samples] when a random dropout triggers */
+    size_t dropout_burst_max;      /**< Maximum burst length [samples]. Zero selects single-sample dropout */
     bool enable_scheduled_dropout;
     sim_schedule_t dropout_schedule;
 
-    /* Deterministic NaN injection for safety testing */
+    /* Measurement bus latency independent of plant transport delay. Zero disables. */
+    size_t latency_samples;        /**< Measurement delay [samples] */
+    temsys_real_t *latency_buffer; /**< Caller buffer of SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) elements */
+
+    /* Scheduled NaN injection for safety testing */
     bool enable_non_finite;
     sim_schedule_t non_finite_schedule;
 } sim_sensor_config_t;

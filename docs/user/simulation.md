@@ -9,8 +9,9 @@ The `sim/` directory runs closed-loop tests on desktop hosts.
 | `sim_schedule` | Activates events continuously, once, or periodically |
 | `sim_signal` | Generates step, ramp, sine, and chirp waveforms |
 | `sim_plant` | Models first-order, second-order, integrator, and discrete IIR plants |
-| `sim_sensor` | Injects bias, drift, Gaussian noise, quantization, outliers, dropouts, and `NaN` |
-| `sim_metrics` | Computes IAE, ITAE, overshoot, settling time, steady-state error, TV, RMSE, and SNR gain |
+| `sim_sensor` | Injects bias, drift, Gaussian noise, quantization, outliers, burst dropouts, bus latency, and `NaN` |
+| `sim_metrics` | Computes IAE, ITAE, overshoot, settling time, steady-state error, TV, RMSE, and SNR gain, with CSV and JSON export |
+| `sim_interface` | Runs closed-loop evaluations with interchangeable controller and estimator hooks plus `dt` jitter |
 | `sim_rls` | Estimates one or two linear plant parameters recursively |
 | `sim_bridge` | Exposes selected simulations through the `temsys_studio` shared library |
 

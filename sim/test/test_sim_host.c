@@ -11,6 +11,8 @@
 #include "sim_sensor.h"
 #include "sim_metrics.h"
 #include "sim_rls.h"
+#include "sim_interface.h"
+#include "ctrl_autotune.h"
 #include "ctrl_pid.h"
 #include "ctrl_imc.h"
 #include "ctrl_dtc.h"
@@ -643,9 +645,311 @@ static void test_dynamic_create_destroy_parity(void)
     assert(flt_notch_create(&nt_cfg, &nt) == TEMSYS_OK);
     assert(flt_notch_destroy(nt) == TEMSYS_OK);
 
-    printf("[PASS] test_dynamic_create_destroy_parity (11/11 modules)\n");
+    ctrl_autotune_handle_t at = NULL;
+    ctrl_autotune_config_t at_cfg = {
+        .method = CTRL_AUTOTUNE_METHOD_RELAY,
+        .rule = CTRL_AUTOTUNE_RULE_IMC_LAMBDA,
+        .sample_period_s = (temsys_real_t)0.05,
+        .setpoint = (temsys_real_t)10.0,
+        .bias_output = (temsys_real_t)2.0,
+        .output_step = (temsys_real_t)1.0,
+        .timeout_s = (temsys_real_t)10.0
+    };
+    assert(ctrl_autotune_create(&at_cfg, &at) == TEMSYS_OK);
+    assert(ctrl_autotune_destroy(at) == TEMSYS_OK);
+
+    printf("[PASS] test_dynamic_create_destroy_parity (12/12 modules)\n");
 }
 #endif
+
+static void test_sensor_burst_dropout_and_latency(void)
+{
+    const temsys_real_t dt = (temsys_real_t)0.05;
+    sim_sensor_storage_t st;
+    sim_sensor_handle_t sensor = NULL;
+    temsys_real_t lat_buf[SIM_SENSOR_LATENCY_BUFFER_SIZE(3)];
+    sim_sensor_config_t cfg = SIM_SENSOR_DEFAULT(dt, 77u);
+    cfg.latency_samples = 3u;
+    cfg.latency_buffer = lat_buf;
+    assert(sim_sensor_init(&st, &cfg, &sensor) == TEMSYS_OK);
+
+    temsys_real_t y = (temsys_real_t)0.0;
+    for (int k = 0; k < 6; ++k) {
+        assert(sim_sensor_apply(sensor, (temsys_real_t)(k + 1), &y) == TEMSYS_OK);
+        if (k < 3) {
+            assert(TEMSYS_FABS(y - (temsys_real_t)1.0) < (temsys_real_t)1e-5);
+        } else {
+            assert(TEMSYS_FABS(y - (temsys_real_t)(k - 2)) < (temsys_real_t)1e-5);
+        }
+    }
+
+    /* Verify burst dropouts hold identical output for multiple consecutive samples */
+    sim_sensor_config_t burst_cfg = SIM_SENSOR_DEFAULT(dt, 99u);
+    burst_cfg.dropout_prob = (temsys_real_t)0.15;
+    burst_cfg.dropout_burst_min = 3u;
+    burst_cfg.dropout_burst_max = 5u;
+    assert(sim_sensor_init(&st, &burst_cfg, &sensor) == TEMSYS_OK);
+
+    temsys_real_t prev = (temsys_real_t)-1.0;
+    int max_run = 0;
+    int cur_run = 0;
+    for (int k = 0; k < 200; ++k) {
+        assert(sim_sensor_apply(sensor, (temsys_real_t)k, &y) == TEMSYS_OK);
+        if (k > 0 && TEMSYS_FABS(y - prev) < (temsys_real_t)1e-6) {
+            cur_run++;
+            if (cur_run > max_run) {
+                max_run = cur_run;
+            }
+        } else {
+            cur_run = 0;
+        }
+        prev = y;
+    }
+    assert(max_run >= 3);
+    printf("[PASS] test_sensor_burst_dropout_and_latency (max_freeze_run=%d)\n", max_run);
+}
+
+typedef struct {
+    ctrl_pid_handle_t pid;
+} pid_adapter_ctx_t;
+
+static temsys_status_t pid_adapter_reset(void *ctx)
+{
+    return ctrl_pid_reset(((pid_adapter_ctx_t *)ctx)->pid);
+}
+
+static temsys_status_t pid_adapter_step(void *ctx,
+                                        temsys_real_t sp,
+                                        temsys_real_t y,
+                                        temsys_real_t dt_s,
+                                        temsys_real_t *out_u)
+{
+    (void)dt_s;
+    return ctrl_pid_process_scalar(((pid_adapter_ctx_t *)ctx)->pid, sp, y, (temsys_real_t)0.0, NULL, out_u);
+}
+
+typedef struct {
+    ctrl_imc_handle_t imc;
+    ctrl_dtc_handle_t dtc;
+} imc_dtc_adapter_ctx_t;
+
+static temsys_status_t imc_dtc_adapter_reset(void *ctx)
+{
+    imc_dtc_adapter_ctx_t *a = (imc_dtc_adapter_ctx_t *)ctx;
+    temsys_status_t st = ctrl_imc_reset(a->imc);
+    return (st == TEMSYS_OK) ? ctrl_dtc_reset(a->dtc) : st;
+}
+
+static temsys_status_t imc_dtc_adapter_step(void *ctx,
+                                            temsys_real_t sp,
+                                            temsys_real_t y,
+                                            temsys_real_t dt_s,
+                                            temsys_real_t *out_u)
+{
+    (void)dt_s;
+    imc_dtc_adapter_ctx_t *a = (imc_dtc_adapter_ctx_t *)ctx;
+    temsys_real_t y_comp = y;
+    temsys_status_t st = ctrl_dtc_compensate(a->dtc, y, &y_comp);
+    if (st != TEMSYS_OK) {
+        return st;
+    }
+    st = ctrl_imc_process_scalar(a->imc, sp, y_comp, out_u);
+    if (st != TEMSYS_OK) {
+        return st;
+    }
+    return ctrl_dtc_update_control(a->dtc, *out_u);
+}
+
+static temsys_status_t kalman_adapter_reset(void *ctx)
+{
+    return obs_kalman_reset((obs_kalman_handle_t)ctx);
+}
+
+static temsys_status_t kalman_adapter_predict(void *ctx, temsys_real_t dt_s)
+{
+    return obs_kalman_predict((obs_kalman_handle_t)ctx, dt_s);
+}
+
+static temsys_status_t kalman_adapter_update(void *ctx, temsys_real_t z, temsys_real_t var)
+{
+    return obs_kalman_update((obs_kalman_handle_t)ctx, z, var);
+}
+
+static temsys_status_t kalman_adapter_get_state(void *ctx, temsys_real_t *out_state, size_t max_dim)
+{
+    if (max_dim < 2u) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    return obs_kalman_get_state((obs_kalman_handle_t)ctx, out_state);
+}
+
+static void test_sil_commissioning_and_interchangeable_runner(void)
+{
+    const temsys_real_t dt = (temsys_real_t)0.02;
+
+    /* 1. Unknown delayed plant: K = 1.6, tau = 0.6 s, delay = 6 samples */
+    sim_plant_storage_t p_st;
+    temsys_real_t p_delay[6];
+    sim_plant_handle_t plant = NULL;
+    sim_plant_config_t p_cfg = SIM_PLANT_DEFAULT_FOPDT(dt, 1.6f, 0.6f, 6u, p_delay);
+    p_cfg.u_min = (temsys_real_t)-10.0;
+    p_cfg.u_max = (temsys_real_t)10.0;
+    assert(sim_plant_init(&p_st, &p_cfg, &plant) == TEMSYS_OK);
+
+    /* 2. Commission plant with ctrl_autotune STEP_FOPDT under mild noise */
+    sim_sensor_storage_t id_s_st;
+    sim_sensor_handle_t id_sensor = NULL;
+    sim_sensor_config_t id_s_cfg = SIM_SENSOR_DEFAULT(dt, 11u);
+    id_s_cfg.noise_std = (temsys_real_t)0.005;
+    assert(sim_sensor_init(&id_s_st, &id_s_cfg, &id_sensor) == TEMSYS_OK);
+
+    ctrl_autotune_storage_t at_st;
+    ctrl_autotune_handle_t tuner = NULL;
+    ctrl_autotune_config_t at_cfg = {
+        .method = CTRL_AUTOTUNE_METHOD_STEP_FOPDT,
+        .rule = CTRL_AUTOTUNE_RULE_IMC_LAMBDA,
+        .sample_period_s = dt,
+        .bias_output = (temsys_real_t)0.0,
+        .output_step = (temsys_real_t)2.0,
+        .filter_tau_s = (temsys_real_t)0.04,
+        .safe_output = (temsys_real_t)0.0,
+        .timeout_s = (temsys_real_t)20.0,
+        .settle_band_ratio = (temsys_real_t)0.01,
+        .settle_hold_s = (temsys_real_t)0.4
+    };
+    assert(ctrl_autotune_init(&at_st, &at_cfg, &tuner) == TEMSYS_OK);
+    assert(ctrl_autotune_start(tuner) == TEMSYS_OK);
+
+    temsys_real_t y_clean = (temsys_real_t)0.0;
+    temsys_real_t u = (temsys_real_t)0.0;
+    ctrl_autotune_state_t at_state = CTRL_AUTOTUNE_STATE_IDLE;
+    for (int k = 0; k < 1000 && at_state != CTRL_AUTOTUNE_STATE_DONE; ++k) {
+        temsys_real_t y_meas = (temsys_real_t)0.0;
+        assert(sim_sensor_apply(id_sensor, y_clean, &y_meas) == TEMSYS_OK);
+        assert(ctrl_autotune_step(tuner, y_meas, &u, &at_state) == TEMSYS_OK);
+        assert(sim_plant_step(plant, u, &y_clean) == TEMSYS_OK);
+    }
+    assert(at_state == CTRL_AUTOTUNE_STATE_DONE);
+
+    ctrl_autotune_result_t res;
+    assert(ctrl_autotune_get_result(tuner, &res) == TEMSYS_OK);
+    assert(res.valid);
+    assert(TEMSYS_FABS(res.plant_gain - (temsys_real_t)1.6) < (temsys_real_t)0.15);
+    assert(ctrl_autotune_deinit(tuner) == TEMSYS_OK);
+
+    /* 3. Compare auto-tuned PID vs auto-tuned IMC+DTC using sim_run_closed_loop under jitter + latency + bursts */
+    sim_sensor_storage_t run_s_st;
+    temsys_real_t s_lat[SIM_SENSOR_LATENCY_BUFFER_SIZE(2)];
+    sim_sensor_handle_t run_sensor = NULL;
+    sim_sensor_config_t run_s_cfg = SIM_SENSOR_DEFAULT(dt, 23u);
+    run_s_cfg.noise_std = (temsys_real_t)0.02;
+    run_s_cfg.dropout_prob = (temsys_real_t)0.02;
+    run_s_cfg.dropout_burst_min = 2u;
+    run_s_cfg.dropout_burst_max = 3u;
+    run_s_cfg.latency_samples = 2u;
+    run_s_cfg.latency_buffer = s_lat;
+    assert(sim_sensor_init(&run_s_st, &run_s_cfg, &run_sensor) == TEMSYS_OK);
+
+    obs_kalman_storage_t kf_st;
+    obs_kalman_handle_t kf = NULL;
+    obs_kalman_config_t kf_cfg = {
+        .model = OBS_KALMAN_MODEL_CV,
+        .process_noise = (temsys_real_t)1.0,
+        .initial_cov = (temsys_real_t)1.0,
+        .gate_sigma = (temsys_real_t)5.0
+    };
+    assert(obs_kalman_init(&kf_st, &kf_cfg, &kf) == TEMSYS_OK);
+    const sim_estimator_if_t est_if = {
+        .ctx = kf,
+        .reset = kalman_adapter_reset,
+        .predict = kalman_adapter_predict,
+        .update = kalman_adapter_update,
+        .get_state = kalman_adapter_get_state
+    };
+
+    ctrl_pid_storage_t pid_st;
+    temsys_real_t pid_buf[CTRL_PID_BUFFER_SIZE(1)];
+    ctrl_pid_handle_t pid = NULL;
+    ctrl_pid_config_t pid_cfg = CTRL_PID_CONFIG_DEFAULT(1u, dt, res.kp, res.ki, res.kd, pid_buf);
+    pid_cfg.out_min = (temsys_real_t)-10.0;
+    pid_cfg.out_max = (temsys_real_t)10.0;
+    assert(ctrl_pid_init(&pid_st, &pid_cfg, &pid) == TEMSYS_OK);
+    pid_adapter_ctx_t pid_ctx = { .pid = pid };
+    const sim_controller_if_t pid_if = {
+        .ctx = &pid_ctx,
+        .reset = pid_adapter_reset,
+        .step = pid_adapter_step
+    };
+
+    ctrl_imc_storage_t imc_st;
+    temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
+    ctrl_imc_handle_t imc = NULL;
+    ctrl_imc_config_t imc_cfg = CTRL_IMC_CONFIG_DEFAULT(1u, dt, res.plant_gain, res.plant_time_constant_s,
+                                                        res.control_time_constant_s, imc_buf);
+    imc_cfg.out_min = (temsys_real_t)-10.0;
+    imc_cfg.out_max = (temsys_real_t)10.0;
+    assert(ctrl_imc_init(&imc_st, &imc_cfg, &imc) == TEMSYS_OK);
+
+    const size_t dtc_delay = (res.delay_steps <= 20u) ? res.delay_steps : 20u;
+    ctrl_dtc_storage_t dtc_st;
+    temsys_real_t dtc_buf[CTRL_DTC_BUFFER_SIZE(20)];
+    ctrl_dtc_handle_t dtc = NULL;
+    ctrl_dtc_config_t dtc_cfg = {
+        .model = CTRL_DTC_MODEL_FIRST_ORDER,
+        .sample_period_s = dt,
+        .plant_gain = res.plant_gain,
+        .plant_time_constant_s = res.plant_time_constant_s,
+        .delay_steps = dtc_delay,
+        .mismatch_filter_tau_s = (temsys_real_t)0.05,
+        .delay_buffer = dtc_buf
+    };
+    assert(ctrl_dtc_init(&dtc_st, &dtc_cfg, &dtc) == TEMSYS_OK);
+    imc_dtc_adapter_ctx_t imc_ctx = { .imc = imc, .dtc = dtc };
+    const sim_controller_if_t imc_if = {
+        .ctx = &imc_ctx,
+        .reset = imc_dtc_adapter_reset,
+        .step = imc_dtc_adapter_step
+    };
+
+    sim_metrics_storage_t m_st;
+    sim_metrics_handle_t metrics = NULL;
+    sim_metrics_config_t m_cfg = SIM_METRICS_DEFAULT(dt, 4.0f);
+    assert(sim_metrics_init(&m_st, &m_cfg, &metrics) == TEMSYS_OK);
+
+    const sim_signal_config_t ref_cfg = SIM_SIGNAL_DEFAULT_STEP(dt, 4.0f);
+    const sim_loop_config_t loop_cfg = {
+        .sample_period_s = dt,
+        .num_steps = 300u,
+        .dt_jitter_ratio = (temsys_real_t)0.1,
+        .jitter_seed = 55u,
+        .meas_var = (temsys_real_t)0.05,
+        .csv_out = NULL
+    };
+
+    assert(sim_run_closed_loop(plant, run_sensor, &ref_cfg, &pid_if, &est_if, metrics, &loop_cfg) == TEMSYS_OK);
+    sim_metrics_report_t pid_rep;
+    assert(sim_metrics_get_report(metrics, &pid_rep) == TEMSYS_OK);
+    assert(pid_rep.steady_state_error < (temsys_real_t)0.5);
+
+    assert(sim_run_closed_loop(plant, run_sensor, &ref_cfg, &imc_if, &est_if, metrics, &loop_cfg) == TEMSYS_OK);
+    sim_metrics_report_t imc_rep;
+    assert(sim_metrics_get_report(metrics, &imc_rep) == TEMSYS_OK);
+    assert(imc_rep.steady_state_error < (temsys_real_t)0.5);
+
+    /* Verify JSON export */
+    FILE *json_fp = tmpfile();
+    assert(json_fp != NULL);
+    assert(sim_metrics_write_json(json_fp, "imc_dtc", &imc_rep) == TEMSYS_OK);
+    assert(ftell(json_fp) > 50L);
+    fclose(json_fp);
+
+    assert(ctrl_dtc_deinit(dtc) == TEMSYS_OK);
+    assert(ctrl_imc_deinit(imc) == TEMSYS_OK);
+    assert(ctrl_pid_deinit(pid) == TEMSYS_OK);
+    assert(obs_kalman_deinit(kf) == TEMSYS_OK);
+    printf("[PASS] test_sil_commissioning_and_interchangeable_runner (PID_IAE=%.3f, IMC_DTC_IAE=%.3f)\n",
+           (double)pid_rep.iae, (double)imc_rep.iae);
+}
 
 int main(void)
 {
@@ -654,12 +958,14 @@ int main(void)
     test_signal_generator();
     test_plant_models_and_delay();
     test_sensor_noise_quantization_and_faults();
+    test_sensor_burst_dropout_and_latency();
     test_sil_closed_loop_pid_and_imc();
     test_sil_flt_lpf_snr_gain();
     test_sim_rls_identification();
     test_sil_median_and_kalman_against_outliers();
     test_sil_ramp_pid_dtc_and_imc_so();
     test_sil_combined_fault_stress();
+    test_sil_commissioning_and_interchangeable_runner();
 #if TEMSYS_ENABLE_DYNAMIC_ALLOC
     test_dynamic_create_destroy_parity();
 #endif

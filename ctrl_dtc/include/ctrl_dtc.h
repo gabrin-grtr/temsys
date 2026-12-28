@@ -1,6 +1,6 @@
 /**
  * @file ctrl_dtc.h
- * @brief Decoupled dead-time compensator with Smith predictor and optional mismatch filter.
+ * @brief Dead-time compensator with Smith predictor and optional mismatch filter.
  *
  * Step sequence per sample k:
  *   1. ctrl_dtc_compensate(dtc, y_measured, &y_compensated)

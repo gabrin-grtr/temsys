@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "Signal conditioning, angle unwrapping, Welford statistics, sensor voting, CUSUM, and I/Q helpers."
 license: "Apache-2.0"
 maintainers:

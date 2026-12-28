@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "Linear Kalman observer for 1D, constant-velocity, and constant-acceleration models."
 license: "Apache-2.0"
 maintainers:

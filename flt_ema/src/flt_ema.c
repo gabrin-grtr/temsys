@@ -1,6 +1,6 @@
 /**
  * @file flt_ema.c
- * @brief N-dimensional exponential moving average filter implementation.
+ * @brief Exponential moving average filter implementation.
  */
 
 #include "flt_ema.h"

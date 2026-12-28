@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional filtered discrete differentiator.
+Filtered differentiator.
 
 ## Mathematical Model
 

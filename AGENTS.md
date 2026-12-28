@@ -6,11 +6,11 @@ Instructions for coding agents maintaining or extending the Temsys repository.
 
 * `core/include/`: shared configuration, types, fault flags, platform hooks, and attitude math
 * `sig_*`: stateless conditioning, online statistics, voting, event detection, and spectral analysis
-* `flt_*`: causal sample-by-sample filters
+* `flt_*`: discrete filters
 * `obs_*`: state observers with separated predict and update steps
 * `att_*`: 3D orientation estimators outputting quaternions and Euler angles
-* `ctrl_*`: controllers, compensators, and setpoint profile generators
-* `sim/`: host-only simulation, metrics, recursive least squares, and C ABI bridge
+* `ctrl_*`: controllers, compensators, autotuners, and setpoint profile generators
+* `sim/`: simulation suite, metrics, recursive least squares, and C ABI bridge
 * `docs/user/`: consumer documentation
 * `docs/dev/`: maintainer documentation
 
