@@ -1,4 +1,4 @@
-version: "0.4.0"
+version: "0.5.0"
 description: "N-dimensional first-order low-pass IIR filter in C."
 license: "Apache-2.0"
 maintainers:

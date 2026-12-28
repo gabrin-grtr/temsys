@@ -6,6 +6,7 @@ add_library(temsys_sim STATIC
     src/sim_plant.c
     src/sim_sensor.c
     src/sim_metrics.c
+    src/sim_rls.c
 )
 add_library(temsys::sim ALIAS temsys_sim)
 

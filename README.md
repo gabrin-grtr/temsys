@@ -1,19 +1,32 @@
 # Temsys
 
-Modular C library collection for signal filtering, state estimation, and dynamic system control. Runs on desktop Linux and embedded microcontrollers without external runtime dependencies.
+Modular C library collection for signal utilities, filtering, state observation, attitude estimation, and dynamic system control. Runs on desktop Linux and embedded microcontrollers with static caller-owned storage and zero external runtime dependencies.
 
 ## Included Modules
 
-| Module | Domain | Description |
+| Module | Prefix | Description |
 | :--- | :--- | :--- |
-| `core` | Core | Shared status codes, numeric types, fault flags, and platform hooks |
-| `flt_lpf` | Signal Processing | Smooths signals by removing high-frequency noise |
-| `flt_ema` | Signal Processing | Smooths readings with higher weight on recent samples |
-| `flt_abg` | Observers | Estimates position, velocity, and acceleration from position |
-| `att_madgwick` | Attitude Estimation | Computes 3D orientation from inertial and magnetic sensors |
-| `ctrl_pid` | Control | Regulates physical variables toward a reference using PID control |
-| `ctrl_imc` | Control | Regulates first-order systems from physical plant parameters |
-| `sim` | Simulation (Host) | Models plants, sensor faults, and closed-loop metrics for SIL testing (`TEMSYS_BUILD_SIM=ON`) |
+| `core` | `core` | Shared status codes, numeric types, fault flags, platform hooks, and `att_math.h` |
+| `sig_utils` | `sig` | Signal conditioning (`clamp`, `deadzone`, `unwrap`, hysteresis), sensor voter, Welford stats, CUSUM, and I/Q primitives |
+| `sig_spectral` | `sig` | Embedded Goertzel detector and caller-buffer static radix-2 real FFT |
+| `flt_lpf` | `flt` | First-order low-pass IIR filter |
+| `flt_ema` | `flt` | Exponential moving average filter |
+| `flt_abg` | `flt` | Alpha-beta-gamma kinematic tracker |
+| `flt_median` | `flt` | Fixed-window median filter for outlier rejection |
+| `flt_biquad` | `flt` | Cascaded second-order sections (SOS) with first-order fast-path collapse |
+| `flt_notch` | `flt` | Narrow-band notch filter parameterized by center frequency and Q |
+| `flt_complementary` | `flt` | Direct and rate-integrating two-source complementary filter |
+| `flt_diff` | `flt` | Band-limited discrete differentiator |
+| `obs_kalman` | `obs` | Low-order linear Kalman observer (1D, CV, CA) with asynchronous updates and innovation gating |
+| `att_madgwick` | `att` | Madgwick 6-DOF/9-DOF AHRS orientation estimator |
+| `att_mahony` | `att` | Mahony 6-DOF/9-DOF AHRS orientation estimator with PI gyro-bias correction |
+| `ctrl_pid` | `ctrl` | N-dimensional PID controller with anti-windup, bumpless transfer, and fault detection |
+| `ctrl_imc` | `ctrl` | First-order and second-order Internal Model Control (IMC) with bumpless transfer and hot-tuning |
+| `ctrl_dtc` | `ctrl` | Generic decoupled dead-time compensator (Smith predictor and mismatch filter) |
+| `ctrl_onoff` | `ctrl` | Hysteresis controller with minimum ON/OFF dwell timers and safe-state handling |
+| `ctrl_ramp` | `ctrl` | Asymmetric setpoint ramp limiter and trapezoidal velocity/acceleration profiler |
+| `ctrl_leadlag` | `ctrl` | Tustin-discretized lead-lag phase compensator |
+| `sim` | `sim` | Host-only SIL plant/sensor simulator, metrics, `sim_rls`, and `temsys_studio` ABI bridge |
 
 ## Specifications
 
@@ -38,9 +51,13 @@ ctest --test-dir build --output-on-failure
 | :--- | :--- | :--- |
 | `TEMSYS_ENABLE_DYNAMIC_ALLOC` | `OFF` | Enable optional `<mod>_create` / `<mod>_destroy` heap APIs |
 | `TEMSYS_USE_DOUBLE` | `OFF` | Use `double` instead of `float` for `temsys_real_t` |
+| `TEMSYS_ENABLE_SAFETY_CHECKS` | `ON` | Compile runtime `NaN`/`Inf`, range, and stale-sample safety checks |
+| `TEMSYS_ENABLE_DIAGNOSTICS` | `ON` | Compile non-essential diagnostic getters |
+| `TEMSYS_ENABLE_GC_SECTIONS` | `ON` | Enable `-ffunction-sections -fdata-sections` and `--gc-sections` |
+| `TEMSYS_ENABLE_LTO` | `OFF` | Enable link-time optimization (IPO/LTO) |
 | `TEMSYS_STRICT_WARNINGS` | `ON` | Enable `-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion` |
 | `TEMSYS_ENABLE_SANITIZERS` | `OFF` | Enable ASan and UBSan on host builds |
-| `TEMSYS_BUILD_SIM` | `OFF` | Build the host-only `sim` module, `temsys_studio` bridge, and SIL tests |
+| `TEMSYS_BUILD_SIM` | `ON` | Build the host-only `sim` module, `temsys_studio` bridge, and SIL tests |
 | `TEMSYS_BUILD_<MODULE>` | `ON` | Enable or disable individual module targets |
 
 ### Integration in Specific Environments

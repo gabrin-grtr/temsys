@@ -226,7 +226,7 @@ temsys_status_t ctrl_onoff_process(ctrl_onoff_handle_t ctrl,
 
         if (want_on != curr_on) {
             const temsys_real_t min_dwell = curr_on ? ctrl->min_on_time_s : ctrl->min_off_time_s;
-            if (ctrl->dwell_time[i] + (temsys_real_t)1e-9 >= min_dwell) {
+            if (ctrl->dwell_time[i] + (ctrl->dt * (temsys_real_t)1e-4) >= min_dwell) {
                 ctrl->is_on[i] = want_on ? (temsys_real_t)1.0 : (temsys_real_t)0.0;
                 ctrl->dwell_time[i] = ctrl->dt;
             } else {

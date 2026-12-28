@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+* Signal utility modules (`sig_utils`, `sig_spectral`): inline conditioning (`clamp`, `deadzone`, `wrap_pi`, hysteresis), angle unwrapper, constant-memory Welford statistics, 2–8 channel redundant sensor voter, two-sided CUSUM event detector, I/Q quadrature/envelope/instantaneous-frequency primitives, Goertzel single-frequency detector, and caller-buffer static radix-2 real FFT.
+* Filtering suite (`flt_median`, `flt_biquad`, `flt_notch`, `flt_complementary`, `flt_diff`): fixed-window median outlier rejection, cascaded second-order sections with init-time first-order fast-path dispatch, narrow-band frequency/Q notch wrapper, direct and rate-integrating complementary fusion, and band-limited discrete differentiator.
+* State observer and attitude suite (`obs_kalman`, `att_mahony`, `core/include/att_math.h`): low-order linear Kalman observer (1D, CV, CA) with separated asynchronous `predict(dt)`/`update(z, R)`, Joseph-form covariance stability, and innovation gating; Mahony 6-DOF/9-DOF AHRS with PI gyro-bias correction; shared pure quaternion/Euler/rotation-matrix helpers.
+* Control and compensation suite (`ctrl_dtc`, `ctrl_onoff`, `ctrl_ramp`, `ctrl_leadlag`, and second-order `ctrl_imc`): generic decoupled dead-time compensator (Smith predictor and mismatch filter), hysteresis controller with minimum dwell timers, asymmetric ramp limiter and trapezoidal profiler, Tustin lead-lag compensator, and `CTRL_IMC_ORDER_SECOND` support in `ctrl_imc`.
+* Compile-time optimization switches in `core/include/temsys_config.h` and `CMakeLists.txt`: `TEMSYS_ENABLE_SAFETY_CHECKS`, `TEMSYS_ENABLE_DIAGNOSTICS`, `TEMSYS_ENABLE_GC_SECTIONS`, and `TEMSYS_ENABLE_LTO`.
+* Lightweight 1–2 parameter Recursive Least Squares (`sim_rls`) and multi-module SIL integration tests in `sim/test/test_sim_host.c`.
+
+### Changed
+
+* **BREAKING:** Standardized the canonical 3–4 letter prefix registry (`sig`, `flt`, `obs`, `att`, `ctrl`, `sim`) by renaming `filter_lpf`, `filter_ema`, and `filter_abg` to `flt_lpf`, `flt_ema`, and `flt_abg`.
+* Synchronized `TEMSYS_VERSION_*` macros in `core/include/temsys_config.h`, `CMakeLists.txt`, and all `idf_component.yml` manifests to `0.5.0`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
