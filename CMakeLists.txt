@@ -11,7 +11,9 @@ if(DEFINED IDF_VER)
             "flt_notch/src/flt_notch.c"
             "flt_complementary/src/flt_complementary.c"
             "flt_diff/src/flt_diff.c"
+            "obs_kalman/src/obs_kalman.c"
             "att_madgwick/src/att_madgwick.c"
+            "att_mahony/src/att_mahony.c"
             "ctrl_pid/src/ctrl_pid.c"
             "ctrl_imc/src/ctrl_imc.c"
         INCLUDE_DIRS
@@ -26,7 +28,9 @@ if(DEFINED IDF_VER)
             "flt_notch/include"
             "flt_complementary/include"
             "flt_diff/include"
+            "obs_kalman/include"
             "att_madgwick/include"
+            "att_mahony/include"
             "ctrl_pid/include"
             "ctrl_imc/include"
     )
@@ -55,7 +59,9 @@ else()
     option(TEMSYS_BUILD_FLT_NOTCH "Build flt_notch module" ON)
     option(TEMSYS_BUILD_FLT_COMPLEMENTARY "Build flt_complementary module" ON)
     option(TEMSYS_BUILD_FLT_DIFF "Build flt_diff module" ON)
+    option(TEMSYS_BUILD_OBS_KALMAN "Build obs_kalman module" ON)
     option(TEMSYS_BUILD_ATT_MADGWICK "Build att_madgwick module" ON)
+    option(TEMSYS_BUILD_ATT_MAHONY "Build att_mahony module" ON)
     option(TEMSYS_BUILD_CTRL_PID "Build ctrl_pid module" ON)
     option(TEMSYS_BUILD_CTRL_IMC "Build ctrl_imc module" ON)
 
@@ -137,9 +143,17 @@ else()
         add_subdirectory(flt_diff)
         target_link_libraries(temsys_all INTERFACE flt_diff)
     endif()
+    if(TEMSYS_BUILD_OBS_KALMAN)
+        add_subdirectory(obs_kalman)
+        target_link_libraries(temsys_all INTERFACE obs_kalman)
+    endif()
     if(TEMSYS_BUILD_ATT_MADGWICK)
         add_subdirectory(att_madgwick)
         target_link_libraries(temsys_all INTERFACE att_madgwick)
+    endif()
+    if(TEMSYS_BUILD_ATT_MAHONY)
+        add_subdirectory(att_mahony)
+        target_link_libraries(temsys_all INTERFACE att_mahony)
     endif()
     if(TEMSYS_BUILD_CTRL_PID)
         add_subdirectory(ctrl_pid)
