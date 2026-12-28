@@ -9,6 +9,7 @@
 ## Formatting
 
 * Write repository documentation in English with Title Case headings and clear, direct prose.
+* Use the canonical unit tokens from [Units and Conventions](../user/units.md) in plain text inside Markdown tables and in square brackets inside C header comments.
 * Use standard Markdown math blocks for equations in guides.
 
 ## Suggested Module README Sections

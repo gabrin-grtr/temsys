@@ -10,6 +10,7 @@ Guides for integrating and using Temsys:
 * [Error Handling](user/error-handling.md)
 * [Safety](user/safety.md)
 * [Operating Modes](user/operating-modes.md)
+* [Units and Conventions](user/units.md)
 * [Selection Guide](user/selection-guide.md)
 * [Composition Patterns](user/composition.md)
 * [Simulation](user/simulation.md)

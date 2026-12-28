@@ -11,14 +11,16 @@ N-dimensional setpoint ramp limiter and trapezoidal profile generator.
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `sample_period_s` | s | `> 0` | required |
-| `max_rise_rate_per_s` | `units/s` | `> 0` | required |
-| `max_fall_rate_per_s` | `units/s` | finite | defaults to `max_rise_rate_per_s` |
-| `max_accel_per_s2` | `units/s^2` | finite | `<= 0` selects linear ramp |
-| `out_min`, `out_max` | `units` | `max > min` or both `0` | unbounded |
+| `max_rise_rate_per_s` | sig/s | `> 0` | required |
+| `max_fall_rate_per_s` | sig/s | finite | defaults to `max_rise_rate_per_s` |
+| `max_accel_per_s2` | sig/s² | finite | `<= 0` selects linear ramp |
+| `out_min`, `out_max` | sig | `max > min` or both `0` | unbounded |
 
 ## Constraints
 

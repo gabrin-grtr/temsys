@@ -17,11 +17,13 @@ $$
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `num_sections` | stages | `> 0` | required |
-| `sections` | coefficients | finite, `a0` normalized to `1` | required |
+| `sections` | array | finite, `a0` normalized to `1` | required |
 
 ## Constraints
 

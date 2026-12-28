@@ -30,11 +30,11 @@ typedef struct {
 typedef struct {
     size_t dim;                    /**< Channel count, greater than 0 */
     temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
-    temsys_real_t gain;            /**< Static DC gain */
+    temsys_real_t gain;            /**< Static DC gain [dimensionless] */
     temsys_real_t tau_zero_s;      /**< Zero time constant [s], non-negative */
     temsys_real_t tau_pole_s;      /**< Pole time constant [s], non-negative */
-    temsys_real_t out_min;         /**< Optional lower bound. Both bounds 0 disable */
-    temsys_real_t out_max;         /**< Optional upper bound */
+    temsys_real_t out_min;         /**< Optional lower bound [sig]. Both bounds 0 disable */
+    temsys_real_t out_max;         /**< Optional upper bound [sig] */
     temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_LEADLAG_BUFFER_SIZE(dim) elements */
 } ctrl_leadlag_config_t;
 

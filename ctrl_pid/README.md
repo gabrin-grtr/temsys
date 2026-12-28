@@ -25,14 +25,16 @@ $$
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `sample_period_s` | s | `> 0` | required |
-| `kp`, `ki`, `kd` | `u/y`, `u/(y s)`, `u s/y` | finite | `0` |
-| `out_min`, `out_max` | `u` | `out_max > out_min` or both `0` | unbounded |
-| `integral_min`, `integral_max` | `u` | `max > min` or both `0` | disabled |
-| `meas_min`, `meas_max` | `y` | `max > min` or both `0` | disabled |
+| `kp`, `ki`, `kd` | ctrl/meas, ctrl/(meas·s), ctrl·s/meas | finite | `0` |
+| `out_min`, `out_max` | ctrl | `out_max > out_min` or both `0` | unbounded |
+| `integral_min`, `integral_max` | ctrl | `max > min` or both `0` | disabled |
+| `meas_min`, `meas_max` | meas | `max > min` or both `0` | disabled |
 | `stale_sample_limit` | samples | `>= 0` | `0` disables |
 
 ## Constraints

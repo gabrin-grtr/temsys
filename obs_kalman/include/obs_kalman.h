@@ -35,9 +35,9 @@ typedef enum {
 
 typedef struct {
     obs_kalman_model_t model;     /**< State transition model */
-    temsys_real_t process_noise;  /**< Process noise intensity q, non-negative */
-    temsys_real_t initial_cov;    /**< Initial diagonal covariance. Zero selects 1.0 */
-    temsys_real_t gate_sigma;     /**< Innovation gate in standard deviations. Values <= 0 disable */
+    temsys_real_t process_noise;  /**< Process noise intensity [meas²/s] (1D), [meas²/s³] (CV), or [meas²/s⁵] (CA) */
+    temsys_real_t initial_cov;    /**< Initial diagonal covariance [meas²]. Zero selects 1.0 */
+    temsys_real_t gate_sigma;     /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
 } obs_kalman_config_t;
 
 typedef struct obs_kalman_t *obs_kalman_handle_t;

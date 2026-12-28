@@ -67,31 +67,31 @@ typedef struct {
 typedef struct {
     size_t dim;                                          /**< Channel count, greater than 0 */
     ctrl_imc_order_t order;                              /**< Plant model order */
-    temsys_real_t sample_period_s;                       /**< Sampling period in seconds, greater than 0 */
+    temsys_real_t sample_period_s;                       /**< Sampling period [s], greater than 0 */
 
     /* Optional per-channel arrays. When NULL, the scalar value applies to all channels. */
-    const temsys_real_t *plant_gain_array;               /**< Plant static gains [y/u], size dim, may be NULL */
+    const temsys_real_t *plant_gain_array;               /**< Plant static gains [meas/ctrl], size dim, may be NULL */
     const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s], size dim, may be NULL */
     const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s], size dim, may be NULL */
-    temsys_real_t plant_gain;                            /**< Scalar plant static gain [y/u], non-zero */
+    temsys_real_t plant_gain;                            /**< Scalar plant static gain [meas/ctrl], non-zero */
     temsys_real_t plant_time_constant_s;                 /**< First time constant [s], greater than 0 */
     temsys_real_t plant_time_constant2_s;                /**< Second real time constant [s] when natural frequency is 0 */
     temsys_real_t plant_natural_freq_rad_s;              /**< Natural frequency [rad/s] for second-order mode */
-    temsys_real_t plant_damping_ratio;                   /**< Damping ratio, non-negative, used when natural frequency exceeds 0 */
+    temsys_real_t plant_damping_ratio;                   /**< Damping ratio [dimensionless], non-negative, used when natural frequency exceeds 0 */
     temsys_real_t control_time_constant_s;               /**< Closed-loop time constant [s], greater than 0 */
 
     /* Optional output bounds. When both scalar bounds are 0 and arrays are NULL, output is unbounded. */
-    const temsys_real_t *out_min_array;                  /**< Lower output limits, size dim, may be NULL */
-    const temsys_real_t *out_max_array;                  /**< Upper output limits, size dim, may be NULL */
-    temsys_real_t out_min;                               /**< Scalar lower output limit */
-    temsys_real_t out_max;                               /**< Scalar upper output limit */
+    const temsys_real_t *out_min_array;                  /**< Lower output limits [ctrl], size dim, may be NULL */
+    const temsys_real_t *out_max_array;                  /**< Upper output limits [ctrl], size dim, may be NULL */
+    temsys_real_t out_min;                               /**< Scalar lower output limit [ctrl] */
+    temsys_real_t out_max;                               /**< Scalar upper output limit [ctrl] */
 
-    temsys_real_t max_rate_per_s;                        /**< Output slew-rate limit [units/s]. Values <= 0 disable */
-    temsys_real_t safe_output;                           /**< Output emitted during safe state or input fault */
+    temsys_real_t max_rate_per_s;                        /**< Output slew-rate limit [ctrl/s]. Values <= 0 disable */
+    temsys_real_t safe_output;                           /**< Output emitted during safe state or input fault [ctrl] */
 
     /* Measurement range and stale-sample detection. Zero disables each check. */
-    temsys_real_t meas_min;                              /**< Lower valid measurement bound [y] */
-    temsys_real_t meas_max;                              /**< Upper valid measurement bound [y] */
+    temsys_real_t meas_min;                              /**< Lower valid measurement bound [meas] */
+    temsys_real_t meas_max;                              /**< Upper valid measurement bound [meas] */
     uint32_t stale_sample_limit;                         /**< Consecutive identical samples required to flag a fault */
     temsys_real_t stale_sample_epsilon;                  /**< Equality tolerance for stale-sample comparison, non-negative */
     bool auto_safe_on_fault;                             /**< Enter safe state on stale-sample or range faults */

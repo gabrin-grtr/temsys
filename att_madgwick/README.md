@@ -16,11 +16,13 @@ $$
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `sample_period_s` | s | `> 0` | required |
 | `beta` | dimensionless | `>= 0` | `0` selects `0.1` |
-| `remap` | axis rules | `source_axis` in `0..2`, `sign` in `+1, -1` | identity |
+| `remap` | struct | `source_axis` in `0..2`, `sign` in `+1, -1` | identity |
 
 ## Constraints
 

@@ -25,12 +25,14 @@ $$
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `order` | enum | `FIRST` or `SECOND` | `FIRST` |
 | `sample_period_s` | s | `> 0` | required |
-| `plant_gain` | `y/u` | `abs(kp) >= 1e-6` | required |
+| `plant_gain` | meas/ctrl | `abs(kp) >= 1e-6` | required |
 | `plant_time_constant_s` | s | `> 0` | required for `FIRST` |
 | `plant_natural_freq_rad_s` | rad/s | `> 0` | optional for `SECOND` |
 | `control_time_constant_s` | s | `> 0` | required |

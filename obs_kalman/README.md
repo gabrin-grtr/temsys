@@ -10,12 +10,14 @@ Linear Kalman observer for 1D, constant-velocity, and constant-acceleration mode
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `model` | enum | `1D`, `CV`, or `CA` | required |
-| `process_noise` | intensity | `>= 0` | required |
-| `initial_cov` | variance | `>= 0` | `0` selects `1.0` |
-| `gate_sigma` | sigmas | any finite value | `<= 0` disables gating |
+| `process_noise` | meas²/s (1D), meas²/s³ (CV), meas²/s⁵ (CA) | `>= 0` | required |
+| `initial_cov` | meas² | `>= 0` | `0` selects `1.0` |
+| `gate_sigma` | dimensionless | innovation std dev; `<= 0` disables gating | disabled |
 
 ## Constraints
 

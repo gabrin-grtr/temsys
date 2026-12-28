@@ -13,7 +13,7 @@ extern "C" {
 
 typedef enum {
     SIM_SIGNAL_STEP = 0, /**< Step from initial_value to initial_value + amplitude at start_s */
-    SIM_SIGNAL_RAMP,     /**< Linear ramp with slope = amplitude [units/s] starting at start_s */
+    SIM_SIGNAL_RAMP,     /**< Linear ramp with slope = amplitude [sig/s] starting at start_s */
     SIM_SIGNAL_SINE,     /**< Sinusoid: offset + amplitude * sin(2 * pi * freq_hz * t + phase_rad) */
     SIM_SIGNAL_CHIRP     /**< Linear frequency sweep from freq_hz to end_freq_hz over duration_s */
 } sim_signal_type_t;
@@ -21,7 +21,7 @@ typedef enum {
 typedef struct {
     sim_signal_type_t type;
     temsys_real_t sample_period_s; /**< Sampling period [s] (> 0) */
-    temsys_real_t amplitude;       /**< Step height, ramp slope [units/s], or wave amplitude */
+    temsys_real_t amplitude;       /**< Step height [sig], ramp slope [sig/s], or wave amplitude [sig] */
     temsys_real_t offset;          /**< Initial / DC offset */
     temsys_real_t start_s;         /**< Start time [s] (>= 0) */
     temsys_real_t freq_hz;         /**< Base or start frequency [Hz] for SINE and CHIRP */

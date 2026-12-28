@@ -133,7 +133,7 @@ typedef enum {
 
 typedef struct {
     sig_utils_voter_mode_t mode; /**< Voting strategy */
-    temsys_real_t max_spread;    /**< Maximum deviation from median before exclusion. Values <= 0 disable */
+    temsys_real_t max_spread;    /**< Maximum deviation from median before exclusion [sig]. Values <= 0 disable */
 } sig_utils_voter_config_t;
 
 temsys_status_t sig_utils_vote(const sig_utils_voter_config_t *config,

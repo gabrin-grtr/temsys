@@ -10,11 +10,13 @@ Caller-owned component structs.
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
-| `max_spread` | signal unit | any finite value | `<= 0` disables exclusion |
-| `drift` | signal unit | `>= 0` | required |
-| `threshold` | signal unit | `> 0` | required |
+| `max_spread` | sig | any finite value | `<= 0` disables exclusion |
+| `drift` | sig | `>= 0` | required |
+| `threshold` | sig | `> 0` | required |
 
 ## Constraints
 

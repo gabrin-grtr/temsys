@@ -27,14 +27,14 @@ typedef struct {
 typedef struct {
     size_t dim;                    /**< Channel count, greater than 0 */
     temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
-    temsys_real_t hysteresis;      /**< Full hysteresis band width, non-negative */
-    temsys_real_t on_output;       /**< Output when active */
-    temsys_real_t off_output;      /**< Output when inactive */
-    temsys_real_t safe_output;     /**< Output during safe state or input fault */
+    temsys_real_t hysteresis;      /**< Full hysteresis band width [meas], non-negative */
+    temsys_real_t on_output;       /**< Output when active [ctrl] */
+    temsys_real_t off_output;      /**< Output when inactive [ctrl] */
+    temsys_real_t safe_output;     /**< Output during safe state or input fault [ctrl] */
     temsys_real_t min_on_time_s;   /**< Minimum active dwell time [s], non-negative */
     temsys_real_t min_off_time_s;  /**< Minimum inactive dwell time [s], non-negative */
-    temsys_real_t meas_min;        /**< Optional lower measurement bound. Both bounds 0 disable */
-    temsys_real_t meas_max;        /**< Optional upper measurement bound */
+    temsys_real_t meas_min;        /**< Optional lower measurement bound [meas]. Both bounds 0 disable */
+    temsys_real_t meas_max;        /**< Optional upper measurement bound [meas] */
     bool invert;                   /**< False activates below setpoint, true activates above setpoint */
     temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_ONOFF_BUFFER_SIZE(dim) elements */
 } ctrl_onoff_config_t;

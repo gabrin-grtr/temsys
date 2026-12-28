@@ -63,10 +63,10 @@ typedef struct {
 
     /* Statistical gains derived from lambda = dt^2 * maneuverability / measurement_noise. */
     struct {
-        const temsys_real_t *maneuverability_array;   /**< Process acceleration scale, size dim, may be NULL */
-        const temsys_real_t *measurement_noise_array; /**< Measurement noise variance, size dim, may be NULL */
-        temsys_real_t maneuverability;                /**< Scalar maneuverability, greater than 0 */
-        temsys_real_t measurement_noise;              /**< Scalar measurement noise variance, greater than 0 */
+        const temsys_real_t *maneuverability_array;   /**< Process maneuverability scale [meas²/s²], size dim, may be NULL */
+        const temsys_real_t *measurement_noise_array; /**< Measurement noise variance [meas²], size dim, may be NULL */
+        temsys_real_t maneuverability;                /**< Scalar maneuverability scale [meas²/s²], greater than 0 */
+        temsys_real_t measurement_noise;              /**< Scalar measurement noise variance [meas²], greater than 0 */
     } statistical;
 
     /* Caller buffer of FLT_ABG_BUFFER_SIZE(dim) temsys_real_t elements.

@@ -11,6 +11,8 @@ N-dimensional biquad notch filter parameterized by center frequency and quality 
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |

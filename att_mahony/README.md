@@ -10,6 +10,8 @@ Mahony AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG sensors with PI g
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `sample_period_s` | s | `> 0` | required |

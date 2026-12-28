@@ -31,7 +31,7 @@ typedef struct {
 
     /* Additive bias and linear thermal drift */
     temsys_real_t bias;
-    temsys_real_t drift_per_s;     /**< Drift rate [units/s] */
+    temsys_real_t drift_per_s;     /**< Drift rate [meas/s] */
 
     /* Gaussian white noise */
     temsys_real_t noise_std;       /**< Standard deviation, non-negative. Zero disables */

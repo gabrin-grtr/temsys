@@ -11,6 +11,8 @@ Provides a Goertzel single-tone detector and a static radix-2 real FFT.
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `target_freq_hz` | Hz | `[0, sample_rate_hz / 2)` | required |

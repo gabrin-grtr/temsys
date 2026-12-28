@@ -37,7 +37,7 @@ typedef enum {
 typedef struct {
     ctrl_dtc_model_t model;                 /**< Internal delay-free plant model */
     temsys_real_t sample_period_s;          /**< Sampling period [s], greater than 0 */
-    temsys_real_t plant_gain;               /**< Static plant gain kp */
+    temsys_real_t plant_gain;               /**< Static plant gain [meas/ctrl] */
     temsys_real_t plant_time_constant_s;    /**< Time constant tau_p [s] for first-order mode */
     temsys_real_t plant_natural_freq_rad_s; /**< Natural frequency wn [rad/s] for second-order mode */
     temsys_real_t plant_damping_ratio;      /**< Damping ratio zeta for second-order mode, non-negative */

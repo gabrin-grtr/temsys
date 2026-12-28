@@ -17,13 +17,15 @@ $$
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `sample_period_s` | s | `> 0` | required |
 | `gain` | dimensionless | finite | `0` |
 | `tau_zero_s`, `tau_pole_s` | s | `>= 0` | `0` |
-| `out_min`, `out_max` | `units` | `max > min` or both `0` | unbounded |
+| `out_min`, `out_max` | sig | `max > min` or both `0` | unbounded |
 
 ## Constraints
 

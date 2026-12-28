@@ -11,11 +11,13 @@ Dead-time compensator implementing a Smith predictor with an optional first-orde
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `model` | enum | `FIRST_ORDER` or `SECOND_ORDER` | required |
 | `sample_period_s` | s | `> 0` | required |
-| `plant_gain` | `y/u` | finite | required |
+| `plant_gain` | meas/ctrl | finite | required |
 | `delay_steps` | samples | `>= 0` | required |
 | `mismatch_filter_tau_s` | s | `>= 0` | `0` disables filter |
 

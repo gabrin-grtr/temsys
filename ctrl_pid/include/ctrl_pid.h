@@ -54,32 +54,32 @@ typedef struct {
 
 typedef struct {
     size_t dim;                         /**< Channel count, greater than 0 */
-    temsys_real_t sample_period_s;      /**< Sampling period in seconds, greater than 0 */
+    temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
 
     /* Optional per-channel arrays. When NULL, the scalar value applies to all channels. */
-    const temsys_real_t *kp_array;      /**< Proportional gains [u/y], size dim, may be NULL */
-    const temsys_real_t *ki_array;      /**< Integral gains [u/(y*s)], size dim, may be NULL */
-    const temsys_real_t *kd_array;      /**< Derivative gains [u*s/y], size dim, may be NULL */
-    temsys_real_t kp;                   /**< Scalar proportional gain [u/y] */
-    temsys_real_t ki;                   /**< Scalar integral gain [u/(y*s)] */
-    temsys_real_t kd;                   /**< Scalar derivative gain [u*s/y] */
+    const temsys_real_t *kp_array;      /**< Proportional gains [ctrl/meas], size dim, may be NULL */
+    const temsys_real_t *ki_array;      /**< Integral gains [ctrl/(meas·s)], size dim, may be NULL */
+    const temsys_real_t *kd_array;      /**< Derivative gains [ctrl·s/meas], size dim, may be NULL */
+    temsys_real_t kp;                   /**< Scalar proportional gain [ctrl/meas] */
+    temsys_real_t ki;                   /**< Scalar integral gain [ctrl/(meas·s)] */
+    temsys_real_t kd;                   /**< Scalar derivative gain [ctrl·s/meas] */
 
     /* Optional output bounds. When both scalar bounds are 0 and arrays are NULL, output is unbounded. */
-    const temsys_real_t *out_min_array; /**< Lower output limits [u], size dim, may be NULL */
-    const temsys_real_t *out_max_array; /**< Upper output limits [u], size dim, may be NULL */
-    temsys_real_t out_min;              /**< Scalar lower output limit [u] */
-    temsys_real_t out_max;              /**< Scalar upper output limit [u] */
+    const temsys_real_t *out_min_array; /**< Lower output limits [ctrl], size dim, may be NULL */
+    const temsys_real_t *out_max_array; /**< Upper output limits [ctrl], size dim, may be NULL */
+    temsys_real_t out_min;              /**< Scalar lower output limit [ctrl] */
+    temsys_real_t out_max;              /**< Scalar upper output limit [ctrl] */
 
-    temsys_real_t max_rate_per_s;       /**< Output slew-rate limit [u/s]. Values <= 0 disable */
-    temsys_real_t safe_output;          /**< Output emitted during safe state or input fault [u] */
+    temsys_real_t max_rate_per_s;       /**< Output slew-rate limit [ctrl/s]. Values <= 0 disable */
+    temsys_real_t safe_output;          /**< Output emitted during safe state or input fault [ctrl] */
 
     /* Optional integral bounds. When both are 0, separate integral clamping is disabled. */
-    temsys_real_t integral_min;         /**< Lower integral clamp [u] */
-    temsys_real_t integral_max;         /**< Upper integral clamp [u] */
+    temsys_real_t integral_min;         /**< Lower integral clamp [ctrl] */
+    temsys_real_t integral_max;         /**< Upper integral clamp [ctrl] */
 
     /* Measurement range and stale-sample detection. Zero disables each check. */
-    temsys_real_t meas_min;             /**< Lower valid measurement bound [y] */
-    temsys_real_t meas_max;             /**< Upper valid measurement bound [y] */
+    temsys_real_t meas_min;             /**< Lower valid measurement bound [meas] */
+    temsys_real_t meas_max;             /**< Upper valid measurement bound [meas] */
     uint32_t stale_sample_limit;        /**< Consecutive identical samples required to flag a fault */
     temsys_real_t stale_sample_epsilon; /**< Equality tolerance for stale-sample comparison, non-negative */
     bool auto_safe_on_fault;            /**< Enter safe state on stale-sample or range faults */

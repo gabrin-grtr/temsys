@@ -11,13 +11,15 @@ N-dimensional hysteresis controller with minimum active and inactive dwell timer
 
 ## Parameters
 
+Unit symbols follow [Units and Conventions](../docs/user/units.md).
+
 | Field | Unit | Domain | Default |
 | :--- | :--- | :--- | :--- |
 | `dim` | channels | `> 0` | required |
 | `sample_period_s` | s | `> 0` | required |
-| `hysteresis` | `y` | `>= 0` | `0` |
+| `hysteresis` | meas | `>= 0` | `0` |
 | `min_on_time_s`, `min_off_time_s` | s | `>= 0` | `0` |
-| `meas_min`, `meas_max` | `y` | `max > min` or both `0` | disabled |
+| `meas_min`, `meas_max` | meas | `max > min` or both `0` | disabled |
 
 ## Constraints
 

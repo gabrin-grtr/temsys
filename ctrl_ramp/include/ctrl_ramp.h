@@ -27,11 +27,11 @@ typedef struct {
 typedef struct {
     size_t dim;                         /**< Channel count, greater than 0 */
     temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
-    temsys_real_t max_rise_rate_per_s;  /**< Maximum positive rate [units/s], greater than 0 */
-    temsys_real_t max_fall_rate_per_s;  /**< Maximum negative rate [units/s]. Values <= 0 default to max_rise_rate_per_s */
-    temsys_real_t max_accel_per_s2;     /**< Acceleration limit [units/s^2]. Values <= 0 use linear ramp mode */
-    temsys_real_t out_min;              /**< Optional lower bound. Both bounds 0 disable */
-    temsys_real_t out_max;              /**< Optional upper bound */
+    temsys_real_t max_rise_rate_per_s;  /**< Maximum positive rate [sig/s], greater than 0 */
+    temsys_real_t max_fall_rate_per_s;  /**< Maximum negative rate [sig/s]. Values <= 0 default to max_rise_rate_per_s */
+    temsys_real_t max_accel_per_s2;     /**< Acceleration limit [sig/s²]. Values <= 0 use linear ramp mode */
+    temsys_real_t out_min;              /**< Optional lower bound [sig]. Both bounds 0 disable */
+    temsys_real_t out_max;              /**< Optional upper bound [sig] */
     temsys_real_t *memory_buffer;       /**< Caller buffer of CTRL_RAMP_BUFFER_SIZE(dim) elements */
 } ctrl_ramp_config_t;
 
