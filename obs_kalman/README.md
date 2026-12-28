@@ -2,11 +2,11 @@
 
 ## Summary
 
-Linear Kalman observer for 1D, constant-velocity, and constant-acceleration models with separated predict and update calls.
+Linear Kalman observer for 1D, constant-velocity, and constant-acceleration models.
 
 ## Storage
 
-* Instance: `obs_kalman_storage_t` (no separate working buffer macro required)
+* Instance: `obs_kalman_storage_t`
 
 ## Parameters
 

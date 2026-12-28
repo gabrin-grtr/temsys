@@ -1,6 +1,6 @@
 # Temsys
 
-Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control. Targets desktop Linux and embedded microcontrollers using caller-allocated static storage and standard C headers.
+Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control on Linux and embedded microcontrollers.
 
 ## Module Catalog
 

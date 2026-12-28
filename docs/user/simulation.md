@@ -1,6 +1,6 @@
 # Simulation
 
-The `sim/` directory runs closed-loop tests on desktop hosts without target hardware.
+The `sim/` directory runs closed-loop tests on desktop hosts.
 
 ## Available Blocks
 

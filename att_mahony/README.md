@@ -6,7 +6,7 @@ Mahony AHRS orientation estimator for 6-DOF IMU and 9-DOF MARG sensors with PI g
 
 ## Storage
 
-* Instance: `att_mahony_storage_t` (uses `temsys_real_t` and `core/include/att_math.h`)
+* Instance: `att_mahony_storage_t`
 
 ## Parameters
 

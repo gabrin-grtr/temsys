@@ -1,24 +1,20 @@
 # Documentation Standards
 
-## Single Source of Truth
+## API Reference
 
-* Document exact function signatures, parameter units, domains, and return values inside public `.h` files for Doxygen.
-* Do not duplicate full function signatures in Markdown files.
-* Keep each Markdown file focused on one audience and one topic.
+* Document function signatures, units, ranges, and return values in public `.h` files for Doxygen.
+* Keep Markdown guides free of duplicated full C signatures.
+* Focus each Markdown file on a single topic and audience.
 
-## Style Rules
+## Formatting
 
-* Use English with Title Case headings, the Oxford comma, and plain direct verbs.
+* Use English, Title Case headings, and the Oxford comma.
 * Place periods and commas inside quotation marks.
-* Keep prose free of decorative banners, version echoes inside source comments, speculative guarantees, and filler adjectives.
-* Avoid stacking multiple parenthetical clauses, semicolons, or slashes in one comment or bullet; use separate sentences or tables instead.
-* Specify whether `*_BUFFER_SIZE` macros return element counts or byte counts.
-* Keep equations compatible with GitHub-flavored Markdown: avoid `\operatorname`, unescaped underscores, raw pipes, and `\,` thin spaces inside math blocks.
-* Never use LaTeX syntax in GitHub release notes.
+* Specify element count or byte count next to every `*_BUFFER_SIZE` macro.
+* Use GitHub-compatible LaTeX in Markdown math blocks.
+* Use plain Markdown in GitHub release notes because GitHub does not render LaTeX there.
 
-## Module README Order
-
-Every module `README.md` uses the following decoupled sections in order:
+## Module README Sections
 
 1. Summary
 2. Mathematical Model (when applicable)

@@ -1,10 +1,8 @@
 # Documentation Index
 
-Navigation map organized by reader role.
-
 ## Consumers
 
-Read these guides to integrate and operate Temsys as a black-box library:
+Guides for integrating and using Temsys:
 
 * [Installation](user/installation.md)
 * [Build Options](user/build-options.md)
@@ -19,7 +17,7 @@ Read these guides to integrate and operate Temsys as a black-box library:
 
 ## Maintainers
 
-Read these guides to understand internals, extend modules, and publish releases:
+Guides for architecture, conventions, building, and releasing:
 
 * [Architecture](dev/architecture.md)
 * [ABI Bridge](dev/abi-bridge.md)

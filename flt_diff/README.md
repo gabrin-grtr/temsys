@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional filtered discrete differentiator using backward Euler.
+N-dimensional filtered discrete differentiator.
 
 ## Mathematical Model
 

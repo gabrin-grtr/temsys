@@ -2,7 +2,7 @@
 
 ## Summary
 
-Decoupled dead-time compensator implementing a Smith predictor with an optional first-order mismatch filter.
+Dead-time compensator implementing a Smith predictor with an optional first-order mismatch filter.
 
 ## Storage
 

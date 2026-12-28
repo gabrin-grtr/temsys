@@ -6,7 +6,7 @@ Host-only simulation suite for closed-loop validation, fault injection, metrics 
 
 ## Storage
 
-Each simulator component uses its own opaque caller-allocated storage struct (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) plus caller buffers for transport delays or IIR state.
+Each simulator component uses its own storage struct (`sim_plant_storage_t`, `sim_sensor_storage_t`, `sim_metrics_storage_t`) and caller buffers for transport delays or IIR state.
 
 ## Parameters
 

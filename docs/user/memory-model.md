@@ -1,6 +1,6 @@
 # Memory Model
 
-Temsys uses caller-allocated static storage by default so memory usage is known at link time and no heap allocator is required.
+Temsys uses static storage provided by the caller by default.
 
 ## Storage Components
 

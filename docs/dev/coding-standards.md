@@ -2,7 +2,7 @@
 
 ## Language Subset
 
-* Write ISO C99 compatible code with no compiler-specific extensions outside `core/include/temsys_port.h`.
+* Target ISO C99. Keep compiler extensions inside `core/include/temsys_port.h`.
 * Compile cleanly under `-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion`.
 * Use `temsys_real_t` and `TEMSYS_*` math macros so modules work identically under `float` and `double`.
 
@@ -18,4 +18,3 @@
 
 * Precompute reciprocals such as `1 / dt` and filter coefficients during `*_init()` rather than per sample.
 * Mark cold fault branches with `TEMSYS_UNLIKELY()`.
-* Do not add manual SIMD code unless benchmarks prove a real bottleneck.

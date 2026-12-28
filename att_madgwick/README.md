@@ -12,7 +12,7 @@ $$
 
 ## Storage
 
-* Instance: `att_madgwick_storage_t` (uses `temsys_real_t` and `core/include/att_math.h`)
+* Instance: `att_madgwick_storage_t`
 
 ## Parameters
 

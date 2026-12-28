@@ -1,7 +1,5 @@
 # Numerical Methods
 
-Summary of discretization, integration, and numerical stability choices across modules.
-
 | Module | Method | Key Detail |
 | :--- | :--- | :--- |
 | `flt_lpf` | Backward Euler | Guarantees smoothing factor in `(0, 1]` without `exp()` |

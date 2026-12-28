@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional cascaded second-order sections IIR filter in Direct Form II Transposed.
+N-dimensional cascaded second-order sections IIR filter.
 
 ## Mathematical Model
 

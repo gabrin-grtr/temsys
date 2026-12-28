@@ -1,6 +1,6 @@
 # Naming and Layout
 
-All modules follow a closed prefix registry and uniform symbol symmetry.
+All modules follow the prefix registry and consistent naming rules below.
 
 ## Prefix Registry
 
@@ -13,7 +13,7 @@ All modules follow a closed prefix registry and uniform symbol symmetry.
 | `ctrl` | control | Controllers, compensators, and setpoint profile generators |
 | `sim` | simulation | Host simulation, metrics, identification, and ABI bridge |
 
-Prefixes are lowercase, three to four letters, and chosen from established engineering abbreviations without ambiguous consonant dropping. New prefixes require approval before adding modules.
+Prefixes are lowercase, three to four letters, and based on standard engineering abbreviations. New prefixes require adding an entry to the registry before introducing modules.
 
 ## Directory Layout
 

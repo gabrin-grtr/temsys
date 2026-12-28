@@ -1,7 +1,5 @@
 # Building
 
-Local CMake build profiles for development and verification.
-
 ## Default Development Build
 
 ```bash

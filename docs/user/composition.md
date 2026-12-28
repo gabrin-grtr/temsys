@@ -1,6 +1,6 @@
 # Composition Patterns
 
-Complex control and signal pipelines are assembled by connecting independent modules through explicit data flow.
+Connect independent modules in sequence to build control and signal-processing loops.
 
 ## Delayed Closed-Loop Control
 

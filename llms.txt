@@ -1,6 +1,6 @@
 # Temsys
 
-> Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control with caller-allocated static storage.
+> Modular C library collection for signal conditioning, filtering, state observation, attitude estimation, and feedback control.
 
 ## Core Headers
 
@@ -26,7 +26,7 @@
 - [att_mahony/include/att_mahony.h](att_mahony/include/att_mahony.h): Mahony 6-DOF and 9-DOF AHRS estimator
 - [ctrl_pid/include/ctrl_pid.h](ctrl_pid/include/ctrl_pid.h): Parallel PID controller (`CTRL_PID_BUFFER_SIZE`)
 - [ctrl_imc/include/ctrl_imc.h](ctrl_imc/include/ctrl_imc.h): First-order and second-order IMC controller (`CTRL_IMC_BUFFER_SIZE`)
-- [ctrl_dtc/include/ctrl_dtc.h](ctrl_dtc/include/ctrl_dtc.h): Decoupled dead-time compensator (`CTRL_DTC_BUFFER_SIZE`)
+- [ctrl_dtc/include/ctrl_dtc.h](ctrl_dtc/include/ctrl_dtc.h): Dead-time compensator (`CTRL_DTC_BUFFER_SIZE`)
 - [ctrl_onoff/include/ctrl_onoff.h](ctrl_onoff/include/ctrl_onoff.h): Hysteresis controller with dwell timers (`CTRL_ONOFF_BUFFER_SIZE`)
 - [ctrl_ramp/include/ctrl_ramp.h](ctrl_ramp/include/ctrl_ramp.h): Ramp limiter and trapezoidal profile generator (`CTRL_RAMP_BUFFER_SIZE`)
 - [ctrl_leadlag/include/ctrl_leadlag.h](ctrl_leadlag/include/ctrl_leadlag.h): Tustin lead-lag compensator (`CTRL_LEADLAG_BUFFER_SIZE`)

@@ -2,7 +2,7 @@
 
 ## Summary
 
-N-dimensional lead-lag compensator discretized with Tustin.
+N-dimensional lead-lag compensator.
 
 ## Mathematical Model
 

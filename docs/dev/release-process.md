@@ -6,7 +6,7 @@ Temsys follows Semantic Versioning (`MAJOR.MINOR.PATCH`).
 
 ```mermaid
 flowchart LR
-    Feat[feat/* branch] --> Verify[3-matrix verification]
+    Feat[feat/* branch] --> Verify[Run verification builds]
     Verify --> Merge[Merge --no-ff into main]
     Merge --> Tag[Annotated tag vX.Y.Z]
     Tag --> Push[Push main and tag]
@@ -20,4 +20,4 @@ flowchart LR
 3. Run all three verification builds and confirm zero warnings and passing tests.
 4. Merge the feature branch into `main` using `--no-ff`.
 5. Create an annotated tag `vX.Y.Z` and push `main` and the tag.
-6. Publish the GitHub release using plain Markdown with no LaTeX syntax.
+6. Publish the GitHub release using plain Markdown (GitHub does not render LaTeX in release notes).
