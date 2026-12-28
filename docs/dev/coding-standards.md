@@ -10,11 +10,11 @@
 
 * Perform zero heap allocation in default builds (`TEMSYS_ENABLE_DYNAMIC_ALLOC=0`).
 * Validate pointers, dimensions, and finite parameters in `*_init()`.
-* Return `temsys_status_t` from every public function.
+* Return `temsys_status_t` from stateful module API functions. Inline helpers and the `sim_bridge` C ABI return direct values or fixed-width codes.
+* Specify whether each `*_BUFFER_SIZE` macro counts elements or bytes.
 * Guard runtime non-finite, range, and stale-sample checks with `TEMSYS_ENABLE_SAFETY_CHECKS`.
 * Guard optional read-only diagnostic getters with `TEMSYS_ENABLE_DIAGNOSTICS`.
 
-## Hot Paths
+## Performance
 
-* Precompute reciprocals such as `1 / dt` and filter coefficients during `*_init()` rather than per sample.
-* Mark cold fault branches with `TEMSYS_UNLIKELY()`.
+* Precompute time-invariant coefficients during `*_init()` rather than inside sample loops.

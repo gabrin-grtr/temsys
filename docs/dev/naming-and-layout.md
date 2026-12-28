@@ -13,11 +13,11 @@ All modules follow the prefix registry and consistent naming rules below.
 | `ctrl` | control | Controllers, compensators, and setpoint profile generators |
 | `sim` | simulation | Host simulation, metrics, identification, and ABI bridge |
 
-Prefixes are lowercase, three to four letters, and based on standard engineering abbreviations. New prefixes require adding an entry to the registry before introducing modules.
+Prefixes are lowercase, three to four letters, and based on standard engineering abbreviations. Update this table when introducing a new prefix.
 
 ## Directory Layout
 
-Each module contains:
+Each algorithm module (`sig_*`, `flt_*`, `obs_*`, `att_*`, and `ctrl_*`) contains:
 
 * `CMakeLists.txt` supporting both standalone CMake and ESP-IDF
 * `idf_component.yml` synchronized with the repository version
@@ -25,6 +25,8 @@ Each module contains:
 * `src/<module>.c`
 * `test/test_host/` with `CMakeLists.txt` and `test_<module>_host.c`
 * `README.md`
+
+The host-only `sim/` directory omits `idf_component.yml`, groups multiple `sim_*.h` and `sim_*.c` components, and keeps its tests in `sim/test/`.
 
 ## Symbol Symmetry
 

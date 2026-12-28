@@ -3,21 +3,20 @@
 ## API Reference
 
 * Document function signatures, units, ranges, and return values in public `.h` files for Doxygen.
-* Keep Markdown guides free of duplicated full C signatures.
+* Link to header files or generated Doxygen docs from Markdown guides instead of repeating full prototypes.
 * Focus each Markdown file on a single topic and audience.
 
 ## Formatting
 
-* Use English, Title Case headings, and the Oxford comma.
-* Place periods and commas inside quotation marks.
-* Specify element count or byte count next to every `*_BUFFER_SIZE` macro.
-* Use GitHub-compatible LaTeX in Markdown math blocks.
-* Use plain Markdown in GitHub release notes because GitHub does not render LaTeX there.
+* Write repository documentation in English with Title Case headings and clear, direct prose.
+* Use standard Markdown math blocks for equations in guides.
 
-## Module README Sections
+## Suggested Module README Sections
+
+Omit any section that does not apply to a given module.
 
 1. Summary
-2. Mathematical Model (when applicable)
+2. Mathematical Model
 3. Storage
 4. Parameters
 5. Constraints

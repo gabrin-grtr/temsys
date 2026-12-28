@@ -15,13 +15,15 @@ ctest --test-dir build --output-on-failure
 Run a single test target by name:
 
 ```bash
-ctest --test-dir build -R test_obs_kalman_host --output-on-failure
+ctest --test-dir build -R test_<module>_host --output-on-failure
 ```
 
-## Required Verification Matrix
+## Local Verification Matrix
 
-Before merging changes to `main`, verify all three configurations:
+Before merging changes to `main`, verify these three configurations locally:
 
 1. Static float build with `TEMSYS_BUILD_SIM=ON` and sanitizers enabled.
 2. Dynamic double build with `TEMSYS_BUILD_SIM=ON` and sanitizers enabled.
 3. Stripped build with `TEMSYS_ENABLE_SAFETY_CHECKS=OFF`, `TEMSYS_ENABLE_DIAGNOSTICS=OFF`, and `TEMSYS_ENABLE_LTO=ON`.
+
+CI (`.github/workflows/ci.yml`) currently runs static float with simulation and sanitizers, and dynamic float with strict warnings.

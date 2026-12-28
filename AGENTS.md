@@ -14,16 +14,15 @@ Instructions for coding agents maintaining or extending the Temsys repository.
 * `docs/user/`: consumer documentation
 * `docs/dev/`: maintainer documentation
 
-## Mandatory Rules
+## Core Conventions
 
-* Use only the registered prefixes: `sig`, `flt`, `obs`, `att`, `ctrl`, and `sim`.
-* Keep default builds free of dynamic allocation. Use caller-owned storage and flat buffers.
-* Return `temsys_status_t` from every public function and guard optional runtime checks with `TEMSYS_ENABLE_SAFETY_CHECKS`.
-* Guard optional read-only diagnostic getters with `TEMSYS_ENABLE_DIAGNOSTICS`.
+* Use the registered module prefixes (`sig`, `flt`, `obs`, `att`, `ctrl`, and `sim`); see [docs/dev/naming-and-layout.md](docs/dev/naming-and-layout.md).
+* Keep default builds free of dynamic allocation by using caller-owned storage and flat buffers.
+* Return `temsys_status_t` from stateful module API functions; guard optional runtime checks with `TEMSYS_ENABLE_SAFETY_CHECKS` and optional read-only diagnostic getters with `TEMSYS_ENABLE_DIAGNOSTICS`.
 * Use `temsys_real_t` and `TEMSYS_*` math macros instead of raw `float` or `double`.
-* Place unit comments next to every `*_BUFFER_SIZE` macro specifying element count or bytes.
-* Keep public API signatures documented in `.h` files for Doxygen. Do not duplicate full signatures in Markdown.
-* Do not use LaTeX syntax in GitHub release notes.
+* Document public APIs in header files for Doxygen and state element or byte units next to `*_BUFFER_SIZE` macros.
+
+See [docs/dev/](docs/dev/) for full maintainer guides (`coding-standards.md`, `documentation-standards.md`, `testing.md`, and `release-process.md`).
 
 ## Verification Commands
 

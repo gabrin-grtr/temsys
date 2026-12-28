@@ -17,7 +17,7 @@ flowchart LR
 
 1. Synchronize version numbers across `core/include/temsys_config.h`, `CMakeLists.txt`, `Doxyfile`, and every `idf_component.yml`.
 2. Add the release entry to `CHANGELOG.md`.
-3. Run all three verification builds and confirm zero warnings and passing tests.
+3. Run the verification builds listed in [Testing](testing.md) and confirm zero warnings and passing tests.
 4. Merge the feature branch into `main` using `--no-ff`.
 5. Create an annotated tag `vX.Y.Z` and push `main` and the tag.
-6. Publish the GitHub release using plain Markdown (GitHub does not render LaTeX in release notes).
+6. Publish the GitHub release using plain Markdown, as GitHub does not render LaTeX in release notes.
