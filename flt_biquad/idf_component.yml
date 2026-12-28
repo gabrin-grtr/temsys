@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "N-dimensional cascaded second-order sections IIR filter."
 license: "Apache-2.0"
 maintainers:

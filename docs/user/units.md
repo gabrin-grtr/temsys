@@ -28,6 +28,7 @@ Temsys modules do not enforce fixed physical units for process, control, or gene
 | `channels` | Parallel signal channel count | `dim` |
 | `samples` | Discrete sample count or window length | Ring buffer length, delay steps |
 | `stages` | Cascaded filter section count | Biquad section count |
+| `cycles` | Complete oscillation cycle count | Relay autotune cycles |
 | `dimensionless` | Unitless gain, ratio, or normalized parameter | `alpha`, `beta`, `Q`, `gate_sigma`, biquad coefficients |
 
 ## Compound Units

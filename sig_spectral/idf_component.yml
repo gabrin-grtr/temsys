@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "Goertzel tone detector and static radix-2 real FFT."
 license: "Apache-2.0"
 maintainers:

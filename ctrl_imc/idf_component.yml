@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "N-dimensional Internal Model Control controller for first-order and second-order plants."
 license: "Apache-2.0"
 maintainers:

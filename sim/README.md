@@ -58,6 +58,8 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `noise_std` | meas | `>= 0` | `0` |
 | `quantization_step` | meas | `>= 0` | `0` disables |
 | `outlier_magnitude` | meas | finite | `0` |
+| `dropout_burst_min`, `dropout_burst_max` | samples | `min <= max` when `max > 0` | `0` selects single sample |
+| `latency_samples` | samples | `>= 0` | `0` disables |
 
 ### `sim_metrics`
 
@@ -74,6 +76,15 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 | `forgetting_factor` | dimensionless | `(0, 1]` | required |
 | `initial_cov` | meas² | `> 0` | required |
 
+### `sim_interface`
+
+| Field | Unit | Domain | Default |
+| :--- | :--- | :--- | :--- |
+| `sample_period_s` | s | `> 0` | required |
+| `num_steps` | samples | `> 0` | required |
+| `dt_jitter_ratio` | dimensionless | `[0, 0.5)` | `0` disables |
+| `meas_var` | meas² | `>= 0` | `0` selects `0.05` |
+
 ## Constraints
 
 * Targets host environments only and is excluded from ESP-IDF builds.
@@ -85,7 +96,8 @@ Unit symbols follow [Units and Conventions](../docs/user/units.md).
 * Signals: `sim_signal_sample`
 * Plant: `sim_plant_init`, `sim_plant_reset`, `sim_plant_set_disturbance`, `sim_plant_step`, `sim_plant_get_output`
 * Sensor: `sim_sensor_init`, `sim_sensor_reset`, `sim_sensor_apply`
-* Metrics: `sim_metrics_init`, `sim_metrics_reset`, `sim_metrics_update`, `sim_metrics_get_report`
+* Metrics: `sim_metrics_init`, `sim_metrics_reset`, `sim_metrics_update`, `sim_metrics_get_report`, `sim_csv_write_header`, `sim_csv_write_row`, `sim_metrics_write_json`
+* Runner: `sim_run_closed_loop`
 * Identification: `sim_rls_init`, `sim_rls_update`, `sim_rls_get_params`
 * Bridge: `sim_bridge_abi_version`
 

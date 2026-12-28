@@ -1,4 +1,4 @@
-version: "0.5.1"
+version: "0.6.0"
 description: "Decoupled dead-time compensator with Smith predictor and mismatch filter."
 license: "Apache-2.0"
 maintainers:

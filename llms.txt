@@ -30,6 +30,7 @@
 - [ctrl_onoff/include/ctrl_onoff.h](ctrl_onoff/include/ctrl_onoff.h): Hysteresis controller with dwell timers (`CTRL_ONOFF_BUFFER_SIZE`)
 - [ctrl_ramp/include/ctrl_ramp.h](ctrl_ramp/include/ctrl_ramp.h): Ramp limiter and trapezoidal profile generator (`CTRL_RAMP_BUFFER_SIZE`)
 - [ctrl_leadlag/include/ctrl_leadlag.h](ctrl_leadlag/include/ctrl_leadlag.h): Tustin lead-lag compensator (`CTRL_LEADLAG_BUFFER_SIZE`)
+- [ctrl_autotune/include/ctrl_autotune.h](ctrl_autotune/include/ctrl_autotune.h): Non-blocking relay and FOPDT step-response autotuner
 
 ## Consumer Guides
 

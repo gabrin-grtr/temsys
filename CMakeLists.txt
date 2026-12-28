@@ -20,6 +20,7 @@ if(DEFINED IDF_VER)
             "ctrl_onoff/src/ctrl_onoff.c"
             "ctrl_ramp/src/ctrl_ramp.c"
             "ctrl_leadlag/src/ctrl_leadlag.c"
+            "ctrl_autotune/src/ctrl_autotune.c"
         INCLUDE_DIRS
             "core/include"
             "sig_utils/include"
@@ -41,10 +42,11 @@ if(DEFINED IDF_VER)
             "ctrl_onoff/include"
             "ctrl_ramp/include"
             "ctrl_leadlag/include"
+            "ctrl_autotune/include"
     )
 else()
     cmake_minimum_required(VERSION 3.16)
-    project(temsys VERSION 0.5.1 LANGUAGES C)
+    project(temsys VERSION 0.6.0 LANGUAGES C)
 
     option(BUILD_TESTING "Build host unit tests" ON)
     option(TEMSYS_BUILD_SIM "Build simulation and SIL evaluation module" ON)
@@ -76,6 +78,7 @@ else()
     option(TEMSYS_BUILD_CTRL_ONOFF "Build ctrl_onoff module" ON)
     option(TEMSYS_BUILD_CTRL_RAMP "Build ctrl_ramp module" ON)
     option(TEMSYS_BUILD_CTRL_LEADLAG "Build ctrl_leadlag module" ON)
+    option(TEMSYS_BUILD_CTRL_AUTOTUNE "Build ctrl_autotune module" ON)
 
     if(TEMSYS_STRICT_WARNINGS)
         if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -190,6 +193,10 @@ else()
     if(TEMSYS_BUILD_CTRL_LEADLAG)
         add_subdirectory(ctrl_leadlag)
         target_link_libraries(temsys_all INTERFACE ctrl_leadlag)
+    endif()
+    if(TEMSYS_BUILD_CTRL_AUTOTUNE)
+        add_subdirectory(ctrl_autotune)
+        target_link_libraries(temsys_all INTERFACE ctrl_autotune)
     endif()
     if(TEMSYS_BUILD_SIM)
         add_subdirectory(sim)

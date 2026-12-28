@@ -194,3 +194,28 @@ temsys_status_t sim_csv_write_row(FILE *fp,
             (double)t_s, (double)ref, (double)y_clean, (double)y_meas, (double)u);
     return TEMSYS_OK;
 }
+
+temsys_status_t sim_metrics_write_json(FILE *fp,
+                                       const char *label,
+                                       const sim_metrics_report_t *report)
+{
+    if (fp == NULL || report == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    const char *safe_label = (label != NULL) ? label : "run";
+    fprintf(fp,
+            "{\"label\":\"%s\",\"sample_count\":%zu,\"iae\":%.6f,\"itae\":%.6f,"
+            "\"overshoot_pct\":%.6f,\"settling_time_s\":%.6f,\"steady_state_error\":%.6f,"
+            "\"control_tv\":%.6f,\"rmse\":%.6f,\"snr_gain_db\":%.6f}\n",
+            safe_label,
+            report->sample_count,
+            (double)report->iae,
+            (double)report->itae,
+            (double)report->overshoot_pct,
+            (double)report->settling_time_s,
+            (double)report->steady_state_error,
+            (double)report->control_tv,
+            (double)report->rmse,
+            (double)report->snr_gain_db);
+    return TEMSYS_OK;
+}

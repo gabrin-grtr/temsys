@@ -15,5 +15,6 @@
 | `ctrl_imc` | Tustin discretization | First-order and second-order incremental forms using saturated previous output |
 | `ctrl_dtc` | Exact ZOH (FO) and RK4 (SO) | Circular buffer stores undelayed model outputs |
 | `ctrl_leadlag` | Tustin discretization | Single pole and zero transformed with `s = (2/dt) * (1 - z^-1)/(1 + z^-1)` |
+| `ctrl_autotune` | Describing function and two-point FOPDT | Relay hysteresis averaging and 28.3%/63.2% step crossing interpolation |
 | `sim_plant` | ZOH (FO), RK4 (SO), Euler (integrator) | Discrete IIR uses explicit numerator and feedback buffers |
 | `sim_rls` | Exponentially weighted RLS | Symmetrizes covariance matrix each step |
