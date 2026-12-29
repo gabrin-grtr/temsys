@@ -24,6 +24,13 @@ static void test_invalid_arguments(void)
 
     config.beta = -0.1f;
     assert(att_madgwick_init(&storage, &config, &handle) == TEMSYS_ERR_INVALID_ARG);
+    config.beta = 0.1f;
+
+    /* Left-handed reflection remap (det = -1) must be rejected. */
+    config.remap.x_axis = (att_madgwick_axis_rule_t){ ATT_MADGWICK_AXIS_X, -1 };
+    config.remap.y_axis = (att_madgwick_axis_rule_t){ ATT_MADGWICK_AXIS_Y, 1 };
+    config.remap.z_axis = (att_madgwick_axis_rule_t){ ATT_MADGWICK_AXIS_Z, 1 };
+    assert(att_madgwick_init(&storage, &config, &handle) == TEMSYS_ERR_INVALID_ARG);
 
     printf("PASS  test_invalid_arguments\n");
 }

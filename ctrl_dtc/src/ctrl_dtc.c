@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_dtc.h"
-#include "ctrl_dtc_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -100,7 +99,7 @@ temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_dtc_t *dev = (struct ctrl_dtc_t *)(void *)storage->bytes;
+    struct ctrl_dtc_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

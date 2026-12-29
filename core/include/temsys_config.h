@@ -42,3 +42,5 @@
         #define TEMSYS_PLATFORM_GENERIC_C99 1
     #endif
 #endif
+
+typedef int temsys_config_guard_t;

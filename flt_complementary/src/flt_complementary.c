@@ -4,7 +4,6 @@
  */
 
 #include "flt_complementary.h"
-#include "flt_complementary_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -60,7 +59,7 @@ temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_complementary_t *dev = (struct flt_complementary_t *)(void *)storage->bytes;
+    struct flt_complementary_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

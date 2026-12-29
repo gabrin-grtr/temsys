@@ -21,6 +21,9 @@ static inline temsys_real_t sig_utils_clamp(temsys_real_t x, temsys_real_t lo, t
 
 static inline temsys_real_t sig_utils_deadzone(temsys_real_t x, temsys_real_t half_width)
 {
+    if (!TEMSYS_ISFINITE(x)) {
+        return x;
+    }
     if (half_width <= (temsys_real_t)0.0) {
         return x;
     }
@@ -35,13 +38,18 @@ static inline temsys_real_t sig_utils_deadzone(temsys_real_t x, temsys_real_t ha
 
 static inline temsys_real_t sig_utils_wrap_pi(temsys_real_t angle_rad)
 {
-    while (angle_rad >= TEMSYS_PI) {
-        angle_rad -= TEMSYS_TWO_PI;
+    if (!TEMSYS_ISFINITE(angle_rad)) {
+        return angle_rad;
     }
-    while (angle_rad < -TEMSYS_PI) {
-        angle_rad += TEMSYS_TWO_PI;
+    temsys_real_t r = TEMSYS_FMOD(angle_rad + TEMSYS_PI, TEMSYS_TWO_PI);
+    if (r < (temsys_real_t)0.0) {
+        r += TEMSYS_TWO_PI;
     }
-    return angle_rad;
+    r -= TEMSYS_PI;
+    if (r >= TEMSYS_PI) {
+        r = -TEMSYS_PI;
+    }
+    return r;
 }
 
 static inline bool sig_utils_hysteresis_step(temsys_real_t x,
@@ -73,12 +81,24 @@ static inline void sig_utils_quadrature_mix(temsys_real_t sample,
 
 static inline temsys_real_t sig_utils_envelope(temsys_real_t i_val, temsys_real_t q_val)
 {
-    return TEMSYS_SQRT((i_val * i_val) + (q_val * q_val));
+    const temsys_real_t ai = TEMSYS_FABS(i_val);
+    const temsys_real_t aq = TEMSYS_FABS(q_val);
+    if (!TEMSYS_ISFINITE(ai) || !TEMSYS_ISFINITE(aq)) {
+        return ai + aq;
+    }
+    const temsys_real_t hi = (ai >= aq) ? ai : aq;
+    const temsys_real_t lo = (ai >= aq) ? aq : ai;
+    if (hi <= (temsys_real_t)0.0) {
+        return (temsys_real_t)0.0;
+    }
+    const temsys_real_t ratio = lo / hi;
+    return hi * TEMSYS_SQRT((temsys_real_t)1.0 + (ratio * ratio));
 }
 
 /* Phase unwrapper */
 
 typedef struct {
+    int64_t turns;
     temsys_real_t prev_wrapped;
     temsys_real_t unwrapped;
     bool initialized;
@@ -105,7 +125,8 @@ typedef struct {
     uint64_t count;
     temsys_real_t mean;
     temsys_real_t m2;
-    temsys_real_t sum_sq;
+    temsys_real_t scale;
+    temsys_real_t scaled_sum_sq;
     temsys_real_t min_val;
     temsys_real_t max_val;
 } sig_utils_stats_t;

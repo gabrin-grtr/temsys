@@ -29,8 +29,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
 #define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 17u)
-#define CTRL_IMC_STORAGE_BYTES    256u
-
 /* Default initializer. Saturation and rate limiting start disabled. */
 #define CTRL_IMC_CONFIG_DEFAULT(dim_val, dt_s, kp_val, tau_p_s, tau_c_s, buf_ptr) \
     {                                                                             \
@@ -55,15 +53,6 @@ typedef enum {
 } ctrl_imc_order_t;
 
 /* Opaque caller-allocated instance storage. */
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_IMC_STORAGE_BYTES];
-} ctrl_imc_storage_t;
-
 typedef struct {
     size_t dim;                                          /**< Channel count, greater than 0 */
     ctrl_imc_order_t order;                              /**< Plant model order */
@@ -101,7 +90,50 @@ typedef struct {
     temsys_real_t *memory_buffer;
 } ctrl_imc_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_imc_t {
+    size_t dim;
+    temsys_real_t *internal_buffer;
+    temsys_real_t *prev_output;
+    temsys_real_t *prev_error;
+    temsys_real_t *prev_error2;
+    temsys_real_t *prev_du;
+    temsys_real_t *prev_measurement;
+    temsys_real_t *k1;
+    temsys_real_t *k2;
+    temsys_real_t *k3;
+    temsys_real_t *k_du;
+    temsys_real_t *plant_gain;
+    temsys_real_t *plant_time_constant_s;
+    temsys_real_t *plant_a1;
+    temsys_real_t *plant_a2;
+    temsys_real_t *control_time_constant_s;
+    temsys_real_t *stale_count;
+    temsys_real_t *out_min;
+    temsys_real_t *out_max;
+    temsys_real_t sample_period_s;
+    temsys_real_t max_rate_per_s;
+    temsys_real_t safe_output;
+    temsys_real_t meas_min;
+    temsys_real_t meas_max;
+    temsys_real_t stale_sample_epsilon;
+    ctrl_imc_order_t order;
+    uint32_t stale_sample_limit;
+    temsys_fault_flags_t fault_flags;
+    ctrl_imc_mode_t mode;
+    bool meas_limits_enabled;
+    bool auto_safe_on_fault;
+    bool is_initialized;
+    bool is_safe_state;
+    bool has_prev_output;
+    bool has_prev_measurement;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_imc_t ctrl_imc_storage_t;
 typedef struct ctrl_imc_t *ctrl_imc_handle_t;
+#define CTRL_IMC_STORAGE_BYTES sizeof(ctrl_imc_storage_t)
 
 /**
  * @brief Initialize an IMC instance.

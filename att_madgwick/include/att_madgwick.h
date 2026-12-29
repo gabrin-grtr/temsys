@@ -20,7 +20,6 @@
 extern "C" {
 #endif
 
-#define ATT_MADGWICK_STORAGE_BYTES 128u
 #define ATT_MADGWICK_DEFAULT_BETA  ((temsys_real_t)0.1)
 
 #define ATT_MADGWICK_CONFIG_DEFAULT(dt_s) \
@@ -29,15 +28,6 @@ extern "C" {
     }
 
 /* Opaque caller-allocated instance storage. */
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[ATT_MADGWICK_STORAGE_BYTES];
-} att_madgwick_storage_t;
-
 typedef enum {
     ATT_MADGWICK_AXIS_X = 0,
     ATT_MADGWICK_AXIS_Y = 1,
@@ -61,7 +51,21 @@ typedef struct {
     att_madgwick_axis_remap_t remap; /**< Sensor axis mapping. All zeros select identity */
 } att_madgwick_config_t;
 
+/** @cond INTERNAL */
+struct att_madgwick_t {
+    att_madgwick_axis_remap_t remap;
+    att_quat_t q;
+    temsys_real_t sample_period_s;
+    temsys_real_t beta;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct att_madgwick_t att_madgwick_storage_t;
 typedef struct att_madgwick_t *att_madgwick_handle_t;
+#define ATT_MADGWICK_STORAGE_BYTES sizeof(att_madgwick_storage_t)
 
 temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
                                   const att_madgwick_config_t *config,

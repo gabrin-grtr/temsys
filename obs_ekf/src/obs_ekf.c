@@ -4,7 +4,6 @@
  */
 
 #include "obs_ekf.h"
-#include "obs_ekf_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -59,8 +58,6 @@ static temsys_status_t obs_ekf_setup(struct obs_ekf_t *dev, const obs_ekf_config
 static void householder_qr(size_t m, size_t n,
                            temsys_real_t a[2u * OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM])
 {
-    temsys_real_t v[2u * OBS_EKF_MAX_DIM];
-
     for (size_t k = 0u; k < n; ++k) {
         temsys_real_t norm_sq = (temsys_real_t)0.0;
         for (size_t i = k; i < m; ++i) {
@@ -73,26 +70,29 @@ static void householder_qr(size_t m, size_t n,
 
         const temsys_real_t sign = (a[k][k] >= (temsys_real_t)0.0) ? (temsys_real_t)1.0 : (temsys_real_t)-1.0;
         const temsys_real_t u0 = a[k][k] + (sign * norm);
-        v[k] = u0;
         temsys_real_t v_norm_sq = u0 * u0;
         for (size_t i = k + 1u; i < m; ++i) {
-            v[i] = a[i][k];
-            v_norm_sq += v[i] * v[i];
+            v_norm_sq += a[i][k] * a[i][k];
         }
         if (v_norm_sq <= (temsys_real_t)1e-30) {
             continue;
         }
 
         const temsys_real_t beta = (temsys_real_t)2.0 / v_norm_sq;
-        for (size_t j = k; j < n; ++j) {
-            temsys_real_t dot = (temsys_real_t)0.0;
-            for (size_t i = k; i < m; ++i) {
-                dot += v[i] * a[i][j];
+        for (size_t j = k + 1u; j < n; ++j) {
+            temsys_real_t dot = u0 * a[k][j];
+            for (size_t i = k + 1u; i < m; ++i) {
+                dot += a[i][k] * a[i][j];
             }
             const temsys_real_t scale = beta * dot;
-            for (size_t i = k; i < m; ++i) {
-                a[i][j] -= scale * v[i];
+            a[k][j] -= scale * u0;
+            for (size_t i = k + 1u; i < m; ++i) {
+                a[i][j] -= scale * a[i][k];
             }
+        }
+        a[k][k] = -sign * norm;
+        for (size_t i = k + 1u; i < m; ++i) {
+            a[i][k] = (temsys_real_t)0.0;
         }
     }
 
@@ -115,7 +115,7 @@ temsys_status_t obs_ekf_init(obs_ekf_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct obs_ekf_t *dev = (struct obs_ekf_t *)(void *)storage->bytes;
+    struct obs_ekf_t *dev = storage;
     dev->owns_struct = false;
 
     const temsys_status_t status = obs_ekf_setup(dev, config);
@@ -305,7 +305,10 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
 
     const size_t n = ekf->dim;
     temsys_real_t x_next[OBS_EKF_MAX_DIM];
-    temsys_real_t f_mat[OBS_EKF_MAX_DIM * OBS_EKF_MAX_DIM];
+    /* Reuse the bottom half of compound matrix A to hold F (n x n) and bound stack usage. */
+    temsys_real_t a[2u * OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM];
+    memset(a, 0, sizeof(a));
+    temsys_real_t *f_mat = &a[OBS_EKF_MAX_DIM][0];
 
     const temsys_status_t cb_st = ekf->predict_fn(ekf->x, control_u, dt_s, x_next, f_mat, ekf->user_ctx);
     if (cb_st != TEMSYS_OK) {
@@ -330,9 +333,6 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
 #endif
 
     /* Form compound matrix A = [ (F * S)^T ; diag(q_std * sqrt(dt)) ] of size (2n x n). */
-    temsys_real_t a[2u * OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM];
-    memset(a, 0, sizeof(a));
-
     for (size_t i = 0u; i < n; ++i) {
         for (size_t j = 0u; j < n; ++j) {
             temsys_real_t sum = (temsys_real_t)0.0;
@@ -344,6 +344,7 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
         }
     }
 
+    memset(&a[n][0], 0, sizeof(temsys_real_t) * ((2u * OBS_EKF_MAX_DIM) - n) * OBS_EKF_MAX_DIM);
     const temsys_real_t sqrt_dt = TEMSYS_SQRT(dt_s);
     for (size_t i = 0u; i < n; ++i) {
         a[n + i][i] = ekf->q_std[i] * sqrt_dt;

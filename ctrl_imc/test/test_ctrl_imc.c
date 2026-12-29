@@ -7,7 +7,6 @@
 #include <assert.h>
 #include <math.h>
 #include "ctrl_imc.h"
-#include "../src/ctrl_imc_priv.h"
 
 static void test_invalid_arguments(void)
 {

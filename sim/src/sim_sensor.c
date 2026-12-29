@@ -10,48 +10,6 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-struct sim_sensor_t {
-    temsys_real_t dt;
-    uint32_t initial_seed;
-    uint32_t rng_state;
-
-    temsys_real_t bias;
-    temsys_real_t drift_per_s;
-    temsys_real_t drift_accum;
-
-    temsys_real_t noise_std;
-    sim_schedule_t noise_schedule;
-    temsys_real_t quantization_step;
-
-    temsys_real_t outlier_magnitude;
-    temsys_real_t outlier_prob;
-    bool enable_scheduled_outlier;
-    sim_schedule_t outlier_schedule;
-
-    temsys_real_t dropout_prob;
-    size_t dropout_burst_min;
-    size_t dropout_burst_max;
-    size_t dropout_burst_rem;
-    bool enable_scheduled_dropout;
-    sim_schedule_t dropout_schedule;
-
-    size_t latency_samples;
-    size_t latency_len;
-    size_t latency_head;
-    size_t latency_filled;
-    temsys_real_t *latency_buf;
-
-    bool enable_non_finite;
-    sim_schedule_t non_finite_schedule;
-
-    temsys_real_t last_output;
-    bool has_last_output;
-    size_t step_count;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(((sim_sensor_storage_t *)0)->bytes) >= sizeof(struct sim_sensor_t), sim_sensor_storage_size);
-
 static uint32_t xorshift32(uint32_t *state)
 {
     uint32_t x = *state;
@@ -98,7 +56,7 @@ temsys_status_t sim_sensor_init(sim_sensor_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct sim_sensor_t *s = (struct sim_sensor_t *)(void *)storage->bytes;
+    struct sim_sensor_t *s = storage;
 
     s->dt = config->sample_period_s;
     s->initial_seed = (config->seed == 0u) ? 0x9E3779B9u : config->seed;

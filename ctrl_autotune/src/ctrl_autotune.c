@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_autotune.h"
-#include "ctrl_autotune_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -332,7 +331,7 @@ temsys_status_t ctrl_autotune_init(ctrl_autotune_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_autotune_t *dev = (struct ctrl_autotune_t *)(void *)storage->bytes;
+    struct ctrl_autotune_t *dev = storage;
     dev->owns_struct = false;
 
     const temsys_status_t status = ctrl_autotune_setup(dev, config);
@@ -432,6 +431,111 @@ temsys_status_t ctrl_autotune_abort(ctrl_autotune_handle_t tuner)
     return TEMSYS_OK;
 }
 
+static temsys_status_t step_relay_mode(struct ctrl_autotune_t *tuner,
+                                       temsys_real_t y,
+                                       temsys_real_t *out_control_signal)
+{
+    if (!tuner->relay_started) {
+        tuner->relay_started = true;
+        tuner->relay_high = (y <= (tuner->setpoint + tuner->half_hyst));
+        tuner->cycle_y_max = y;
+        tuner->cycle_y_min = y;
+        tuner->cycle_t_high = (temsys_real_t)0.0;
+        tuner->cycle_t_low = (temsys_real_t)0.0;
+    } else {
+        if (y > tuner->cycle_y_max) {
+            tuner->cycle_y_max = y;
+        }
+        if (y < tuner->cycle_y_min) {
+            tuner->cycle_y_min = y;
+        }
+
+        if (tuner->relay_high) {
+            tuner->cycle_t_high += tuner->dt;
+            if (y >= (tuner->setpoint + tuner->half_hyst)) {
+                tuner->relay_high = false;
+            }
+        } else {
+            tuner->cycle_t_low += tuner->dt;
+            if (y <= (tuner->setpoint - tuner->half_hyst)) {
+                tuner->relay_high = true;
+                if (tuner->cycles_seen > 0u) {
+                    /* Discard cycle 0 as initial startup transient. */
+                    const temsys_real_t amp = (temsys_real_t)0.5 * (tuner->cycle_y_max - tuner->cycle_y_min);
+                    tuner->sum_amp += amp;
+                    tuner->sum_period += (tuner->cycle_t_high + tuner->cycle_t_low);
+                    tuner->sum_t_high += tuner->cycle_t_high;
+                    tuner->sum_t_low += tuner->cycle_t_low;
+                }
+                tuner->cycles_seen++;
+                tuner->cycle_y_max = y;
+                tuner->cycle_y_min = y;
+                tuner->cycle_t_high = (temsys_real_t)0.0;
+                tuner->cycle_t_low = (temsys_real_t)0.0;
+
+                if (tuner->cycles_seen > tuner->min_cycles) {
+                    compute_relay_gains(tuner);
+                    *out_control_signal = clamp_output(tuner, tuner->bias_output);
+                    return (tuner->state == CTRL_AUTOTUNE_STATE_DONE)
+                               ? TEMSYS_OK
+                               : TEMSYS_ERR_FAULT_ACTIVE;
+                }
+            }
+        }
+    }
+
+    tuner->elapsed_s += tuner->dt;
+    *out_control_signal = tuner->relay_high ? tuner->u_high : tuner->u_low;
+    return TEMSYS_OK;
+}
+
+static temsys_status_t step_fopdt_mode(struct ctrl_autotune_t *tuner,
+                                       temsys_real_t y,
+                                       temsys_real_t *out_control_signal)
+{
+    const temsys_real_t u_base = clamp_output(tuner, tuner->bias_output);
+    const temsys_real_t u_step = tuner->u_high;
+
+    if (!tuner->step_started) {
+        tuner->step_started = true;
+        tuner->step_y0 = y;
+        tuner->step_du = u_step - u_base;
+        tuner->step_ref_y = y;
+        tuner->step_hold_s = (temsys_real_t)0.0;
+        record_step_sample(tuner, (temsys_real_t)0.0, y);
+        tuner->elapsed_s += tuner->dt;
+        *out_control_signal = u_step;
+        return TEMSYS_OK;
+    }
+
+    record_step_sample(tuner, tuner->elapsed_s, y);
+
+    const temsys_real_t span = TEMSYS_FABS(y - tuner->step_y0);
+    if (span > (temsys_real_t)1e-4) {
+        const temsys_real_t band = (tuner->settle_band_ratio * span) + (temsys_real_t)1e-6;
+        if (TEMSYS_FABS(y - tuner->step_ref_y) <= band) {
+            tuner->step_hold_s += tuner->dt;
+        } else {
+            tuner->step_ref_y = y;
+            tuner->step_hold_s = (temsys_real_t)0.0;
+        }
+
+        const temsys_real_t effective_hold_s = TEMSYS_FMAX(tuner->settle_hold_s,
+                                                           (temsys_real_t)0.20 * tuner->elapsed_s);
+        if (tuner->step_hold_s >= effective_hold_s) {
+            compute_step_fopdt_gains(tuner, y);
+            *out_control_signal = u_base;
+            return (tuner->state == CTRL_AUTOTUNE_STATE_DONE)
+                       ? TEMSYS_OK
+                       : TEMSYS_ERR_FAULT_ACTIVE;
+        }
+    }
+
+    tuner->elapsed_s += tuner->dt;
+    *out_control_signal = u_step;
+    return TEMSYS_OK;
+}
+
 temsys_status_t ctrl_autotune_step(ctrl_autotune_handle_t tuner,
                                    temsys_real_t measurement,
                                    temsys_real_t *out_control_signal,
@@ -491,7 +595,6 @@ temsys_status_t ctrl_autotune_step(ctrl_autotune_handle_t tuner,
     } else {
         tuner->filtered_y += tuner->filter_alpha * (measurement - tuner->filtered_y);
     }
-    const temsys_real_t y = tuner->filtered_y;
 
     if (tuner->elapsed_s >= tuner->timeout_s) {
         tuner->fault_flags |= TEMSYS_FAULT_SAFE_STATE;
@@ -504,116 +607,13 @@ temsys_status_t ctrl_autotune_step(ctrl_autotune_handle_t tuner,
         return TEMSYS_ERR_FAULT_ACTIVE;
     }
 
-    if (tuner->method == CTRL_AUTOTUNE_METHOD_RELAY) {
-        if (!tuner->relay_started) {
-            tuner->relay_started = true;
-            tuner->relay_high = (y <= (tuner->setpoint + tuner->half_hyst));
-            tuner->cycle_y_max = y;
-            tuner->cycle_y_min = y;
-            tuner->cycle_t_high = (temsys_real_t)0.0;
-            tuner->cycle_t_low = (temsys_real_t)0.0;
-        } else {
-            if (y > tuner->cycle_y_max) {
-                tuner->cycle_y_max = y;
-            }
-            if (y < tuner->cycle_y_min) {
-                tuner->cycle_y_min = y;
-            }
-
-            if (tuner->relay_high) {
-                tuner->cycle_t_high += tuner->dt;
-                if (y >= (tuner->setpoint + tuner->half_hyst)) {
-                    tuner->relay_high = false;
-                }
-            } else {
-                tuner->cycle_t_low += tuner->dt;
-                if (y <= (tuner->setpoint - tuner->half_hyst)) {
-                    tuner->relay_high = true;
-                    if (tuner->cycles_seen > 0u) {
-                        /* Discard cycle 0 as initial startup transient. */
-                        const temsys_real_t amp = (temsys_real_t)0.5 * (tuner->cycle_y_max - tuner->cycle_y_min);
-                        tuner->sum_amp += amp;
-                        tuner->sum_period += (tuner->cycle_t_high + tuner->cycle_t_low);
-                        tuner->sum_t_high += tuner->cycle_t_high;
-                        tuner->sum_t_low += tuner->cycle_t_low;
-                    }
-                    tuner->cycles_seen++;
-                    tuner->cycle_y_max = y;
-                    tuner->cycle_y_min = y;
-                    tuner->cycle_t_high = (temsys_real_t)0.0;
-                    tuner->cycle_t_low = (temsys_real_t)0.0;
-
-                    if (tuner->cycles_seen > tuner->min_cycles) {
-                        compute_relay_gains(tuner);
-                        *out_control_signal = clamp_output(tuner, tuner->bias_output);
-                        if (out_state != NULL) {
-                            *out_state = tuner->state;
-                        }
-                        return (tuner->state == CTRL_AUTOTUNE_STATE_DONE)
-                                   ? TEMSYS_OK
-                                   : TEMSYS_ERR_FAULT_ACTIVE;
-                    }
-                }
-            }
-        }
-
-        tuner->elapsed_s += tuner->dt;
-        *out_control_signal = tuner->relay_high ? tuner->u_high : tuner->u_low;
-        if (out_state != NULL) {
-            *out_state = tuner->state;
-        }
-        return TEMSYS_OK;
-    }
-
-    /* CTRL_AUTOTUNE_METHOD_STEP_FOPDT */
-    const temsys_real_t u_base = clamp_output(tuner, tuner->bias_output);
-    const temsys_real_t u_step = tuner->u_high;
-
-    if (!tuner->step_started) {
-        tuner->step_started = true;
-        tuner->step_y0 = y;
-        tuner->step_du = u_step - u_base;
-        tuner->step_ref_y = y;
-        tuner->step_hold_s = (temsys_real_t)0.0;
-        record_step_sample(tuner, (temsys_real_t)0.0, y);
-        tuner->elapsed_s += tuner->dt;
-        *out_control_signal = u_step;
-        if (out_state != NULL) {
-            *out_state = tuner->state;
-        }
-        return TEMSYS_OK;
-    }
-
-    record_step_sample(tuner, tuner->elapsed_s, y);
-
-    const temsys_real_t span = TEMSYS_FABS(y - tuner->step_y0);
-    if (span > (temsys_real_t)1e-4) {
-        const temsys_real_t band = (tuner->settle_band_ratio * span) + (temsys_real_t)1e-6;
-        if (TEMSYS_FABS(y - tuner->step_ref_y) <= band) {
-            tuner->step_hold_s += tuner->dt;
-        } else {
-            tuner->step_ref_y = y;
-            tuner->step_hold_s = (temsys_real_t)0.0;
-        }
-
-        if (tuner->step_hold_s >= tuner->settle_hold_s) {
-            compute_step_fopdt_gains(tuner, y);
-            *out_control_signal = u_base;
-            if (out_state != NULL) {
-                *out_state = tuner->state;
-            }
-            return (tuner->state == CTRL_AUTOTUNE_STATE_DONE)
-                       ? TEMSYS_OK
-                       : TEMSYS_ERR_FAULT_ACTIVE;
-        }
-    }
-
-    tuner->elapsed_s += tuner->dt;
-    *out_control_signal = u_step;
+    const temsys_status_t st = (tuner->method == CTRL_AUTOTUNE_METHOD_RELAY)
+                                   ? step_relay_mode(tuner, tuner->filtered_y, out_control_signal)
+                                   : step_fopdt_mode(tuner, tuner->filtered_y, out_control_signal);
     if (out_state != NULL) {
         *out_state = tuner->state;
     }
-    return TEMSYS_OK;
+    return st;
 }
 
 temsys_status_t ctrl_autotune_get_state(ctrl_autotune_handle_t tuner,

@@ -4,7 +4,6 @@
  */
 
 #include "flt_biquad.h"
-#include "flt_biquad_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -30,7 +29,9 @@ static temsys_status_t flt_biquad_setup(struct flt_biquad_t *dev,
         const flt_biquad_section_t *sec = &config->sections[s];
         if (!TEMSYS_ISFINITE(sec->b0) || !TEMSYS_ISFINITE(sec->b1) ||
             !TEMSYS_ISFINITE(sec->b2) || !TEMSYS_ISFINITE(sec->a1) ||
-            !TEMSYS_ISFINITE(sec->a2)) {
+            !TEMSYS_ISFINITE(sec->a2) ||
+            TEMSYS_FABS(sec->a2) >= (temsys_real_t)1.0 ||
+            TEMSYS_FABS(sec->a1) >= ((temsys_real_t)1.0 + sec->a2)) {
             return TEMSYS_ERR_INVALID_ARG;
         }
         if (sec->b2 != (temsys_real_t)0.0 || sec->a2 != (temsys_real_t)0.0) {
@@ -62,7 +63,7 @@ temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_biquad_t *dev = (struct flt_biquad_t *)(void *)storage->bytes;
+    struct flt_biquad_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

@@ -14,23 +14,12 @@
 extern "C" {
 #endif
 
-#define SIM_PLANT_STORAGE_BYTES 256u
-
 typedef enum {
     SIM_PLANT_FIRST_ORDER = 0, /**< G(s) = kp / (tau_p * s + 1) via exact ZOH */
     SIM_PLANT_SECOND_ORDER,    /**< G(s) = kp * wn^2 / (s^2 + 2*zeta*wn*s + wn^2) via RK4 */
     SIM_PLANT_INTEGRATOR,      /**< G(s) = gain / s via Euler integration */
     SIM_PLANT_DISCRETE_IIR     /**< H(z) = (b0 + b1*z^-1 + ...) / (1 + a1*z^-1 + ...) */
 } sim_plant_type_t;
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[SIM_PLANT_STORAGE_BYTES];
-} sim_plant_storage_t;
 
 typedef struct {
     sim_plant_type_t type;
@@ -82,7 +71,40 @@ typedef struct {
         .damping_ratio = (zeta_val)                               \
     }
 
+/** @cond INTERNAL */
+struct sim_plant_t {
+    const temsys_real_t *b_coeffs;
+    size_t num_b;
+    const temsys_real_t *a_coeffs;
+    size_t num_a;
+    temsys_real_t *iir_u_hist;
+    temsys_real_t *iir_y_hist;
+    size_t delay_samples;
+    temsys_real_t *delay_buffer;
+    size_t delay_idx;
+    size_t step_count;
+    sim_schedule_t disturbance_schedule;
+    temsys_real_t dt;
+    temsys_real_t gain;
+    temsys_real_t zoh_a;
+    temsys_real_t zoh_b;
+    temsys_real_t wn;
+    temsys_real_t zeta;
+    temsys_real_t u_min;
+    temsys_real_t u_max;
+    temsys_real_t deadzone;
+    temsys_real_t disturbance;
+    temsys_real_t state_y;
+    temsys_real_t state_ydot;
+    sim_plant_type_t type;
+    bool has_limits;
+    bool is_initialized;
+};
+/** @endcond */
+
+typedef struct sim_plant_t sim_plant_storage_t;
 typedef struct sim_plant_t *sim_plant_handle_t;
+#define SIM_PLANT_STORAGE_BYTES sizeof(sim_plant_storage_t)
 
 temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
                             const sim_plant_config_t *config,

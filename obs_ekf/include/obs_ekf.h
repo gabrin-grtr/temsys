@@ -16,17 +16,6 @@ extern "C" {
 #endif
 
 #define OBS_EKF_MAX_DIM       6u
-#define OBS_EKF_STORAGE_BYTES 640u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[OBS_EKF_STORAGE_BYTES];
-} obs_ekf_storage_t;
-
 /**
  * @brief State transition callback computing x_{k|k-1} = f(x, u, dt) and Jacobian F (dim x dim, row-major).
  */
@@ -56,7 +45,25 @@ typedef struct {
     temsys_real_t gate_sigma;                /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
 } obs_ekf_config_t;
 
+/** @cond INTERNAL */
+struct obs_ekf_t {
+    size_t dim;
+    obs_ekf_predict_fn_t predict_fn;
+    void *user_ctx;
+    temsys_real_t q_std[OBS_EKF_MAX_DIM];
+    temsys_real_t init_std[OBS_EKF_MAX_DIM];
+    temsys_real_t gate_sigma_sq;
+    temsys_real_t x[OBS_EKF_MAX_DIM];
+    temsys_real_t s[OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM];
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct obs_ekf_t obs_ekf_storage_t;
 typedef struct obs_ekf_t *obs_ekf_handle_t;
+#define OBS_EKF_STORAGE_BYTES sizeof(obs_ekf_storage_t)
 
 temsys_status_t obs_ekf_init(obs_ekf_storage_t *storage,
                              const obs_ekf_config_t *config,

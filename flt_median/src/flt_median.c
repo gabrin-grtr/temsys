@@ -4,7 +4,6 @@
  */
 
 #include "flt_median.h"
-#include "flt_median_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -52,7 +51,7 @@ temsys_status_t flt_median_init(flt_median_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_median_t *dev = (struct flt_median_t *)(void *)storage->bytes;
+    struct flt_median_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

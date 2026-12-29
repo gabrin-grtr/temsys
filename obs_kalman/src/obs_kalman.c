@@ -4,7 +4,6 @@
  */
 
 #include "obs_kalman.h"
-#include "obs_kalman_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -82,7 +81,8 @@ static void obs_kalman_reset_matrices(struct obs_kalman_t *dev)
 {
     memset(dev->x, 0, sizeof(dev->x));
     memset(dev->p, 0, sizeof(dev->p));
-    for (size_t i = 0u; i < dev->dim; ++i) {
+    const size_t n = (dev->dim <= OBS_KALMAN_MAX_DIM) ? dev->dim : OBS_KALMAN_MAX_DIM;
+    for (size_t i = 0u; i < n; ++i) {
         dev->p[i][i] = dev->init_cov;
     }
     obs_kalman_hist_reset(dev);
@@ -278,7 +278,7 @@ temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct obs_kalman_t *dev = (struct obs_kalman_t *)(void *)storage->bytes;
+    struct obs_kalman_t *dev = storage;
     dev->owns_struct = false;
     dev->owns_history = false;
 

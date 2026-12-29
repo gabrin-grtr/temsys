@@ -43,10 +43,17 @@ temsys_status_t sim_rls_update(sim_rls_t *rls,
     }
 
     const size_t n = rls->num_params;
+    temsys_real_t phi_sq = (temsys_real_t)0.0;
     for (size_t i = 0u; i < n; ++i) {
         if (!TEMSYS_ISFINITE(phi[i])) {
             return TEMSYS_ERR_NON_FINITE;
         }
+        phi_sq += phi[i] * phi[i];
+    }
+
+    /* Freeze covariance under zero excitation to prevent 1/lambda windup. */
+    if (phi_sq <= (temsys_real_t)1e-12) {
+        return TEMSYS_OK;
     }
 
     temsys_real_t p_phi[SIM_RLS_MAX_PARAMS] = { 0 };
@@ -83,9 +90,15 @@ temsys_status_t sim_rls_update(sim_rls_t *rls,
             next_p[i][j] = (rls->p[i][j] - (k[i] * p_phi[j])) * inv_lambda;
         }
     }
+    const temsys_real_t max_cov = (temsys_real_t)1e6;
     for (size_t i = 0u; i < n; ++i) {
         for (size_t j = i; j < n; ++j) {
-            const temsys_real_t sym = (temsys_real_t)0.5 * (next_p[i][j] + next_p[j][i]);
+            temsys_real_t sym = (temsys_real_t)0.5 * (next_p[i][j] + next_p[j][i]);
+            if (i == j) {
+                sym = TEMSYS_CLAMP(sym, (temsys_real_t)0.0, max_cov);
+            } else {
+                sym = TEMSYS_CLAMP(sym, -max_cov, max_cov);
+            }
             rls->p[i][j] = sym;
             rls->p[j][i] = sym;
         }

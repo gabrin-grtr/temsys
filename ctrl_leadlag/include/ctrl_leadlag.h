@@ -16,17 +16,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_LEADLAG_BUFFER_SIZE(dim) ((dim) * 2u)
-#define CTRL_LEADLAG_STORAGE_BYTES    160u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_LEADLAG_STORAGE_BYTES];
-} ctrl_leadlag_storage_t;
-
 typedef struct {
     size_t dim;                    /**< Channel count, greater than 0 */
     temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
@@ -38,7 +27,27 @@ typedef struct {
     temsys_real_t *memory_buffer;  /**< Caller buffer of CTRL_LEADLAG_BUFFER_SIZE(dim) elements */
 } ctrl_leadlag_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_leadlag_t {
+    size_t dim;
+    temsys_real_t *prev_in;
+    temsys_real_t *prev_out;
+    temsys_real_t *internal_buffer;
+    temsys_real_t b0;
+    temsys_real_t b1;
+    temsys_real_t a1;
+    temsys_real_t out_min;
+    temsys_real_t out_max;
+    temsys_fault_flags_t fault_flags;
+    bool clamped;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_leadlag_t ctrl_leadlag_storage_t;
 typedef struct ctrl_leadlag_t *ctrl_leadlag_handle_t;
+#define CTRL_LEADLAG_STORAGE_BYTES sizeof(ctrl_leadlag_storage_t)
 
 temsys_status_t ctrl_leadlag_init(ctrl_leadlag_storage_t *storage,
                                   const ctrl_leadlag_config_t *config,

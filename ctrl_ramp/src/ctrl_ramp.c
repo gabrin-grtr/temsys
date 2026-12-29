@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_ramp.h"
-#include "ctrl_ramp_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -57,7 +56,7 @@ temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_ramp_t *dev = (struct ctrl_ramp_t *)(void *)storage->bytes;
+    struct ctrl_ramp_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 
@@ -247,7 +246,9 @@ temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
         const temsys_real_t dist = TEMSYS_FABS(err);
         temsys_real_t v_des = (temsys_real_t)0.0;
         if (dist > (temsys_real_t)1e-9) {
-            const temsys_real_t v_brake = TEMSYS_SQRT((temsys_real_t)2.0 * ramp->max_accel * dist);
+            /* Discrete-time braking velocity accounting for one Euler step: d = v^2/(2a) + v*dt/2. */
+            const temsys_real_t disc = (dv_max * dv_max) + ((temsys_real_t)8.0 * ramp->max_accel * dist);
+            const temsys_real_t v_brake = (temsys_real_t)0.5 * (TEMSYS_SQRT(disc) - dv_max);
             const temsys_real_t v_step = dist / dt;
             const temsys_real_t v_cap = (err > (temsys_real_t)0.0) ? ramp->max_rise_rate : ramp->max_fall_rate;
             const temsys_real_t v_mag = TEMSYS_FMIN(v_cap, TEMSYS_FMIN(v_brake, v_step));
@@ -264,7 +265,14 @@ temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
         }
 
         ramp->vel[i] += dv;
-        ramp->pos[i] += ramp->vel[i] * dt;
+        const temsys_real_t next_pos = ramp->pos[i] + (ramp->vel[i] * dt);
+        if ((err > (temsys_real_t)0.0 && next_pos > tgt && ramp->vel[i] <= dv_max) ||
+            (err < (temsys_real_t)0.0 && next_pos < tgt && ramp->vel[i] >= -dv_max)) {
+            ramp->pos[i] = tgt;
+            ramp->vel[i] = (temsys_real_t)0.0;
+        } else {
+            ramp->pos[i] = next_pos;
+        }
         if (ramp->clamped) {
             ramp->pos[i] = TEMSYS_CLAMP(ramp->pos[i], ramp->out_min, ramp->out_max);
         }

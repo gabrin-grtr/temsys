@@ -46,6 +46,16 @@ int main(void)
     assert((float)TEMSYS_FABS(y - (temsys_real_t)3.0) < 1e-2f);
     assert(flt_biquad_process_scalar(flt_sos, (temsys_real_t)NAN, &y) == TEMSYS_ERR_NON_FINITE);
     assert(flt_biquad_deinit(flt_sos) == TEMSYS_OK);
+
+    /* Unstable poles outside unit circle are rejected by Jury check. */
+    const flt_biquad_section_t sec_bad[1] = {
+        { .b0 = (temsys_real_t)1.0, .b1 = (temsys_real_t)0.0, .b2 = (temsys_real_t)0.0,
+          .a1 = (temsys_real_t)0.0, .a2 = (temsys_real_t)1.5 }
+    };
+    const flt_biquad_config_t cfg_bad = {
+        .dim = 1u, .num_sections = 1u, .sections = sec_bad, .memory_buffer = buf_fo
+    };
+    assert(flt_biquad_init(&st_fo, &cfg_bad, &flt_fo) == TEMSYS_ERR_INVALID_ARG);
     printf("PASS  test_flt_biquad\n");
     return 0;
 }

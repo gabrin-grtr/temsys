@@ -29,16 +29,31 @@ static inline bool att_math_quat_normalize(att_quat_t *q)
     if (q == NULL) {
         return false;
     }
-    const temsys_real_t norm_sq = (q->q0 * q->q0) + (q->q1 * q->q1) +
-                                  (q->q2 * q->q2) + (q->q3 * q->q3);
-    if (!TEMSYS_ISFINITE(norm_sq) || norm_sq <= (temsys_real_t)1e-12) {
+    if (!TEMSYS_ISFINITE(q->q0) || !TEMSYS_ISFINITE(q->q1) ||
+        !TEMSYS_ISFINITE(q->q2) || !TEMSYS_ISFINITE(q->q3)) {
         return false;
     }
-    const temsys_real_t inv_norm = (temsys_real_t)1.0 / TEMSYS_SQRT(norm_sq);
-    q->q0 *= inv_norm;
-    q->q1 *= inv_norm;
-    q->q2 *= inv_norm;
-    q->q3 *= inv_norm;
+    const temsys_real_t a0 = TEMSYS_FABS(q->q0);
+    const temsys_real_t a1 = TEMSYS_FABS(q->q1);
+    const temsys_real_t a2 = TEMSYS_FABS(q->q2);
+    const temsys_real_t a3 = TEMSYS_FABS(q->q3);
+    const temsys_real_t max_c = TEMSYS_FMAX(TEMSYS_FMAX(a0, a1), TEMSYS_FMAX(a2, a3));
+    if (max_c <= (temsys_real_t)0.0) {
+        return false;
+    }
+    const temsys_real_t s0 = q->q0 / max_c;
+    const temsys_real_t s1 = q->q1 / max_c;
+    const temsys_real_t s2 = q->q2 / max_c;
+    const temsys_real_t s3 = q->q3 / max_c;
+    const temsys_real_t norm = TEMSYS_SQRT((s0 * s0) + (s1 * s1) + (s2 * s2) + (s3 * s3));
+    if (!TEMSYS_ISFINITE(norm) || norm <= (temsys_real_t)0.0) {
+        return false;
+    }
+    const temsys_real_t inv_norm = (temsys_real_t)1.0 / norm;
+    q->q0 = s0 * inv_norm;
+    q->q1 = s1 * inv_norm;
+    q->q2 = s2 * inv_norm;
+    q->q3 = s3 * inv_norm;
     return true;
 }
 
@@ -47,12 +62,28 @@ static inline void att_math_quat_to_euler_rad(const att_quat_t *q, att_euler_t *
     if (q == NULL || euler == NULL) {
         return;
     }
+    temsys_real_t sinp = (temsys_real_t)2.0 * ((q->q0 * q->q2) - (q->q3 * q->q1));
+#if TEMSYS_USE_DOUBLE
+    const temsys_real_t gimbal_limit = (temsys_real_t)1.0 - (temsys_real_t)1e-12;
+#else
+    const temsys_real_t gimbal_limit = (temsys_real_t)1.0 - (temsys_real_t)1e-6;
+#endif
+    if (sinp >= gimbal_limit) {
+        euler->roll = (temsys_real_t)0.0;
+        euler->pitch = TEMSYS_PI * (temsys_real_t)0.5;
+        euler->yaw = (temsys_real_t)2.0 * TEMSYS_ATAN2(q->q3 - q->q1, q->q0 + q->q2);
+        return;
+    }
+    if (sinp <= -gimbal_limit) {
+        euler->roll = (temsys_real_t)0.0;
+        euler->pitch = -TEMSYS_PI * (temsys_real_t)0.5;
+        euler->yaw = (temsys_real_t)2.0 * TEMSYS_ATAN2(q->q3 + q->q1, q->q0 - q->q2);
+        return;
+    }
+
     const temsys_real_t sinr_cosp = (temsys_real_t)2.0 * ((q->q0 * q->q1) + (q->q2 * q->q3));
     const temsys_real_t cosr_cosp = (temsys_real_t)1.0 - ((temsys_real_t)2.0 * ((q->q1 * q->q1) + (q->q2 * q->q2)));
     euler->roll = TEMSYS_ATAN2(sinr_cosp, cosr_cosp);
-
-    temsys_real_t sinp = (temsys_real_t)2.0 * ((q->q0 * q->q2) - (q->q3 * q->q1));
-    sinp = TEMSYS_CLAMP(sinp, (temsys_real_t)-1.0, (temsys_real_t)1.0);
     euler->pitch = TEMSYS_ASIN(sinp);
 
     const temsys_real_t siny_cosp = (temsys_real_t)2.0 * ((q->q0 * q->q3) + (q->q1 * q->q2));

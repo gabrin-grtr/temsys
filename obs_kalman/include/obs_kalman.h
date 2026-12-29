@@ -16,18 +16,8 @@ extern "C" {
 #endif
 
 #define OBS_KALMAN_MAX_DIM       3u
-#define OBS_KALMAN_STORAGE_BYTES 256u
 /* Number of temsys_real_t elements required in config->history_buffer. */
 #define OBS_KALMAN_HISTORY_BUFFER_SIZE(history_len) ((history_len) * 16u)
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[OBS_KALMAN_STORAGE_BYTES];
-} obs_kalman_storage_t;
 
 typedef enum {
     OBS_KALMAN_MODEL_1D = 1, /**< Scalar state: [x] */
@@ -44,7 +34,29 @@ typedef struct {
     temsys_real_t *history_buffer; /**< Caller-owned buffer of OBS_KALMAN_HISTORY_BUFFER_SIZE(history_len) elements; NULL when history_len == 0 */
 } obs_kalman_config_t;
 
+/** @cond INTERNAL */
+struct obs_kalman_t {
+    size_t dim;
+    temsys_real_t *history_buf;
+    size_t history_len;
+    size_t history_head;
+    size_t history_count;
+    temsys_real_t q_intensity;
+    temsys_real_t init_cov;
+    temsys_real_t gate_sigma_sq;
+    temsys_real_t x[OBS_KALMAN_MAX_DIM];
+    temsys_real_t p[OBS_KALMAN_MAX_DIM][OBS_KALMAN_MAX_DIM];
+    obs_kalman_model_t model;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+    bool owns_history;
+};
+/** @endcond */
+
+typedef struct obs_kalman_t obs_kalman_storage_t;
 typedef struct obs_kalman_t *obs_kalman_handle_t;
+#define OBS_KALMAN_STORAGE_BYTES sizeof(obs_kalman_storage_t)
 
 temsys_status_t obs_kalman_init(obs_kalman_storage_t *storage,
                                 const obs_kalman_config_t *config,

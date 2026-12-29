@@ -19,8 +19,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
 #define FLT_EMA_BUFFER_SIZE(dim) ((dim) * 2u)
-#define FLT_EMA_STORAGE_BYTES    64u
-
 #define FLT_EMA_CONFIG_DEFAULT(dim_val, alpha_val, buf_ptr) \
     {                                                          \
         .dim = (dim_val),                                      \
@@ -38,15 +36,6 @@ extern "C" {
     }
 
 /* Opaque caller-allocated instance storage. */
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[FLT_EMA_STORAGE_BYTES];
-} flt_ema_storage_t;
-
 typedef enum {
     FLT_EMA_INIT_ALPHA = 0,
     FLT_EMA_INIT_WINDOW
@@ -69,7 +58,21 @@ typedef struct {
     temsys_real_t *memory_buffer;
 } flt_ema_config_t;
 
+/** @cond INTERNAL */
+struct flt_ema_t {
+    size_t dim;
+    temsys_real_t *alpha;
+    temsys_real_t *average;
+    temsys_real_t *internal_buffer;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct flt_ema_t flt_ema_storage_t;
 typedef struct flt_ema_t *flt_ema_handle_t;
+#define FLT_EMA_STORAGE_BYTES sizeof(flt_ema_storage_t)
 
 temsys_status_t flt_ema_init(flt_ema_storage_t *storage,
                              const flt_ema_config_t *config,

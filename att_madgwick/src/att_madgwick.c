@@ -4,7 +4,6 @@
  */
 
 #include "att_madgwick.h"
-#include "att_madgwick_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -32,6 +31,29 @@ static temsys_status_t att_madgwick_setup_instance(struct att_madgwick_t *ahrs,
         ahrs->remap.y_axis = (att_madgwick_axis_rule_t){ ATT_MADGWICK_AXIS_Y, 1 };
         ahrs->remap.z_axis = (att_madgwick_axis_rule_t){ ATT_MADGWICK_AXIS_Z, 1 };
     } else {
+        const int ax = (int)config->remap.x_axis.source_axis;
+        const int ay = (int)config->remap.y_axis.source_axis;
+        const int az = (int)config->remap.z_axis.source_axis;
+        const int sx = (int)config->remap.x_axis.sign;
+        const int sy = (int)config->remap.y_axis.sign;
+        const int sz = (int)config->remap.z_axis.sign;
+
+        if (ax < 0 || ax > 2 || ay < 0 || ay > 2 || az < 0 || az > 2 ||
+            ax == ay || ay == az || ax == az ||
+            (sx != 1 && sx != -1) || (sy != 1 && sy != -1) || (sz != 1 && sz != -1)) {
+            return TEMSYS_ERR_INVALID_ARG;
+        }
+
+        int m[3][3] = { { 0 } };
+        m[0][ax] = sx;
+        m[1][ay] = sy;
+        m[2][az] = sz;
+        const int det = (m[0][0] * ((m[1][1] * m[2][2]) - (m[1][2] * m[2][1]))) -
+                        (m[0][1] * ((m[1][0] * m[2][2]) - (m[1][2] * m[2][0]))) +
+                        (m[0][2] * ((m[1][0] * m[2][1]) - (m[1][1] * m[2][0])));
+        if (det != 1) {
+            return TEMSYS_ERR_INVALID_ARG;
+        }
         ahrs->remap = config->remap;
     }
 
@@ -53,7 +75,7 @@ temsys_status_t att_madgwick_init(att_madgwick_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct att_madgwick_t *ahrs = (struct att_madgwick_t *)(void *)storage->bytes;
+    struct att_madgwick_t *ahrs = storage;
     ahrs->owns_struct = false;
 
     const temsys_status_t status = att_madgwick_setup_instance(ahrs, config);

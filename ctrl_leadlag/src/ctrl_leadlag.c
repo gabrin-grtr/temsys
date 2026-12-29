@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_leadlag.h"
-#include "ctrl_leadlag_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -58,7 +57,7 @@ temsys_status_t ctrl_leadlag_init(ctrl_leadlag_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_leadlag_t *dev = (struct ctrl_leadlag_t *)(void *)storage->bytes;
+    struct ctrl_leadlag_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

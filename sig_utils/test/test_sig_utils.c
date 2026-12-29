@@ -14,6 +14,13 @@ static void test_conditioning_and_unwrap(void)
     assert((float)TEMSYS_FABS(sig_utils_deadzone(0.4f, 0.5f)) < 1e-6f);
     assert((float)TEMSYS_FABS(sig_utils_deadzone((temsys_real_t)1.5, (temsys_real_t)0.5) - (temsys_real_t)1.0) < 1e-6f);
     assert((float)TEMSYS_FABS(sig_utils_deadzone(-(temsys_real_t)1.5, (temsys_real_t)0.5) - (-(temsys_real_t)1.0)) < 1e-6f);
+    assert(isnan((double)sig_utils_deadzone((temsys_real_t)NAN, (temsys_real_t)0.5)));
+    assert(!TEMSYS_ISFINITE(sig_utils_wrap_pi((temsys_real_t)INFINITY)));
+    assert(!TEMSYS_ISFINITE(sig_utils_wrap_pi(-(temsys_real_t)INFINITY)));
+    const temsys_real_t big_wrap = sig_utils_wrap_pi((temsys_real_t)1e9);
+    assert(TEMSYS_ISFINITE(big_wrap) && big_wrap >= -TEMSYS_PI && big_wrap < TEMSYS_PI);
+    const temsys_real_t big_env = sig_utils_envelope((temsys_real_t)1e25, (temsys_real_t)0.0);
+    assert(TEMSYS_ISFINITE(big_env) && (float)TEMSYS_FABS(big_env - (temsys_real_t)1e25) / 1e25f < 1e-5f);
     assert(sig_utils_hysteresis_step(1.2f, 0.5f, 1.0f, false) == true);
     assert(sig_utils_hysteresis_step(0.7f, 0.5f, 1.0f, true) == true);
     assert(sig_utils_hysteresis_step(0.4f, 0.5f, 1.0f, true) == false);
@@ -27,6 +34,14 @@ static void test_conditioning_and_unwrap(void)
     }
     assert((float)TEMSYS_FABS(out - (TEMSYS_TWO_PI - (temsys_real_t)2.7)) < 1e-4f);
     assert(sig_utils_unwrap_step(&u, (temsys_real_t)NAN, &out) == TEMSYS_ERR_NON_FINITE);
+
+    /* Multi-turn unwrap preserves precision over 20,000 steps. */
+    assert(sig_utils_unwrap_reset(&u) == TEMSYS_OK);
+    for (int k = 0; k <= 20000; ++k) {
+        const temsys_real_t w = sig_utils_wrap_pi((temsys_real_t)k * (temsys_real_t)0.37);
+        assert(sig_utils_unwrap_step(&u, w, &out) == TEMSYS_OK);
+    }
+    assert((float)TEMSYS_FABS(out - (temsys_real_t)7400.0) < 0.05f);
     printf("PASS  test_conditioning_and_unwrap\n");
 }
 
@@ -45,6 +60,12 @@ static void test_stats_and_cusum(void)
     assert((float)TEMSYS_FABS(sum.variance - ((temsys_real_t)8.0 / (temsys_real_t)3.0)) < 1e-4f);
     assert((float)TEMSYS_FABS(sum.min_val - (temsys_real_t)2.0) < 1e-5f);
     assert((float)TEMSYS_FABS(sum.max_val - (temsys_real_t)6.0) < 1e-5f);
+
+    /* Large finite samples remain overflow-safe in RMS calculation. */
+    assert(sig_utils_stats_reset(&s) == TEMSYS_OK);
+    assert(sig_utils_stats_update(&s, (temsys_real_t)1e25) == TEMSYS_OK);
+    assert(sig_utils_stats_get(&s, &sum) == TEMSYS_OK);
+    assert(TEMSYS_ISFINITE(sum.rms));
 
     sig_utils_cusum_t c;
     assert(sig_utils_cusum_init(&c, 0.0f, 0.2f, 2.0f) == TEMSYS_OK);

@@ -21,8 +21,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
 #define FLT_ABG_BUFFER_SIZE(dim) ((dim) * 6u)
-#define FLT_ABG_STORAGE_BYTES    128u
-
 #define FLT_ABG_CONFIG_DEFAULT(dim_val, dt_s, a_val, b_val, g_val, buf_ptr) \
     {                                                                          \
         .dim = (dim_val),                                                      \
@@ -33,15 +31,6 @@ extern "C" {
     }
 
 /* Opaque caller-allocated instance storage. */
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[FLT_ABG_STORAGE_BYTES];
-} flt_abg_storage_t;
-
 typedef enum {
     FLT_ABG_INIT_DIRECT = 0,
     FLT_ABG_INIT_STATISTICAL
@@ -86,7 +75,29 @@ typedef struct {
     temsys_real_t acceleration;
 } flt_abg_output_scalar_t;
 
+/** @cond INTERNAL */
+struct flt_abg_t {
+    size_t dim;
+    temsys_real_t *position;
+    temsys_real_t *velocity;
+    temsys_real_t *acceleration;
+    temsys_real_t *alpha;
+    temsys_real_t *beta;
+    temsys_real_t *gamma;
+    temsys_real_t *internal_buffer;
+    temsys_real_t sample_period_s;
+    temsys_real_t dt_half_sq;
+    temsys_real_t inv_dt;
+    temsys_real_t inv_half_dt_sq;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct flt_abg_t flt_abg_storage_t;
 typedef struct flt_abg_t *flt_abg_handle_t;
+#define FLT_ABG_STORAGE_BYTES sizeof(flt_abg_storage_t)
 
 temsys_status_t flt_abg_init(flt_abg_storage_t *storage,
                              const flt_abg_config_t *config,

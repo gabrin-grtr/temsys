@@ -34,6 +34,17 @@ static void test_goertzel_tone(void)
     assert(sig_spectral_goertzel_get_magnitude(&g_miss, &mag_miss) == TEMSYS_OK);
     assert((float)TEMSYS_FABS(mag_hit - (temsys_real_t)2.0) < 0.05f);
     assert((float)mag_miss < 0.05f);
+
+    /* Goertzel DC scaling uses 1/N (not 2/N). */
+    sig_spectral_goertzel_t g_dc;
+    assert(sig_spectral_goertzel_init(&g_dc, (temsys_real_t)0.0, fs, n) == TEMSYS_OK);
+    bool ready_dc = false;
+    for (size_t k = 0u; k < n; ++k) {
+        assert(sig_spectral_goertzel_push(&g_dc, (temsys_real_t)1.0, &ready_dc) == TEMSYS_OK);
+    }
+    temsys_real_t mag_dc = (temsys_real_t)0.0;
+    assert(ready_dc && sig_spectral_goertzel_get_magnitude(&g_dc, &mag_dc) == TEMSYS_OK);
+    assert((float)TEMSYS_FABS(mag_dc - (temsys_real_t)1.0) < 1e-4f);
     printf("PASS  test_goertzel_tone \xe2\x94\x82 hit=%.3f, miss=%.3f\n", (double)mag_hit, (double)mag_miss);
 }
 
@@ -60,6 +71,10 @@ static void test_rfft_peak(void)
     assert(peak_bin == 6u);
     assert((float)TEMSYS_FABS(peak_freq - (temsys_real_t)60.0) < 1e-4f);
     assert((float)TEMSYS_FABS(peak_mag - (temsys_real_t)1.5) < 0.05f);
+
+    /* Non-finite bin is rejected rather than returning NaN with TEMSYS_OK. */
+    mag[1] = (temsys_real_t)NAN;
+    assert(sig_spectral_rfft_peak_freq(mag, N, fs, &peak_bin, &peak_freq, &peak_mag) == TEMSYS_ERR_NON_FINITE);
     printf("PASS  test_rfft_peak     \xe2\x94\x82 bin=%zu, freq=%.1f Hz, mag=%.3f\n",
            peak_bin, (double)peak_freq, (double)peak_mag);
 }

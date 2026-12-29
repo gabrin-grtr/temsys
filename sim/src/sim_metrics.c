@@ -6,29 +6,6 @@
 #include "sim_metrics.h"
 #include <string.h>
 
-struct sim_metrics_t {
-    temsys_real_t dt;
-    temsys_real_t initial_value;
-    temsys_real_t target_value;
-    temsys_real_t band_ratio;
-
-    size_t count;
-    temsys_real_t iae;
-    temsys_real_t itae;
-    temsys_real_t max_overshoot;
-    temsys_real_t last_unsettled_s;
-    temsys_real_t last_y_clean;
-    temsys_real_t prev_u;
-    bool has_prev_u;
-    temsys_real_t control_tv;
-
-    temsys_real_t sq_err_eval;
-    temsys_real_t sq_err_meas;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(((sim_metrics_storage_t *)0)->bytes) >= sizeof(struct sim_metrics_t), sim_metrics_storage_size);
-
 temsys_status_t sim_metrics_init(sim_metrics_storage_t *storage,
                               const sim_metrics_config_t *config,
                               sim_metrics_handle_t *ret_metrics)
@@ -41,7 +18,7 @@ temsys_status_t sim_metrics_init(sim_metrics_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct sim_metrics_t *m = (struct sim_metrics_t *)(void *)storage->bytes;
+    struct sim_metrics_t *m = storage;
 
     m->dt = config->sample_period_s;
     m->initial_value = config->initial_value;

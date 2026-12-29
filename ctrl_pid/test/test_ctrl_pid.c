@@ -7,7 +7,6 @@
 #include <assert.h>
 #include <math.h>
 #include "ctrl_pid.h"
-#include "../src/ctrl_pid_priv.h"
 
 static void test_invalid_arguments(void)
 {

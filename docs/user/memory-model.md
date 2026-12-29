@@ -6,10 +6,10 @@ Temsys uses static storage provided by the caller by default.
 
 Every stateful module separates control metadata from resizable working arrays:
 
-1. An opaque storage object such as `ctrl_pid_storage_t` that holds instance metadata and pointers.
+1. A caller-owned storage object such as `ctrl_pid_storage_t` holding instance metadata and pointers (fields are internal and must not be accessed directly).
 2. A flat `temsys_real_t` working array sized by the module macro, such as `CTRL_PID_BUFFER_SIZE(dim)`.
 
-Buffer size macros report **element counts of `temsys_real_t`**. Storage size macros named `*_STORAGE_BYTES` report bytes.
+Buffer size macros report **element counts of `temsys_real_t`**. Storage size macros named `*_STORAGE_BYTES` evaluate to `sizeof(<module>_storage_t)` in bytes.
 
 ## Lifetime Rules
 

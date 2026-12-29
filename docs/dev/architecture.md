@@ -32,6 +32,6 @@ No algorithm module depends on another algorithm module. Only `core/include/` he
 
 ## Instance Memory Layout
 
-Opaque storage structs wrap a byte array aligned via a union of `void *`, `temsys_real_t`, and `uint64_t`. Every `.c` file verifies capacity at compile time with `TEMSYS_STATIC_ASSERT`.
+Each stateful module defines `struct <mod>_t` inside its header as the concrete backing type for `<mod>_storage_t` (with internal fields hidden from consumer API docs), eliminating type-punning casts and matching exact `float` or `double` RAM requirements at compile time.
 
 Multi-channel modules partition a single flat `temsys_real_t` buffer into contiguous per-channel slices during `*_init()`, keeping working arrays adjacent in memory.

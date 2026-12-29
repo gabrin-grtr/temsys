@@ -37,9 +37,9 @@ int main(void)
     assert(ctrl_ramp_init(&st_t, &cfg_t, &trap) == TEMSYS_OK);
     for (int k = 0; k < 400; ++k) {
         assert(ctrl_ramp_process_scalar(trap, 10.0f, &y) == TEMSYS_OK);
-        assert((float)y <= 10.05f);
+        assert((float)y <= 10.0001f);
     }
-    assert((float)TEMSYS_FABS(y - (temsys_real_t)10.0) < 0.02f);
+    assert((float)TEMSYS_FABS(y - (temsys_real_t)10.0) < 1e-4f);
     assert(ctrl_ramp_deinit(trap) == TEMSYS_OK);
     printf("PASS  test_ctrl_ramp\n");
     return 0;

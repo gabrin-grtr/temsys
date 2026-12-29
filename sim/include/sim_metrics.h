@@ -12,17 +12,6 @@
 extern "C" {
 #endif
 
-#define SIM_METRICS_STORAGE_BYTES 256u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[SIM_METRICS_STORAGE_BYTES];
-} sim_metrics_storage_t;
-
 typedef struct {
     temsys_real_t sample_period_s;     /**< Sampling period [s] (> 0) */
     temsys_real_t initial_value;       /**< Initial plant output before step (default 0) */
@@ -49,7 +38,30 @@ typedef struct {
     temsys_real_t snr_gain_db;        /**< Noise reduction gain 10*log10(noise_in / noise_out) [dB] */
 } sim_metrics_report_t;
 
+/** @cond INTERNAL */
+struct sim_metrics_t {
+    size_t count;
+    temsys_real_t dt;
+    temsys_real_t initial_value;
+    temsys_real_t target_value;
+    temsys_real_t band_ratio;
+    temsys_real_t iae;
+    temsys_real_t itae;
+    temsys_real_t max_overshoot;
+    temsys_real_t last_unsettled_s;
+    temsys_real_t last_y_clean;
+    temsys_real_t prev_u;
+    temsys_real_t control_tv;
+    temsys_real_t sq_err_eval;
+    temsys_real_t sq_err_meas;
+    bool has_prev_u;
+    bool is_initialized;
+};
+/** @endcond */
+
+typedef struct sim_metrics_t sim_metrics_storage_t;
 typedef struct sim_metrics_t *sim_metrics_handle_t;
+#define SIM_METRICS_STORAGE_BYTES sizeof(sim_metrics_storage_t)
 
 temsys_status_t sim_metrics_init(sim_metrics_storage_t *storage,
                               const sim_metrics_config_t *config,

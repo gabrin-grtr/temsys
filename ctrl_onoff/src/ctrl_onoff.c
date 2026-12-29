@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_onoff.h"
-#include "ctrl_onoff_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -67,7 +66,7 @@ temsys_status_t ctrl_onoff_init(ctrl_onoff_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_onoff_t *dev = (struct ctrl_onoff_t *)(void *)storage->bytes;
+    struct ctrl_onoff_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

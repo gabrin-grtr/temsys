@@ -13,8 +13,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 * Automated zero-heap symbol verification (`nm -u`) on static libraries and a `cppcheck` static analysis job in `.github/workflows/ci.yml`.
 * `obs_ekf` and `ctrl_autotune` benchmarks plus `--json` output in `sim/bench/bench_host.c`, and SIL tests for nonlinear EKF tracking and delayed Kalman fusion in `sim/test/test_sim.c`.
 
+### Fixed
+
+* `sig_utils`: replaced unbounded loop in `sig_utils_wrap_pi` with O(1) modular reduction, preserved `NaN` in `sig_utils_deadzone`, added overflow-safe scaling in `sig_utils_envelope` and `sig_utils_stats_update`, and switched `sig_utils_unwrap_step` to integer turn tracking.
+* `flt_abg`: fixed Kalata `gamma` factor in statistical mode and added full Jury stability validation in direct mode.
+* `core/include/att_math.h` and `core/include/temsys_types.h`: added gimbal-lock handling in `att_math_quat_to_euler_rad`, scaled `att_math_quat_normalize`, converted `TEMSYS_CLAMP` to a single-evaluation inline function, and ensured standalone ISO C99 compilation of `temsys_config.h`.
+* `sig_spectral`, `flt_biquad`, `flt_lpf`, `att_madgwick`, `ctrl_ramp`, `ctrl_autotune`, and `sim`: fixed Goertzel DC/Nyquist scaling and RFFT `NaN` peak detection, added Jury pole checks, Nyquist cutoff validation, right-handed remap validation, discrete trapezoidal braking, adaptive FOPDT settling, RLS zero-excitation covariance freeze, and reduced `sim_bridge` stack usage.
+
 ### Changed
 
+* Replaced byte-array `*_storage_t` casts across all 22 stateful modules with strict-aliasing-compliant concrete storage structs sized to the active precision and packed by field alignment.
 * Added `-Wdouble-promotion` and `-Wstrict-prototypes` to `TEMSYS_STRICT_WARNINGS` and resolved float-to-double promotion warnings.
 * Removed ESP-IDF Unity test adapters (`test_mcu/`) from algorithm modules and flattened native C99 unit tests to `<module>/test/test_<module>.c` and `sim/test/test_sim.c`.
 * Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.7.0`.

@@ -18,17 +18,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) (((num_sections) * 5u) + ((dim) * (num_sections) * 2u))
-#define FLT_BIQUAD_STORAGE_BYTES                  128u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[FLT_BIQUAD_STORAGE_BYTES];
-} flt_biquad_storage_t;
-
 typedef struct {
     temsys_real_t b0;
     temsys_real_t b1;
@@ -44,7 +33,23 @@ typedef struct {
     temsys_real_t *memory_buffer;         /**< Caller buffer of FLT_BIQUAD_BUFFER_SIZE(dim, num_sections) elements */
 } flt_biquad_config_t;
 
+/** @cond INTERNAL */
+struct flt_biquad_t {
+    size_t dim;
+    size_t num_sections;
+    temsys_real_t *coeffs; /* 5 * num_sections: [b0, b1, b2, a1, a2] */
+    temsys_real_t *state;  /* 2 * dim * num_sections: [z1, z2] */
+    temsys_real_t *internal_buffer;
+    temsys_fault_flags_t fault_flags;
+    bool all_first_order;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct flt_biquad_t flt_biquad_storage_t;
 typedef struct flt_biquad_t *flt_biquad_handle_t;
+#define FLT_BIQUAD_STORAGE_BYTES sizeof(flt_biquad_storage_t)
 
 temsys_status_t flt_biquad_init(flt_biquad_storage_t *storage,
                                 const flt_biquad_config_t *config,

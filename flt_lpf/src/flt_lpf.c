@@ -4,7 +4,6 @@
  */
 
 #include "flt_lpf.h"
-#include "flt_lpf_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -37,10 +36,11 @@ static temsys_status_t flt_lpf_validate_config(const flt_lpf_config_t *config)
         if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
             return TEMSYS_ERR_INVALID_ARG;
         }
+        const temsys_real_t nyquist_hz = (temsys_real_t)0.5 / config->sample_period_s;
         if (config->cutoff_freq_hz_array != NULL) {
             for (size_t i = 0; i < config->dim; ++i) {
                 const temsys_real_t fc = config->cutoff_freq_hz_array[i];
-                if (!TEMSYS_ISFINITE(fc) || fc <= (temsys_real_t)0.0) {
+                if (!TEMSYS_ISFINITE(fc) || fc <= (temsys_real_t)0.0 || fc >= nyquist_hz) {
                     return TEMSYS_ERR_INVALID_ARG;
                 }
                 const temsys_real_t wc_ts = (temsys_real_t)2.0 * (temsys_real_t)M_PI * fc * config->sample_period_s;
@@ -50,7 +50,8 @@ static temsys_status_t flt_lpf_validate_config(const flt_lpf_config_t *config)
                 }
             }
         } else {
-            if (!TEMSYS_ISFINITE(config->cutoff_freq_hz) || config->cutoff_freq_hz <= (temsys_real_t)0.0) {
+            if (!TEMSYS_ISFINITE(config->cutoff_freq_hz) || config->cutoff_freq_hz <= (temsys_real_t)0.0 ||
+                config->cutoff_freq_hz >= nyquist_hz) {
                 return TEMSYS_ERR_INVALID_ARG;
             }
             const temsys_real_t wc_ts = (temsys_real_t)2.0 * (temsys_real_t)M_PI * config->cutoff_freq_hz * config->sample_period_s;
@@ -109,7 +110,7 @@ temsys_status_t flt_lpf_init(flt_lpf_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_lpf_t *filter = (struct flt_lpf_t *)(void *)storage->bytes;
+    struct flt_lpf_t *filter = storage;
     filter->internal_buffer = NULL;
     filter->owns_struct = false;
 

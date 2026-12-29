@@ -6,42 +6,6 @@
 #include "sim_plant.h"
 #include <string.h>
 
-struct sim_plant_t {
-    sim_plant_type_t type;
-    temsys_real_t dt;
-    temsys_real_t gain;
-    temsys_real_t zoh_a;
-    temsys_real_t zoh_b;
-    temsys_real_t wn;
-    temsys_real_t zeta;
-
-    const temsys_real_t *b_coeffs;
-    size_t num_b;
-    const temsys_real_t *a_coeffs;
-    size_t num_a;
-    temsys_real_t *iir_u_hist;
-    temsys_real_t *iir_y_hist;
-
-    temsys_real_t u_min;
-    temsys_real_t u_max;
-    bool has_limits;
-    temsys_real_t deadzone;
-
-    size_t delay_samples;
-    temsys_real_t *delay_buffer;
-    size_t delay_idx;
-
-    temsys_real_t disturbance;
-    sim_schedule_t disturbance_schedule;
-
-    temsys_real_t state_y;
-    temsys_real_t state_ydot;
-    size_t step_count;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(((sim_plant_storage_t *)0)->bytes) >= sizeof(struct sim_plant_t), sim_plant_storage_size);
-
 static temsys_real_t step_rk4_second_order(struct sim_plant_t *p, temsys_real_t u)
 {
     const temsys_real_t dt = p->dt;
@@ -101,7 +65,7 @@ temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct sim_plant_t *p = (struct sim_plant_t *)(void *)storage->bytes;
+    struct sim_plant_t *p = storage;
     p->type = config->type;
     p->dt = config->sample_period_s;
 
