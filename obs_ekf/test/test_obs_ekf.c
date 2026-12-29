@@ -214,11 +214,65 @@ static void test_large_jacobian_overflow_safety(void)
            (double)f_safe, (double)f_overflow);
 }
 
+static temsys_status_t tiny_h_meas_fn(const temsys_real_t *x,
+                                      temsys_real_t *out_h,
+                                      temsys_real_t *out_h_row,
+                                      void *ctx)
+{
+    (void)x;
+    const temsys_real_t h0 = *(const temsys_real_t *)ctx;
+    *out_h = (temsys_real_t)0.0;
+    out_h_row[0] = h0;
+    out_h_row[1] = (temsys_real_t)0.0;
+    return TEMSYS_OK;
+}
+
+static void test_potter_state_update_overflow_safety(void)
+{
+#if TEMSYS_USE_DOUBLE
+    const temsys_real_t init_std = (temsys_real_t)1e150;
+    temsys_real_t h0 = (temsys_real_t)1e-150;
+    const temsys_real_t meas = (temsys_real_t)1e250;
+#else
+    const temsys_real_t init_std = (temsys_real_t)1e18;
+    temsys_real_t h0 = (temsys_real_t)1e-18;
+    const temsys_real_t meas = (temsys_real_t)1e30;
+#endif
+    obs_ekf_storage_t storage;
+    obs_ekf_handle_t ekf = NULL;
+    obs_ekf_config_t cfg = {
+        .dim = 2u,
+        .predict_fn = cv_predict_fn,
+        .process_noise_std_scalar = (temsys_real_t)0.0,
+        .initial_std_scalar = init_std,
+        .gate_sigma = (temsys_real_t)0.0
+    };
+    assert(obs_ekf_init(&storage, &cfg, &ekf) == TEMSYS_OK);
+    const temsys_real_t x0[2] = { (temsys_real_t)2.0, (temsys_real_t)-1.0 };
+    assert(obs_ekf_set_state(ekf, x0) == TEMSYS_OK);
+
+    /* Product k_nu * sv[0] overflows even though k_nu and sv[0] are individually finite. */
+    assert(obs_ekf_update_scalar(ekf, meas, (temsys_real_t)1.0, tiny_h_meas_fn, &h0) == TEMSYS_ERR_NON_FINITE);
+    temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
+    assert(obs_ekf_get_fault_flags(ekf, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
+
+    temsys_real_t x_after[2] = { 0 };
+    assert(obs_ekf_get_state(ekf, x_after) == TEMSYS_OK);
+    assert(TEMSYS_ISFINITE(x_after[0]) && TEMSYS_ISFINITE(x_after[1]));
+    assert(TEMSYS_FABS(x_after[0] - x0[0]) < (temsys_real_t)1e-6);
+    assert(TEMSYS_FABS(x_after[1] - x0[1]) < (temsys_real_t)1e-6);
+    assert(obs_ekf_deinit(ekf) == TEMSYS_OK);
+
+    printf("PASS  test_potter_state_update_overflow_safety \xe2\x94\x82 k_nu*sv overflow guarded\n");
+}
+
 int main(void)
 {
     printf("obs_ekf\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_nonlinear_range_tracking_and_gating();
     test_ill_conditioned_float32_stability();
     test_large_jacobian_overflow_safety();
+    test_potter_state_update_overflow_safety();
     return 0;
 }

@@ -15,11 +15,8 @@
 #include "flt_abg.h"
 #include "att_madgwick.h"
 #include <math.h>
-#include <string.h>
-
-#if TEMSYS_ENABLE_DYNAMIC_ALLOC
 #include <stdlib.h>
-#endif
+#include <string.h>
 
 #define BRIDGE_MAX_DELAY 512u
 
@@ -70,33 +67,14 @@ typedef struct {
     sim_sensor_config_t n_cfg;
 } bridge_attitude_ws_t;
 
-#if !TEMSYS_ENABLE_DYNAMIC_ALLOC
-typedef union {
-    bridge_control_ws_t control;
-    bridge_filter_ws_t filter;
-    bridge_attitude_ws_t attitude;
-} bridge_static_ws_t;
-
-static bridge_static_ws_t g_bridge_ws;
-#endif
-
 static void *bridge_ws_acquire(size_t size)
 {
-#if TEMSYS_ENABLE_DYNAMIC_ALLOC
     return calloc(1u, size);
-#else
-    memset(&g_bridge_ws, 0, size);
-    return &g_bridge_ws;
-#endif
 }
 
 static void bridge_ws_release(void *ws)
 {
-#if TEMSYS_ENABLE_DYNAMIC_ALLOC
     free(ws);
-#else
-    (void)ws;
-#endif
 }
 
 uint32_t sim_bridge_abi_version(void)

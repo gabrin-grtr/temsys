@@ -39,8 +39,8 @@ typedef struct {
     obs_ekf_predict_fn_t predict_fn;         /**< State transition and Jacobian callback */
     void *user_ctx;                          /**< Optional context pointer passed to predict_fn; may be NULL */
     const temsys_real_t *process_noise_std;  /**< Optional per-state process noise std dev array of length dim [state/√s], scaled by sqrt(dt) */
-    temsys_real_t process_noise_std_scalar;  /**< Scalar process noise std dev [state/√s] used when process_noise_std is NULL */
     const temsys_real_t *initial_std;        /**< Optional per-state initial std dev array of length dim [state] */
+    temsys_real_t process_noise_std_scalar;  /**< Scalar process noise std dev [state/√s] used when process_noise_std is NULL */
     temsys_real_t initial_std_scalar;        /**< Scalar initial std dev [state] used when initial_std is NULL. Zero selects 1.0 */
     temsys_real_t gate_sigma;                /**< Innovation gate in standard deviations [dimensionless]. Values <= 0 disable */
 } obs_ekf_config_t;
@@ -55,6 +55,7 @@ struct obs_ekf_t {
     temsys_real_t gate_sigma_sq;
     temsys_real_t x[OBS_EKF_MAX_DIM];
     temsys_real_t s[OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM];
+    temsys_real_t work[OBS_EKF_MAX_DIM * OBS_EKF_MAX_DIM];
     temsys_fault_flags_t fault_flags;
     bool is_initialized;
     bool owns_struct;

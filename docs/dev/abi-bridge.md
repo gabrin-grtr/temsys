@@ -1,6 +1,6 @@
 # ABI Bridge
 
-`sim/src/sim_bridge.c` builds the shared library `temsys_studio` with a flat C ABI for external host runners and analysis tools.
+`sim/src/sim_bridge.c` builds the shared library `temsys_studio` with a flat C ABI for external host runners and analysis tools when both `TEMSYS_BUILD_SIM` and `TEMSYS_ENABLE_DYNAMIC_ALLOC` are enabled.
 
 ## Contract Principles
 

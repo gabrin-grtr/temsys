@@ -94,9 +94,9 @@ static void givens_zero_entry(size_t n, size_t k, temsys_real_t *row_a, temsys_r
 }
 
 /* Replace mat (F) in-place with (F * S)^T. */
-static TEMSYS_NOINLINE void obs_ekf_mul_fs_transpose(const struct obs_ekf_t *ekf,
-                                                     size_t n,
-                                                     temsys_real_t *mat)
+static void obs_ekf_mul_fs_transpose(const struct obs_ekf_t *ekf,
+                                     size_t n,
+                                     temsys_real_t *mat)
 {
     temsys_real_t row[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
     for (size_t i = 0u; i < n; ++i) {
@@ -122,10 +122,10 @@ static TEMSYS_NOINLINE void obs_ekf_mul_fs_transpose(const struct obs_ekf_t *ekf
 }
 
 /* Compute upper-triangular R (n x n) in-place via scaled Givens rotations and fold diag(q_std * sqrt(dt)). */
-static TEMSYS_NOINLINE bool obs_ekf_qr_factor(size_t n,
-                                              temsys_real_t *mat,
-                                              const temsys_real_t *q_std,
-                                              temsys_real_t sqrt_dt)
+static bool obs_ekf_qr_factor(size_t n,
+                              temsys_real_t *mat,
+                              const temsys_real_t *q_std,
+                              temsys_real_t sqrt_dt)
 {
     temsys_real_t row[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
 
@@ -381,8 +381,8 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
 
     const size_t n = ekf->dim;
     temsys_real_t x_next[OBS_EKF_MAX_DIM];
-    temsys_real_t mat[OBS_EKF_MAX_DIM * OBS_EKF_MAX_DIM];
-    memset(mat, 0, sizeof(mat));
+    temsys_real_t *mat = ekf->work;
+    memset(mat, 0, sizeof(ekf->work));
 
     const temsys_status_t cb_st = ekf->predict_fn(ekf->x, control_u, dt_s, x_next, mat, ekf->user_ctx);
     if (cb_st != TEMSYS_OK) {
@@ -409,6 +409,47 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
         }
     }
     return TEMSYS_OK;
+}
+
+static bool obs_ekf_potter_stage_commit(struct obs_ekf_t *ekf,
+                                        temsys_real_t k_nu,
+                                        temsys_real_t gamma,
+                                        const temsys_real_t *sv,
+                                        const temsys_real_t *v)
+{
+    const size_t n = ekf->dim;
+    temsys_real_t x_next[OBS_EKF_MAX_DIM];
+
+    for (size_t i = 0u; i < n; ++i) {
+        const temsys_real_t xi = ekf->x[i] + (k_nu * sv[i]);
+        if (!TEMSYS_ISFINITE(xi)) {
+            return false;
+        }
+        x_next[i] = xi;
+    }
+
+    for (size_t i = 0u; i < n; ++i) {
+        temsys_real_t row_sq = (temsys_real_t)0.0;
+        for (size_t j = 0u; j < n; ++j) {
+            const temsys_real_t sij = ekf->s[i][j] - ((gamma * sv[i]) * v[j]);
+            if (!TEMSYS_ISFINITE(sij)) {
+                return false;
+            }
+            ekf->work[(i * n) + j] = sij;
+            row_sq += sij * sij;
+        }
+        if (!TEMSYS_ISFINITE(row_sq)) {
+            return false;
+        }
+    }
+
+    for (size_t i = 0u; i < n; ++i) {
+        ekf->x[i] = x_next[i];
+        for (size_t j = 0u; j < n; ++j) {
+            ekf->s[i][j] = ekf->work[(i * n) + j];
+        }
+    }
+    return true;
 }
 
 static temsys_status_t obs_ekf_potter_update(struct obs_ekf_t *ekf,
@@ -470,16 +511,11 @@ static temsys_status_t obs_ekf_potter_update(struct obs_ekf_t *ekf,
     const temsys_real_t gamma = (temsys_real_t)1.0 / (s_scaled + (r_s * TEMSYS_SQRT(s_scaled)));
     const temsys_real_t k_nu = inv_s * nu_s;
 
-    if (!TEMSYS_ISFINITE(k_nu) || !TEMSYS_ISFINITE(gamma) || !obs_ekf_all_finite(sv, n)) {
+    if (!TEMSYS_ISFINITE(k_nu) || !TEMSYS_ISFINITE(gamma) || !obs_ekf_all_finite(sv, n) ||
+        !obs_ekf_potter_stage_commit(ekf, k_nu, gamma, sv, v)) {
         return obs_ekf_flag_non_finite(ekf);
     }
 
-    for (size_t i = 0u; i < n; ++i) {
-        ekf->x[i] += k_nu * sv[i];
-        for (size_t j = 0u; j < n; ++j) {
-            ekf->s[i][j] -= (gamma * sv[i]) * v[j];
-        }
-    }
     return TEMSYS_OK;
 }
 

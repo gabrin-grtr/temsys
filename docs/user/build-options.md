@@ -29,7 +29,7 @@ Configure Temsys at compile time through CMake options or preprocessor definitio
 
 | Option | Default | Effect |
 | :--- | :--- | :--- |
-| `TEMSYS_BUILD_SIM` | `ON` | Builds the host `sim` module, `temsys_studio` bridge, and integration tests |
+| `TEMSYS_BUILD_SIM` | `ON` | Builds the host `sim` module, integration tests, and the `temsys_studio` bridge when `TEMSYS_ENABLE_DYNAMIC_ALLOC` is `ON` |
 | `TEMSYS_BUILD_BENCHMARKS` | `OFF` | Builds host latency benchmarks under `sim/bench/` |
 | `TEMSYS_BUILD_<MODULE>` | `ON` | Enables or disables an individual module target |
 | `BUILD_TESTING` | `ON` | Builds host unit tests |
