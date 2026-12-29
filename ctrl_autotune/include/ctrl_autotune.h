@@ -35,8 +35,7 @@ typedef enum {
 } ctrl_autotune_state_t;
 
 typedef struct {
-    ctrl_autotune_method_t method;      /**< Identification method */
-    ctrl_autotune_rule_t rule;          /**< Controller tuning rule */
+    size_t min_cycles;                  /**< Valid relay cycles after transient [cycles]. Zero selects 4 */
     temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
     temsys_real_t setpoint;             /**< Switching target [meas] for RELAY mode */
     temsys_real_t bias_output;          /**< Baseline actuator command [ctrl] */
@@ -52,22 +51,23 @@ typedef struct {
     temsys_real_t closed_loop_tau_s;    /**< Desired closed-loop time constant [s]. Zero auto-selects */
     temsys_real_t settle_band_ratio;    /**< Steady-state band ratio [dimensionless] for STEP_FOPDT. Zero selects 0.01 */
     temsys_real_t settle_hold_s;        /**< Required steady hold time [s] for STEP_FOPDT. Zero selects 10 * dt */
-    size_t min_cycles;                  /**< Valid relay cycles after transient [cycles]. Zero selects 4 */
+    ctrl_autotune_method_t method;      /**< Identification method */
+    ctrl_autotune_rule_t rule;          /**< Controller tuning rule */
 } ctrl_autotune_config_t;
 
 typedef struct {
-    bool valid;
+    size_t delay_steps;                    /**< Rounded dead time [samples] in STEP_FOPDT mode */
     temsys_real_t ultimate_gain_ku;        /**< Ultimate gain [ctrl/meas] in RELAY mode */
     temsys_real_t ultimate_period_tu_s;    /**< Ultimate oscillation period [s] in RELAY mode */
     temsys_real_t asymmetry_ratio;         /**< Ratio of high to low half-period [dimensionless] in RELAY mode */
     temsys_real_t plant_gain;              /**< Static plant gain [meas/ctrl] in STEP_FOPDT mode */
     temsys_real_t plant_time_constant_s;   /**< Plant time constant [s] in STEP_FOPDT mode */
     temsys_real_t dead_time_s;             /**< Transport dead time [s] in STEP_FOPDT mode */
-    size_t delay_steps;                    /**< Rounded dead time [samples] in STEP_FOPDT mode */
     temsys_real_t kp;                      /**< Recommended proportional gain [ctrl/meas] */
     temsys_real_t ki;                      /**< Recommended integral gain [ctrl/(meas·s)] */
     temsys_real_t kd;                      /**< Recommended derivative gain [ctrl·s/meas] */
     temsys_real_t control_time_constant_s; /**< Recommended closed-loop time constant [s] for ctrl_imc */
+    bool valid;
 } ctrl_autotune_result_t;
 
 /** @cond INTERNAL */

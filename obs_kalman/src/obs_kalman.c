@@ -496,41 +496,11 @@ temsys_status_t obs_kalman_update(obs_kalman_handle_t obs,
     return obs_kalman_update_state(obs, 0u, measurement, meas_var_r);
 }
 
-temsys_status_t obs_kalman_update_delayed(obs_kalman_handle_t obs,
-                                          size_t state_index,
-                                          temsys_real_t measurement,
-                                          temsys_real_t meas_var_r,
-                                          temsys_real_t delay_s)
+static bool obs_kalman_hist_find_target(struct obs_kalman_t *obs,
+                                        temsys_real_t delay_s,
+                                        size_t *out_steps_back,
+                                        size_t *out_idx)
 {
-    if (obs == NULL || state_index >= obs->dim ||
-        !TEMSYS_ISFINITE(meas_var_r) || meas_var_r <= (temsys_real_t)0.0 ||
-        !TEMSYS_ISFINITE(delay_s) || delay_s < (temsys_real_t)0.0) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-    if (!obs->is_initialized) {
-        return TEMSYS_ERR_INVALID_STATE;
-    }
-    if (delay_s == (temsys_real_t)0.0) {
-        return obs_kalman_update_state(obs, state_index, measurement, meas_var_r);
-    }
-    if (obs->history_len == 0u || obs->history_buf == NULL) {
-        return TEMSYS_ERR_NOT_SUPPORTED;
-    }
-
-#if TEMSYS_ENABLE_SAFETY_CHECKS
-    if (!TEMSYS_ISFINITE(measurement)) {
-        obs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
-        return TEMSYS_ERR_NON_FINITE;
-    }
-#endif
-
-    if (obs->history_count == 0u) {
-        obs->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
-        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
-        return TEMSYS_ERR_FAULT_ACTIVE;
-    }
-
     temsys_real_t elapsed = (temsys_real_t)0.0;
     temsys_real_t best_err = TEMSYS_REAL_MAX;
     size_t best_steps_back = 0u;
@@ -557,32 +527,50 @@ temsys_status_t obs_kalman_update_delayed(obs_kalman_handle_t obs,
     const temsys_real_t tol = (total_span * (temsys_real_t)1e-4) + (temsys_real_t)1e-6;
 
     if (delay_s > (total_span + tol)) {
-        obs->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
-        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
-        return TEMSYS_ERR_FAULT_ACTIVE;
+        return false;
     }
 
-    /* Save current state in case the delayed measurement is gated or invalid. */
-    temsys_real_t saved_x[OBS_KALMAN_MAX_DIM];
-    temsys_real_t saved_p[OBS_KALMAN_MAX_DIM][OBS_KALMAN_MAX_DIM];
-    memcpy(saved_x, obs->x, sizeof(saved_x));
-    memcpy(saved_p, obs->p, sizeof(saved_p));
+    *out_steps_back = best_steps_back;
+    *out_idx = best_idx;
+    return true;
+}
 
-    temsys_real_t *target_slot = obs_kalman_hist_slot(obs, best_idx);
-    obs_kalman_hist_load_state(obs, target_slot);
+static void obs_kalman_hist_insert_and_replay(struct obs_kalman_t *obs,
+                                              size_t best_steps_back,
+                                              size_t best_idx,
+                                              size_t state_index,
+                                              temsys_real_t measurement,
+                                              temsys_real_t meas_var_r)
+{
+    const size_t len = obs->history_len;
+    const size_t old_head = obs->history_head;
 
-    const temsys_status_t st = obs_kalman_update_step(obs, state_index, measurement, meas_var_r, true);
-    if (st != TEMSYS_OK) {
-        memcpy(obs->x, saved_x, sizeof(saved_x));
-        memcpy(obs->p, saved_p, sizeof(saved_p));
-        return st;
+    /* Shift newer records forward by one slot so the delayed update is preserved chronologically. */
+    for (size_t b = 0u; b < best_steps_back; ++b) {
+        const size_t src_idx = (old_head + len - b) % len;
+        const size_t dst_idx = (src_idx + 1u) % len;
+        memcpy(obs_kalman_hist_slot(obs, dst_idx),
+               obs_kalman_hist_slot(obs, src_idx),
+               sizeof(temsys_real_t) * OBS_KALMAN_HIST_STRIDE);
     }
-    obs_kalman_hist_store_state(target_slot, obs);
 
-    /* Re-propagate forward from best_steps_back - 1 down to 0 (newest). */
+    const size_t insert_idx = (best_idx + 1u) % len;
+    temsys_real_t *ins_slot = obs_kalman_hist_slot(obs, insert_idx);
+    ins_slot[0] = (temsys_real_t)-1.0;
+    ins_slot[1] = (temsys_real_t)state_index;
+    ins_slot[2] = measurement;
+    ins_slot[3] = meas_var_r;
+    obs_kalman_hist_store_state(ins_slot, obs);
+
+    obs->history_head = (old_head + 1u) % len;
+    if (obs->history_count < len) {
+        obs->history_count++;
+    }
+
+    /* Re-propagate shifted newer slots from best_steps_back - 1 down to 0 (newest). */
     for (size_t step = best_steps_back; step > 0u; --step) {
         const size_t b = step - 1u;
-        const size_t idx = (obs->history_head + obs->history_len - b) % obs->history_len;
+        const size_t idx = (obs->history_head + len - b) % len;
         temsys_real_t *slot = obs_kalman_hist_slot(obs, idx);
         if (slot[0] > (temsys_real_t)0.0) {
             obs_kalman_predict_step(obs, slot[0]);
@@ -594,6 +582,77 @@ temsys_status_t obs_kalman_update_delayed(obs_kalman_handle_t obs,
         }
         obs_kalman_hist_store_state(slot, obs);
     }
+}
 
+temsys_status_t obs_kalman_update_delayed(obs_kalman_handle_t obs,
+                                          size_t state_index,
+                                          temsys_real_t measurement,
+                                          temsys_real_t meas_var_r,
+                                          temsys_real_t delay_s)
+{
+    if (obs == NULL || state_index >= obs->dim ||
+        !TEMSYS_ISFINITE(meas_var_r) || meas_var_r <= (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!obs->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    if (!TEMSYS_ISFINITE(delay_s)) {
+        obs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
+        return TEMSYS_ERR_NON_FINITE;
+    }
+#else
+    if (!TEMSYS_ISFINITE(delay_s)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+#endif
+
+    if (delay_s < (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (delay_s == (temsys_real_t)0.0) {
+        return obs_kalman_update_state(obs, state_index, measurement, meas_var_r);
+    }
+    if (obs->history_len == 0u || obs->history_buf == NULL) {
+        return TEMSYS_ERR_NOT_SUPPORTED;
+    }
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    if (!TEMSYS_ISFINITE(measurement)) {
+        obs->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
+        return TEMSYS_ERR_NON_FINITE;
+    }
+#endif
+
+    size_t best_steps_back = 0u;
+    size_t best_idx = 0u;
+    if (obs->history_count == 0u ||
+        !obs_kalman_hist_find_target(obs, delay_s, &best_steps_back, &best_idx)) {
+        obs->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
+        temsys_port_notify_fault("obs_kalman", obs->fault_flags);
+        return TEMSYS_ERR_FAULT_ACTIVE;
+    }
+
+    /* Save current state in case the delayed measurement is gated or invalid. */
+    temsys_real_t saved_x[OBS_KALMAN_MAX_DIM];
+    temsys_real_t saved_p[OBS_KALMAN_MAX_DIM][OBS_KALMAN_MAX_DIM];
+    memcpy(saved_x, obs->x, sizeof(saved_x));
+    memcpy(saved_p, obs->p, sizeof(saved_p));
+
+    obs_kalman_hist_load_state(obs, obs_kalman_hist_slot(obs, best_idx));
+
+    const temsys_status_t st = obs_kalman_update_step(obs, state_index, measurement, meas_var_r, true);
+    if (st != TEMSYS_OK) {
+        memcpy(obs->x, saved_x, sizeof(saved_x));
+        memcpy(obs->p, saved_p, sizeof(saved_p));
+        return st;
+    }
+
+    obs_kalman_hist_insert_and_replay(obs, best_steps_back, best_idx,
+                                      state_index, measurement, meas_var_r);
     return TEMSYS_OK;
 }

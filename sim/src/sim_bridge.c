@@ -15,8 +15,11 @@
 #include "flt_abg.h"
 #include "att_madgwick.h"
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
+
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+#include <stdlib.h>
+#endif
 
 #define BRIDGE_MAX_DELAY 512u
 
@@ -33,11 +36,13 @@ typedef struct {
     ctrl_imc_storage_t imc_mem;
     temsys_real_t imc_buf[CTRL_IMC_BUFFER_SIZE(1)];
     sim_metrics_storage_t metrics_mem;
+    sim_signal_config_t sig_cfg;
     sim_plant_config_t plant_cfg;
     sim_sensor_config_t sensor_cfg;
     ctrl_pid_config_t pid_cfg;
     ctrl_imc_config_t imc_cfg;
     sim_metrics_config_t metrics_cfg;
+    sim_metrics_report_t report;
 } bridge_control_ws_t;
 
 typedef struct {
@@ -49,12 +54,50 @@ typedef struct {
     flt_abg_storage_t abg_mem;
     temsys_real_t abg_buf[FLT_ABG_BUFFER_SIZE(1)];
     sim_metrics_storage_t metrics_mem;
+    sim_signal_config_t sig_cfg;
+    sim_sensor_config_t sensor_cfg;
+    flt_lpf_config_t lpf_cfg;
+    flt_ema_config_t ema_cfg;
+    flt_abg_config_t abg_cfg;
+    sim_metrics_config_t metrics_cfg;
+    sim_metrics_report_t report;
 } bridge_filter_ws_t;
 
 typedef struct {
     att_madgwick_storage_t ahrs_mem;
     sim_sensor_storage_t gx_noise_mem;
+    att_madgwick_config_t ahrs_cfg;
+    sim_sensor_config_t n_cfg;
 } bridge_attitude_ws_t;
+
+#if !TEMSYS_ENABLE_DYNAMIC_ALLOC
+typedef union {
+    bridge_control_ws_t control;
+    bridge_filter_ws_t filter;
+    bridge_attitude_ws_t attitude;
+} bridge_static_ws_t;
+
+static bridge_static_ws_t g_bridge_ws;
+#endif
+
+static void *bridge_ws_acquire(size_t size)
+{
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+    return calloc(1u, size);
+#else
+    memset(&g_bridge_ws, 0, size);
+    return &g_bridge_ws;
+#endif
+}
+
+static void bridge_ws_release(void *ws)
+{
+#if TEMSYS_ENABLE_DYNAMIC_ALLOC
+    free(ws);
+#else
+    (void)ws;
+#endif
+}
 
 uint32_t sim_bridge_abi_version(void)
 {
@@ -108,7 +151,12 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
 
     const temsys_real_t dt = (temsys_real_t)req->dt_s;
 
-    sim_signal_config_t sig_cfg = {
+    bridge_control_ws_t *ws = (bridge_control_ws_t *)bridge_ws_acquire(sizeof(*ws));
+    if (ws == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    ws->sig_cfg = (sim_signal_config_t){
         .type = (sim_signal_type_t)req->signal_type,
         .sample_period_s = dt,
         .amplitude = (temsys_real_t)req->signal_amp,
@@ -116,13 +164,9 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
         .start_s = (temsys_real_t)req->signal_start_s,
         .freq_hz = (temsys_real_t)req->signal_freq_hz
     };
-    if (sim_signal_validate(&sig_cfg) != TEMSYS_OK) {
+    if (sim_signal_validate(&ws->sig_cfg) != TEMSYS_OK) {
+        bridge_ws_release(ws);
         return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    bridge_control_ws_t *ws = (bridge_control_ws_t *)calloc(1u, sizeof(*ws));
-    if (ws == NULL) {
-        return TEMSYS_ERR_NO_MEM;
     }
 
     sim_plant_handle_t plant = NULL;
@@ -143,7 +187,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     };
     temsys_status_t st = sim_plant_init(&ws->plant_mem, &ws->plant_cfg, &plant);
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
@@ -162,7 +206,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     };
     st = sim_sensor_init(&ws->sensor_mem, &ws->sensor_cfg, &sensor);
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
@@ -198,7 +242,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
         st = ctrl_imc_init(&ws->imc_mem, &ws->imc_cfg, &imc);
     }
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
@@ -211,7 +255,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     };
     st = sim_metrics_init(&ws->metrics_mem, &ws->metrics_cfg, &metrics);
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
@@ -219,7 +263,7 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
     uint32_t cumulative_faults = 0u;
 
     for (uint32_t k = 0u; k < n; ++k) {
-        const temsys_real_t ref = sim_signal_sample(&sig_cfg, k);
+        const temsys_real_t ref = sim_signal_sample(&ws->sig_cfg, k);
         temsys_real_t y_meas = (temsys_real_t)0.0;
         temsys_real_t u = (temsys_real_t)0.0;
         temsys_fault_flags_t step_flags = TEMSYS_FAULT_NONE;
@@ -246,10 +290,9 @@ int32_t sim_bridge_run_control(const sim_bridge_control_req_t *req,
         fault_out[k] = step_flags;
     }
 
-    sim_metrics_report_t report;
-    sim_metrics_get_report(metrics, &report);
-    fill_summary(&report, cumulative_faults, summary_out);
-    free(ws);
+    sim_metrics_get_report(metrics, &ws->report);
+    fill_summary(&ws->report, cumulative_faults, summary_out);
+    bridge_ws_release(ws);
     return TEMSYS_OK;
 }
 
@@ -275,7 +318,12 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
     const temsys_real_t dt = (temsys_real_t)req->dt_s;
     const temsys_real_t total_s = (temsys_real_t)n * dt;
 
-    sim_signal_config_t sig_cfg = {
+    bridge_filter_ws_t *ws = (bridge_filter_ws_t *)bridge_ws_acquire(sizeof(*ws));
+    if (ws == NULL) {
+        return TEMSYS_ERR_NO_MEM;
+    }
+
+    ws->sig_cfg = (sim_signal_config_t){
         .type = (sim_signal_type_t)req->signal_type,
         .sample_period_s = dt,
         .amplitude = (temsys_real_t)req->signal_amp,
@@ -283,17 +331,13 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
         .end_freq_hz = (temsys_real_t)req->signal_end_freq_hz,
         .duration_s = total_s
     };
-    if (sim_signal_validate(&sig_cfg) != TEMSYS_OK) {
+    if (sim_signal_validate(&ws->sig_cfg) != TEMSYS_OK) {
+        bridge_ws_release(ws);
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    bridge_filter_ws_t *ws = (bridge_filter_ws_t *)calloc(1u, sizeof(*ws));
-    if (ws == NULL) {
-        return TEMSYS_ERR_NO_MEM;
-    }
-
     sim_sensor_handle_t sensor = NULL;
-    sim_sensor_config_t sensor_cfg = {
+    ws->sensor_cfg = (sim_sensor_config_t){
         .sample_period_s = dt,
         .seed = req->seed,
         .noise_std = (temsys_real_t)req->noise_std,
@@ -301,9 +345,9 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
         .outlier_magnitude = (temsys_real_t)req->outlier_magnitude,
         .outlier_prob = (temsys_real_t)req->outlier_prob
     };
-    temsys_status_t st = sim_sensor_init(&ws->sensor_mem, &sensor_cfg, &sensor);
+    temsys_status_t st = sim_sensor_init(&ws->sensor_mem, &ws->sensor_cfg, &sensor);
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
@@ -312,30 +356,30 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
     flt_abg_handle_t abg = NULL;
 
     if (req->filter_type == 0) {
-        flt_lpf_config_t cfg = FLT_LPF_CONFIG_CUTOFF(1u, (temsys_real_t)req->lpf_cutoff_hz, dt, ws->lpf_buf);
-        st = flt_lpf_init(&ws->lpf_mem, &cfg, &lpf);
+        ws->lpf_cfg = (flt_lpf_config_t)FLT_LPF_CONFIG_CUTOFF(1u, (temsys_real_t)req->lpf_cutoff_hz, dt, ws->lpf_buf);
+        st = flt_lpf_init(&ws->lpf_mem, &ws->lpf_cfg, &lpf);
     } else if (req->filter_type == 1) {
-        flt_ema_config_t cfg = FLT_EMA_CONFIG_WINDOW(1u, req->ema_window, ws->ema_buf);
-        st = flt_ema_init(&ws->ema_mem, &cfg, &ema);
+        ws->ema_cfg = (flt_ema_config_t)FLT_EMA_CONFIG_WINDOW(1u, req->ema_window, ws->ema_buf);
+        st = flt_ema_init(&ws->ema_mem, &ws->ema_cfg, &ema);
     } else {
-        flt_abg_config_t cfg = FLT_ABG_CONFIG_DEFAULT(1u, dt,
-                                                      (temsys_real_t)req->abg_alpha,
-                                                      (temsys_real_t)req->abg_beta,
-                                                      (temsys_real_t)req->abg_gamma,
-                                                      ws->abg_buf);
-        st = flt_abg_init(&ws->abg_mem, &cfg, &abg);
+        ws->abg_cfg = (flt_abg_config_t)FLT_ABG_CONFIG_DEFAULT(1u, dt,
+                                                               (temsys_real_t)req->abg_alpha,
+                                                               (temsys_real_t)req->abg_beta,
+                                                               (temsys_real_t)req->abg_gamma,
+                                                               ws->abg_buf);
+        st = flt_abg_init(&ws->abg_mem, &ws->abg_cfg, &abg);
     }
     if (st != TEMSYS_OK) {
-        free(ws);
+        bridge_ws_release(ws);
         return st;
     }
 
     sim_metrics_handle_t metrics = NULL;
-    sim_metrics_config_t metrics_cfg = SIM_METRICS_DEFAULT(dt, (temsys_real_t)0.0);
-    sim_metrics_init(&ws->metrics_mem, &metrics_cfg, &metrics);
+    ws->metrics_cfg = (sim_metrics_config_t)SIM_METRICS_DEFAULT(dt, (temsys_real_t)0.0);
+    sim_metrics_init(&ws->metrics_mem, &ws->metrics_cfg, &metrics);
 
     for (uint32_t k = 0u; k < n; ++k) {
-        const temsys_real_t y_clean = sim_signal_sample(&sig_cfg, k);
+        const temsys_real_t y_clean = sim_signal_sample(&ws->sig_cfg, k);
         temsys_real_t y_meas = (temsys_real_t)0.0;
         temsys_real_t y_filt = (temsys_real_t)0.0;
         temsys_real_t vel = (temsys_real_t)0.0;
@@ -362,10 +406,9 @@ int32_t sim_bridge_run_filter(const sim_bridge_filter_req_t *req,
         vel_out[k] = (double)vel;
     }
 
-    sim_metrics_report_t report;
-    sim_metrics_get_report(metrics, &report);
-    fill_summary(&report, 0u, summary_out);
-    free(ws);
+    sim_metrics_get_report(metrics, &ws->report);
+    fill_summary(&ws->report, 0u, summary_out);
+    bridge_ws_release(ws);
     return TEMSYS_OK;
 }
 
@@ -385,23 +428,23 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    bridge_attitude_ws_t *ws = (bridge_attitude_ws_t *)calloc(1u, sizeof(*ws));
+    bridge_attitude_ws_t *ws = (bridge_attitude_ws_t *)bridge_ws_acquire(sizeof(*ws));
     if (ws == NULL) {
         return TEMSYS_ERR_NO_MEM;
     }
 
     att_madgwick_handle_t ahrs = NULL;
-    att_madgwick_config_t cfg = ATT_MADGWICK_CONFIG_DEFAULT((temsys_real_t)req->dt_s);
-    cfg.beta = (temsys_real_t)req->beta;
-    if (att_madgwick_init(&ws->ahrs_mem, &cfg, &ahrs) != TEMSYS_OK) {
-        free(ws);
+    ws->ahrs_cfg = (att_madgwick_config_t)ATT_MADGWICK_CONFIG_DEFAULT((temsys_real_t)req->dt_s);
+    ws->ahrs_cfg.beta = (temsys_real_t)req->beta;
+    if (att_madgwick_init(&ws->ahrs_mem, &ws->ahrs_cfg, &ahrs) != TEMSYS_OK) {
+        bridge_ws_release(ws);
         return TEMSYS_ERR_INVALID_ARG;
     }
 
     sim_sensor_handle_t gx_noise = NULL;
-    sim_sensor_config_t n_cfg = SIM_SENSOR_DEFAULT((temsys_real_t)req->dt_s, req->seed);
-    n_cfg.noise_std = (temsys_real_t)req->gyro_noise_rad_s;
-    sim_sensor_init(&ws->gx_noise_mem, &n_cfg, &gx_noise);
+    ws->n_cfg = (sim_sensor_config_t)SIM_SENSOR_DEFAULT((temsys_real_t)req->dt_s, req->seed);
+    ws->n_cfg.noise_std = (temsys_real_t)req->gyro_noise_rad_s;
+    sim_sensor_init(&ws->gx_noise_mem, &ws->n_cfg, &gx_noise);
 
     const double w = 2.0 * M_PI * req->motion_freq_hz;
     const double roll_amp_rad = req->roll_amp_deg * (M_PI / 180.0);
@@ -434,6 +477,6 @@ int32_t sim_bridge_run_attitude(const sim_bridge_attitude_req_t *req,
         yaw_out[k] = (double)euler.yaw;
     }
 
-    free(ws);
+    bridge_ws_release(ws);
     return TEMSYS_OK;
 }

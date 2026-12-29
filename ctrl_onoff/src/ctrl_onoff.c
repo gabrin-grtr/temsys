@@ -213,26 +213,12 @@ temsys_status_t ctrl_onoff_clear_fault_flags(ctrl_onoff_handle_t ctrl)
     return TEMSYS_OK;
 }
 
-temsys_status_t ctrl_onoff_process(ctrl_onoff_handle_t ctrl,
-                                   const temsys_real_t *setpoints,
-                                   const temsys_real_t *measurements,
-                                   temsys_real_t *out_control_signals)
-{
-    if (ctrl == NULL || setpoints == NULL || measurements == NULL || out_control_signals == NULL) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-    if (!ctrl->is_initialized) {
-        return TEMSYS_ERR_INVALID_STATE;
-    }
-
-    if (TEMSYS_UNLIKELY(ctrl->is_safe_state)) {
-        for (size_t i = 0u; i < ctrl->dim; ++i) {
-            out_control_signals[i] = ctrl->safe_output;
-        }
-        return TEMSYS_ERR_FAULT_ACTIVE;
-    }
-
 #if TEMSYS_ENABLE_SAFETY_CHECKS
+static temsys_status_t ctrl_onoff_check_inputs(struct ctrl_onoff_t *ctrl,
+                                               const temsys_real_t *setpoints,
+                                               const temsys_real_t *measurements,
+                                               temsys_real_t *out_control_signals)
+{
     for (size_t i = 0u; i < ctrl->dim; ++i) {
         if (!TEMSYS_ISFINITE(setpoints[i]) || !TEMSYS_ISFINITE(measurements[i])) {
             ctrl->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
@@ -255,41 +241,77 @@ temsys_status_t ctrl_onoff_process(ctrl_onoff_handle_t ctrl,
             }
         }
     }
+    return TEMSYS_OK;
+}
 #endif
 
-    for (size_t i = 0u; i < ctrl->dim; ++i) {
-        const bool curr_on = (ctrl->is_on[i] > (temsys_real_t)0.5);
-        const temsys_real_t lo = setpoints[i] - ctrl->half_hyst;
-        const temsys_real_t hi = setpoints[i] + ctrl->half_hyst;
-        bool want_on = curr_on;
+static temsys_real_t ctrl_onoff_step_channel(struct ctrl_onoff_t *ctrl,
+                                             size_t i,
+                                             temsys_real_t setpoint,
+                                             temsys_real_t measurement)
+{
+    const bool curr_on = (ctrl->is_on[i] > (temsys_real_t)0.5);
+    const temsys_real_t lo = setpoint - ctrl->half_hyst;
+    const temsys_real_t hi = setpoint + ctrl->half_hyst;
+    bool want_on = curr_on;
 
-        if (!ctrl->invert) {
-            if (measurements[i] <= lo) {
-                want_on = true;
-            } else if (measurements[i] >= hi) {
-                want_on = false;
-            }
-        } else {
-            if (measurements[i] >= hi) {
-                want_on = true;
-            } else if (measurements[i] <= lo) {
-                want_on = false;
-            }
+    if (!ctrl->invert) {
+        if (measurement <= lo) {
+            want_on = true;
+        } else if (measurement >= hi) {
+            want_on = false;
         }
+    } else {
+        if (measurement >= hi) {
+            want_on = true;
+        } else if (measurement <= lo) {
+            want_on = false;
+        }
+    }
 
-        if (want_on != curr_on) {
-            const temsys_real_t min_dwell = curr_on ? ctrl->min_on_time_s : ctrl->min_off_time_s;
-            if (ctrl->dwell_time[i] + (ctrl->dt * (temsys_real_t)1e-4) >= min_dwell) {
-                ctrl->is_on[i] = want_on ? (temsys_real_t)1.0 : (temsys_real_t)0.0;
-                ctrl->dwell_time[i] = ctrl->dt;
-            } else {
-                ctrl->dwell_time[i] += ctrl->dt;
-            }
+    if (want_on != curr_on) {
+        const temsys_real_t min_dwell = curr_on ? ctrl->min_on_time_s : ctrl->min_off_time_s;
+        if (ctrl->dwell_time[i] + (ctrl->dt * (temsys_real_t)1e-4) >= min_dwell) {
+            ctrl->is_on[i] = want_on ? (temsys_real_t)1.0 : (temsys_real_t)0.0;
+            ctrl->dwell_time[i] = ctrl->dt;
         } else {
             ctrl->dwell_time[i] += ctrl->dt;
         }
+    } else {
+        ctrl->dwell_time[i] += ctrl->dt;
+    }
 
-        out_control_signals[i] = (ctrl->is_on[i] > (temsys_real_t)0.5) ? ctrl->on_output : ctrl->off_output;
+    return (ctrl->is_on[i] > (temsys_real_t)0.5) ? ctrl->on_output : ctrl->off_output;
+}
+
+temsys_status_t ctrl_onoff_process(ctrl_onoff_handle_t ctrl,
+                                   const temsys_real_t *setpoints,
+                                   const temsys_real_t *measurements,
+                                   temsys_real_t *out_control_signals)
+{
+    if (ctrl == NULL || setpoints == NULL || measurements == NULL || out_control_signals == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ctrl->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    if (TEMSYS_UNLIKELY(ctrl->is_safe_state)) {
+        for (size_t i = 0u; i < ctrl->dim; ++i) {
+            out_control_signals[i] = ctrl->safe_output;
+        }
+        return TEMSYS_ERR_FAULT_ACTIVE;
+    }
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    const temsys_status_t chk = ctrl_onoff_check_inputs(ctrl, setpoints, measurements, out_control_signals);
+    if (chk != TEMSYS_OK) {
+        return chk;
+    }
+#endif
+
+    for (size_t i = 0u; i < ctrl->dim; ++i) {
+        out_control_signals[i] = ctrl_onoff_step_channel(ctrl, i, setpoints[i], measurements[i]);
     }
 
     return TEMSYS_OK;

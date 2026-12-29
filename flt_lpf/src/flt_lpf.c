@@ -15,19 +15,28 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+static bool flt_lpf_valid_alpha(temsys_real_t a)
+{
+    return TEMSYS_ISFINITE(a) && a > (temsys_real_t)0.0 && a <= (temsys_real_t)1.0;
+}
+
+static bool flt_lpf_valid_cutoff(temsys_real_t fc, temsys_real_t dt_s, temsys_real_t nyquist_hz)
+{
+    if (!TEMSYS_ISFINITE(fc) || fc <= (temsys_real_t)0.0 || fc >= nyquist_hz) {
+        return false;
+    }
+    const temsys_real_t wc_ts = (temsys_real_t)2.0 * (temsys_real_t)M_PI * fc * dt_s;
+    return flt_lpf_valid_alpha(wc_ts / ((temsys_real_t)1.0 + wc_ts));
+}
+
 static temsys_status_t flt_lpf_validate_config(const flt_lpf_config_t *config)
 {
     if (config->mode == FLT_LPF_INIT_DIRECT) {
-        if (config->alpha_array != NULL) {
-            for (size_t i = 0; i < config->dim; ++i) {
-                const temsys_real_t a = config->alpha_array[i];
-                if (!TEMSYS_ISFINITE(a) || a <= (temsys_real_t)0.0 || a > (temsys_real_t)1.0) {
-                    return TEMSYS_ERR_INVALID_ARG;
-                }
+        for (size_t i = 0; i < config->dim; ++i) {
+            const temsys_real_t a = (config->alpha_array != NULL) ? config->alpha_array[i] : config->alpha;
+            if (!flt_lpf_valid_alpha(a)) {
+                return TEMSYS_ERR_INVALID_ARG;
             }
-        } else if (!TEMSYS_ISFINITE(config->alpha) ||
-                   config->alpha <= (temsys_real_t)0.0 || config->alpha > (temsys_real_t)1.0) {
-            return TEMSYS_ERR_INVALID_ARG;
         }
         return TEMSYS_OK;
     }
@@ -37,26 +46,11 @@ static temsys_status_t flt_lpf_validate_config(const flt_lpf_config_t *config)
             return TEMSYS_ERR_INVALID_ARG;
         }
         const temsys_real_t nyquist_hz = (temsys_real_t)0.5 / config->sample_period_s;
-        if (config->cutoff_freq_hz_array != NULL) {
-            for (size_t i = 0; i < config->dim; ++i) {
-                const temsys_real_t fc = config->cutoff_freq_hz_array[i];
-                if (!TEMSYS_ISFINITE(fc) || fc <= (temsys_real_t)0.0 || fc >= nyquist_hz) {
-                    return TEMSYS_ERR_INVALID_ARG;
-                }
-                const temsys_real_t wc_ts = (temsys_real_t)2.0 * (temsys_real_t)M_PI * fc * config->sample_period_s;
-                const temsys_real_t a = wc_ts / ((temsys_real_t)1.0 + wc_ts);
-                if (!TEMSYS_ISFINITE(a) || a <= (temsys_real_t)0.0 || a > (temsys_real_t)1.0) {
-                    return TEMSYS_ERR_INVALID_ARG;
-                }
-            }
-        } else {
-            if (!TEMSYS_ISFINITE(config->cutoff_freq_hz) || config->cutoff_freq_hz <= (temsys_real_t)0.0 ||
-                config->cutoff_freq_hz >= nyquist_hz) {
-                return TEMSYS_ERR_INVALID_ARG;
-            }
-            const temsys_real_t wc_ts = (temsys_real_t)2.0 * (temsys_real_t)M_PI * config->cutoff_freq_hz * config->sample_period_s;
-            const temsys_real_t a = wc_ts / ((temsys_real_t)1.0 + wc_ts);
-            if (!TEMSYS_ISFINITE(a) || a <= (temsys_real_t)0.0 || a > (temsys_real_t)1.0) {
+        for (size_t i = 0; i < config->dim; ++i) {
+            const temsys_real_t fc = (config->cutoff_freq_hz_array != NULL)
+                                         ? config->cutoff_freq_hz_array[i]
+                                         : config->cutoff_freq_hz;
+            if (!flt_lpf_valid_cutoff(fc, config->sample_period_s, nyquist_hz)) {
                 return TEMSYS_ERR_INVALID_ARG;
             }
         }

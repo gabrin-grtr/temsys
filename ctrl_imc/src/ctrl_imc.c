@@ -48,28 +48,107 @@ static void ctrl_imc_recompute_gains(struct ctrl_imc_t *dev, size_t ch)
     }
 }
 
-static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
-                                            const ctrl_imc_config_t *config,
-                                            temsys_real_t *buf)
+static bool ctrl_imc_validate_global(const ctrl_imc_config_t *config, bool *out_meas_disabled)
 {
     if ((config->order != CTRL_IMC_ORDER_FIRST && config->order != CTRL_IMC_ORDER_SECOND) ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-    if (!TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
-        return TEMSYS_ERR_INVALID_ARG;
+        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+        !TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
+        return false;
     }
     if (!TEMSYS_ISFINITE(config->meas_min) || !TEMSYS_ISFINITE(config->meas_max) ||
         !TEMSYS_ISFINITE(config->stale_sample_epsilon) || config->stale_sample_epsilon < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->plant_time_constant2_s) ||
         !TEMSYS_ISFINITE(config->plant_natural_freq_rad_s) ||
         !TEMSYS_ISFINITE(config->plant_damping_ratio)) {
-        return TEMSYS_ERR_INVALID_ARG;
+        return false;
     }
 
     const bool meas_disabled = (config->meas_min == (temsys_real_t)0.0 &&
                                 config->meas_max == (temsys_real_t)0.0);
     if (!meas_disabled && config->meas_max <= config->meas_min) {
+        return false;
+    }
+    *out_meas_disabled = meas_disabled;
+    return true;
+}
+
+static bool ctrl_imc_compute_plant_poly(const ctrl_imc_config_t *config,
+                                        temsys_real_t tau_p,
+                                        temsys_real_t *out_a1,
+                                        temsys_real_t *out_a2)
+{
+    if (config->order == CTRL_IMC_ORDER_FIRST) {
+        if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0) {
+            return false;
+        }
+        *out_a1 = tau_p;
+        *out_a2 = (temsys_real_t)0.0;
+        return true;
+    }
+    if (config->plant_natural_freq_rad_s > (temsys_real_t)0.0) {
+        if (config->plant_damping_ratio < (temsys_real_t)0.0) {
+            return false;
+        }
+        const temsys_real_t wn = config->plant_natural_freq_rad_s;
+        *out_a1 = ((temsys_real_t)2.0 * config->plant_damping_ratio) / wn;
+        *out_a2 = (temsys_real_t)1.0 / (wn * wn);
+        return true;
+    }
+    if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0 ||
+        config->plant_time_constant2_s <= (temsys_real_t)0.0) {
+        return false;
+    }
+    *out_a1 = tau_p + config->plant_time_constant2_s;
+    *out_a2 = tau_p * config->plant_time_constant2_s;
+    return true;
+}
+
+static temsys_status_t ctrl_imc_setup_channel(struct ctrl_imc_t *dev,
+                                              const ctrl_imc_config_t *config,
+                                              size_t i,
+                                              bool scalar_unbounded)
+{
+    const temsys_real_t kp = (config->plant_gain_array != NULL)
+                                 ? config->plant_gain_array[i] : config->plant_gain;
+    const temsys_real_t tau_p = (config->plant_time_constant_s_array != NULL)
+                                    ? config->plant_time_constant_s_array[i] : config->plant_time_constant_s;
+    const temsys_real_t tau_c = (config->control_time_constant_s_array != NULL)
+                                    ? config->control_time_constant_s_array[i] : config->control_time_constant_s;
+    const temsys_real_t o_min = scalar_unbounded ? -TEMSYS_REAL_MAX
+                                                 : ((config->out_min_array != NULL) ? config->out_min_array[i] : config->out_min);
+    const temsys_real_t o_max = scalar_unbounded ? TEMSYS_REAL_MAX
+                                                 : ((config->out_max_array != NULL) ? config->out_max_array[i] : config->out_max);
+
+    if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(tau_c) ||
+        !TEMSYS_ISFINITE(o_min) || !TEMSYS_ISFINITE(o_max) ||
+        TEMSYS_FABS(kp) < (temsys_real_t)1e-6 ||
+        tau_c <= (temsys_real_t)0.0 || o_max <= o_min) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    temsys_real_t a1 = (temsys_real_t)0.0;
+    temsys_real_t a2 = (temsys_real_t)0.0;
+    if (!ctrl_imc_compute_plant_poly(config, tau_p, &a1, &a2)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    dev->plant_gain[i] = kp;
+    dev->plant_time_constant_s[i] = tau_p;
+    dev->plant_a1[i] = a1;
+    dev->plant_a2[i] = a2;
+    dev->control_time_constant_s[i] = tau_c;
+    ctrl_imc_recompute_gains(dev, i);
+    dev->out_min[i] = o_min;
+    dev->out_max[i] = o_max;
+    return TEMSYS_OK;
+}
+
+static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
+                                               const ctrl_imc_config_t *config,
+                                               temsys_real_t *buf)
+{
+    bool meas_disabled = true;
+    if (!ctrl_imc_validate_global(config, &meas_disabled)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
@@ -109,57 +188,10 @@ static temsys_status_t ctrl_imc_setup_instance(struct ctrl_imc_t *dev,
                                    config->out_max == (temsys_real_t)0.0);
 
     for (size_t i = 0; i < config->dim; ++i) {
-        const temsys_real_t kp = (config->plant_gain_array != NULL)
-                              ? config->plant_gain_array[i] : config->plant_gain;
-        const temsys_real_t tau_p = (config->plant_time_constant_s_array != NULL)
-                                 ? config->plant_time_constant_s_array[i] : config->plant_time_constant_s;
-        const temsys_real_t tau_c = (config->control_time_constant_s_array != NULL)
-                                 ? config->control_time_constant_s_array[i] : config->control_time_constant_s;
-        const temsys_real_t o_min = scalar_unbounded ? -TEMSYS_REAL_MAX
-                                 : ((config->out_min_array != NULL) ? config->out_min_array[i] : config->out_min);
-        const temsys_real_t o_max = scalar_unbounded ? TEMSYS_REAL_MAX
-                                 : ((config->out_max_array != NULL) ? config->out_max_array[i] : config->out_max);
-
-        if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(tau_c) ||
-            !TEMSYS_ISFINITE(o_min) || !TEMSYS_ISFINITE(o_max) ||
-            TEMSYS_FABS(kp) < (temsys_real_t)1e-6 ||
-            tau_c <= (temsys_real_t)0.0 || o_max <= o_min) {
-            return TEMSYS_ERR_INVALID_ARG;
+        const temsys_status_t st = ctrl_imc_setup_channel(dev, config, i, scalar_unbounded);
+        if (st != TEMSYS_OK) {
+            return st;
         }
-
-        temsys_real_t a1 = (temsys_real_t)0.0;
-        temsys_real_t a2 = (temsys_real_t)0.0;
-        if (config->order == CTRL_IMC_ORDER_FIRST) {
-            if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0) {
-                return TEMSYS_ERR_INVALID_ARG;
-            }
-            a1 = tau_p;
-        } else {
-            if (config->plant_natural_freq_rad_s > (temsys_real_t)0.0) {
-                if (config->plant_damping_ratio < (temsys_real_t)0.0) {
-                    return TEMSYS_ERR_INVALID_ARG;
-                }
-                const temsys_real_t wn = config->plant_natural_freq_rad_s;
-                a1 = ((temsys_real_t)2.0 * config->plant_damping_ratio) / wn;
-                a2 = (temsys_real_t)1.0 / (wn * wn);
-            } else {
-                if (!TEMSYS_ISFINITE(tau_p) || tau_p <= (temsys_real_t)0.0 ||
-                    config->plant_time_constant2_s <= (temsys_real_t)0.0) {
-                    return TEMSYS_ERR_INVALID_ARG;
-                }
-                a1 = tau_p + config->plant_time_constant2_s;
-                a2 = tau_p * config->plant_time_constant2_s;
-            }
-        }
-
-        dev->plant_gain[i] = kp;
-        dev->plant_time_constant_s[i] = tau_p;
-        dev->plant_a1[i] = a1;
-        dev->plant_a2[i] = a2;
-        dev->control_time_constant_s[i] = tau_c;
-        ctrl_imc_recompute_gains(dev, i);
-        dev->out_min[i] = o_min;
-        dev->out_max[i] = o_max;
     }
 
     memset(dev->prev_output, 0, sizeof(temsys_real_t) * dev->dim);

@@ -2,7 +2,7 @@
  * @file obs_ekf.h
  * @brief Square-root Extended Kalman Filter for nonlinear state estimation.
  *
- * Propagates the Cholesky factor S (where P = S * S^T) via Householder QR
+ * Propagates the Cholesky factor S (where P = S * S^T) via scaled Givens QR
  * during prediction and applies Potter's square-root update for sequential
  * scalar measurements, preserving symmetry and positive semi-definiteness.
  */

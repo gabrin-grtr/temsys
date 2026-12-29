@@ -192,56 +192,39 @@ temsys_status_t ctrl_ramp_clear_fault_flags(ctrl_ramp_handle_t ramp)
     return TEMSYS_OK;
 }
 
-temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
+static void ctrl_ramp_step_linear(struct ctrl_ramp_t *ramp,
                                   const temsys_real_t *targets,
                                   temsys_real_t *outputs)
 {
-    if (ramp == NULL || targets == NULL || outputs == NULL) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-    if (!ramp->is_initialized) {
-        return TEMSYS_ERR_INVALID_STATE;
-    }
-
-#if TEMSYS_ENABLE_SAFETY_CHECKS
+    const temsys_real_t max_up = ramp->max_rise_rate * ramp->dt;
+    const temsys_real_t max_dn = ramp->max_fall_rate * ramp->dt;
     for (size_t i = 0u; i < ramp->dim; ++i) {
-        if (!TEMSYS_ISFINITE(targets[i])) {
-            ramp->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-            temsys_port_notify_fault("ctrl_ramp", ramp->fault_flags);
-            return TEMSYS_ERR_NON_FINITE;
+        temsys_real_t tgt = ramp->clamped
+                                ? TEMSYS_CLAMP(targets[i], ramp->out_min, ramp->out_max)
+                                : targets[i];
+        temsys_real_t delta = tgt - ramp->pos[i];
+        if (delta > max_up) {
+            delta = max_up;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
+        } else if (delta < -max_dn) {
+            delta = -max_dn;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
         }
+        ramp->pos[i] += delta;
+        outputs[i] = ramp->pos[i];
     }
-#endif
+}
 
+static void ctrl_ramp_step_trapezoidal(struct ctrl_ramp_t *ramp,
+                                       const temsys_real_t *targets,
+                                       temsys_real_t *outputs)
+{
     const temsys_real_t dt = ramp->dt;
-    if (!ramp->use_trapezoidal) {
-        const temsys_real_t max_up = ramp->max_rise_rate * dt;
-        const temsys_real_t max_dn = ramp->max_fall_rate * dt;
-        for (size_t i = 0u; i < ramp->dim; ++i) {
-            temsys_real_t tgt = targets[i];
-            if (ramp->clamped) {
-                tgt = TEMSYS_CLAMP(tgt, ramp->out_min, ramp->out_max);
-            }
-            temsys_real_t delta = tgt - ramp->pos[i];
-            if (delta > max_up) {
-                delta = max_up;
-                ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-            } else if (delta < -max_dn) {
-                delta = -max_dn;
-                ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-            }
-            ramp->pos[i] += delta;
-            outputs[i] = ramp->pos[i];
-        }
-        return TEMSYS_OK;
-    }
-
     const temsys_real_t dv_max = ramp->max_accel * dt;
     for (size_t i = 0u; i < ramp->dim; ++i) {
-        temsys_real_t tgt = targets[i];
-        if (ramp->clamped) {
-            tgt = TEMSYS_CLAMP(tgt, ramp->out_min, ramp->out_max);
-        }
+        const temsys_real_t tgt = ramp->clamped
+                                      ? TEMSYS_CLAMP(targets[i], ramp->out_min, ramp->out_max)
+                                      : targets[i];
         const temsys_real_t err = tgt - ramp->pos[i];
         const temsys_real_t dist = TEMSYS_FABS(err);
         temsys_real_t v_des = (temsys_real_t)0.0;
@@ -277,6 +260,34 @@ temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
             ramp->pos[i] = TEMSYS_CLAMP(ramp->pos[i], ramp->out_min, ramp->out_max);
         }
         outputs[i] = ramp->pos[i];
+    }
+}
+
+temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
+                                  const temsys_real_t *targets,
+                                  temsys_real_t *outputs)
+{
+    if (ramp == NULL || targets == NULL || outputs == NULL) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+    if (!ramp->is_initialized) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+#if TEMSYS_ENABLE_SAFETY_CHECKS
+    for (size_t i = 0u; i < ramp->dim; ++i) {
+        if (!TEMSYS_ISFINITE(targets[i])) {
+            ramp->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+            temsys_port_notify_fault("ctrl_ramp", ramp->fault_flags);
+            return TEMSYS_ERR_NON_FINITE;
+        }
+    }
+#endif
+
+    if (!ramp->use_trapezoidal) {
+        ctrl_ramp_step_linear(ramp, targets, outputs);
+    } else {
+        ctrl_ramp_step_trapezoidal(ramp, targets, outputs);
     }
     return TEMSYS_OK;
 }

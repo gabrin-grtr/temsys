@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-* `obs_ekf`: square-root Extended Kalman Filter up to six states using Householder QR covariance prediction, Potter's square-root sequential scalar update, and innovation gating.
+* `obs_ekf`: square-root Extended Kalman Filter up to six states using scaled Givens QR covariance prediction, Potter's square-root sequential scalar update, and innovation gating.
 * Delayed measurement fusion in `obs_kalman` via `obs_kalman_update_delayed()` and optional circular history storage (`OBS_KALMAN_HISTORY_BUFFER_SIZE`).
 * Automated zero-heap symbol verification (`nm -u`) on static libraries and a `cppcheck` static analysis job in `.github/workflows/ci.yml`.
 * `obs_ekf` and `ctrl_autotune` benchmarks plus `--json` output in `sim/bench/bench_host.c`, and SIL tests for nonlinear EKF tracking and delayed Kalman fusion in `sim/test/test_sim.c`.

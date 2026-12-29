@@ -44,20 +44,15 @@ typedef enum {
 
 typedef struct {
     size_t dim;                                 /**< Channel count, greater than 0 */
-    flt_lpf_init_mode_t mode;                   /**< Initialization mode. Defaults to FLT_LPF_INIT_DIRECT */
-
-    /* Direct mode parameters. Range (0.0, 1.0]. */
     const temsys_real_t *alpha_array;           /**< Per-channel smoothing factors, size dim, may be NULL */
-    temsys_real_t alpha;                        /**< Scalar smoothing factor */
-
-    /* Cutoff mode parameters. */
     const temsys_real_t *cutoff_freq_hz_array;  /**< Per-channel cutoff frequencies [Hz], size dim, may be NULL */
-    temsys_real_t cutoff_freq_hz;               /**< Scalar -3 dB cutoff frequency [Hz], greater than 0 */
-    temsys_real_t sample_period_s;              /**< Sampling period [s], greater than 0 */
-
     /* Caller buffer of FLT_LPF_BUFFER_SIZE(dim) temsys_real_t elements.
      * Required for flt_lpf_init. Optional in flt_lpf_create. */
     temsys_real_t *memory_buffer;
+    temsys_real_t alpha;                        /**< Scalar smoothing factor in (0.0, 1.0] */
+    temsys_real_t cutoff_freq_hz;               /**< Scalar -3 dB cutoff frequency [Hz], greater than 0 */
+    temsys_real_t sample_period_s;              /**< Sampling period [s], greater than 0 */
+    flt_lpf_init_mode_t mode;                   /**< Initialization mode. Defaults to FLT_LPF_INIT_DIRECT */
 } flt_lpf_config_t;
 
 /** @cond INTERNAL */

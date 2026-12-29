@@ -6,7 +6,7 @@ Square-root Extended Kalman Filter for nonlinear state estimation up to six stat
 
 ## Mathematical Model
 
-The filter stores the Cholesky factor $S$ of the error covariance $P = S S^\top$ and propagates it via Householder QR factorization of the $2n \times n$ compound matrix:
+The filter stores the Cholesky factor $S$ of the error covariance $P = S S^\top$ and propagates it via scaled Givens QR factorization of the $2n \times n$ compound matrix:
 
 $$
 A = \begin{bmatrix} (F S)^\top \\ \operatorname{diag}(q_{\text{std}} \sqrt{\Delta t}) \end{bmatrix}, \quad A = Q R \implies S_{k \mid k-1} = R^\top

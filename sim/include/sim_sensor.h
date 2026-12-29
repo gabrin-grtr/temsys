@@ -18,40 +18,26 @@ extern "C" {
 /* Number of temsys_real_t elements required in config->latency_buffer. */
 #define SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) ((latency_samples) + 1u)
 typedef struct {
-    temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
-    uint32_t seed;                 /**< PRNG seed. Zero selects a fixed non-zero default */
-
-    /* Additive bias and linear thermal drift. */
-    temsys_real_t bias;            /**< Constant offset [meas] */
-    temsys_real_t drift_per_s;     /**< Drift rate [meas/s] */
-
-    /* Gaussian white noise. */
-    temsys_real_t noise_std;       /**< Standard deviation [meas], non-negative. Zero disables */
+    size_t dropout_burst_min;        /**< Minimum burst length [samples] when a random dropout triggers */
+    size_t dropout_burst_max;        /**< Maximum burst length [samples]. Zero selects single-sample dropout */
+    size_t latency_samples;          /**< Measurement delay [samples]. Zero disables */
+    temsys_real_t *latency_buffer;   /**< Caller buffer of SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) elements */
     sim_schedule_t noise_schedule;
-
-    /* Uniform quantization step. Zero disables. */
-    temsys_real_t quantization_step; /**< Quantization step [meas], non-negative */
-
-    /* Impulsive outliers triggered by probability or schedule. */
-    temsys_real_t outlier_magnitude; /**< Additive spike magnitude [meas] */
-    temsys_real_t outlier_prob;    /**< Per-sample probability in [0, 1] */
-    bool enable_scheduled_outlier;
     sim_schedule_t outlier_schedule;
-
-    /* Sample freeze holding the last valid output. */
-    temsys_real_t dropout_prob;    /**< Per-sample probability in [0, 1] */
-    size_t dropout_burst_min;      /**< Minimum burst length [samples] when a random dropout triggers */
-    size_t dropout_burst_max;      /**< Maximum burst length [samples]. Zero selects single-sample dropout */
-    bool enable_scheduled_dropout;
     sim_schedule_t dropout_schedule;
-
-    /* Measurement bus latency independent of plant transport delay. Zero disables. */
-    size_t latency_samples;        /**< Measurement delay [samples] */
-    temsys_real_t *latency_buffer; /**< Caller buffer of SIM_SENSOR_LATENCY_BUFFER_SIZE(latency_samples) elements */
-
-    /* Scheduled NaN injection for safety testing. */
-    bool enable_non_finite;
     sim_schedule_t non_finite_schedule;
+    temsys_real_t sample_period_s;   /**< Sampling period [s], greater than 0 */
+    temsys_real_t bias;              /**< Constant offset [meas] */
+    temsys_real_t drift_per_s;       /**< Drift rate [meas/s] */
+    temsys_real_t noise_std;         /**< Standard deviation [meas], non-negative. Zero disables */
+    temsys_real_t quantization_step; /**< Quantization step [meas], non-negative. Zero disables */
+    temsys_real_t outlier_magnitude; /**< Additive spike magnitude [meas] */
+    temsys_real_t outlier_prob;      /**< Per-sample probability in [0, 1] */
+    temsys_real_t dropout_prob;      /**< Per-sample probability in [0, 1] */
+    uint32_t seed;                   /**< PRNG seed. Zero selects a fixed non-zero default */
+    bool enable_scheduled_outlier;
+    bool enable_scheduled_dropout;
+    bool enable_non_finite;
 } sim_sensor_config_t;
 
 #define SIM_SENSOR_DEFAULT(dt_s, seed_val) \

@@ -11,31 +11,67 @@
 #include <stdlib.h>
 #endif
 
-static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
-                                            const ctrl_pid_config_t *config,
-                                            temsys_real_t *buf)
+static bool ctrl_pid_validate_global(const ctrl_pid_config_t *config,
+                                     bool *out_integral_disabled,
+                                     bool *out_meas_disabled)
 {
-    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-    if (!TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
-        return TEMSYS_ERR_INVALID_ARG;
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+        !TEMSYS_ISFINITE(config->max_rate_per_s) || !TEMSYS_ISFINITE(config->safe_output)) {
+        return false;
     }
     if (!TEMSYS_ISFINITE(config->integral_min) || !TEMSYS_ISFINITE(config->integral_max) ||
         !TEMSYS_ISFINITE(config->meas_min) || !TEMSYS_ISFINITE(config->meas_max) ||
         !TEMSYS_ISFINITE(config->stale_sample_epsilon) || config->stale_sample_epsilon < (temsys_real_t)0.0) {
-        return TEMSYS_ERR_INVALID_ARG;
+        return false;
     }
 
     const bool integral_disabled = (config->integral_min == (temsys_real_t)0.0 &&
                                     config->integral_max == (temsys_real_t)0.0);
-    if (!integral_disabled && config->integral_max <= config->integral_min) {
+    const bool meas_disabled = (config->meas_min == (temsys_real_t)0.0 &&
+                                config->meas_max == (temsys_real_t)0.0);
+    if ((!integral_disabled && config->integral_max <= config->integral_min) ||
+        (!meas_disabled && config->meas_max <= config->meas_min)) {
+        return false;
+    }
+
+    *out_integral_disabled = integral_disabled;
+    *out_meas_disabled = meas_disabled;
+    return true;
+}
+
+static temsys_status_t ctrl_pid_setup_channel(struct ctrl_pid_t *dev,
+                                              const ctrl_pid_config_t *config,
+                                              size_t i,
+                                              bool scalar_unbounded)
+{
+    const temsys_real_t kp = (config->kp_array != NULL) ? config->kp_array[i] : config->kp;
+    const temsys_real_t ki = (config->ki_array != NULL) ? config->ki_array[i] : config->ki;
+    const temsys_real_t kd = (config->kd_array != NULL) ? config->kd_array[i] : config->kd;
+    const temsys_real_t o_min = scalar_unbounded ? -TEMSYS_REAL_MAX
+                                                 : ((config->out_min_array != NULL) ? config->out_min_array[i] : config->out_min);
+    const temsys_real_t o_max = scalar_unbounded ? TEMSYS_REAL_MAX
+                                                 : ((config->out_max_array != NULL) ? config->out_max_array[i] : config->out_max);
+
+    if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(ki) || !TEMSYS_ISFINITE(kd) ||
+        !TEMSYS_ISFINITE(o_min) || !TEMSYS_ISFINITE(o_max) || (o_max <= o_min)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
-    const bool meas_disabled = (config->meas_min == (temsys_real_t)0.0 &&
-                                config->meas_max == (temsys_real_t)0.0);
-    if (!meas_disabled && config->meas_max <= config->meas_min) {
+    dev->kp[i] = kp;
+    dev->ki[i] = ki;
+    dev->kd[i] = kd;
+    dev->out_min[i] = o_min;
+    dev->out_max[i] = o_max;
+    return TEMSYS_OK;
+}
+
+static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
+                                               const ctrl_pid_config_t *config,
+                                               temsys_real_t *buf)
+{
+    bool integral_disabled = true;
+    bool meas_disabled = true;
+    if (!ctrl_pid_validate_global(config, &integral_disabled, &meas_disabled)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
@@ -73,24 +109,10 @@ static temsys_status_t ctrl_pid_setup_instance(struct ctrl_pid_t *dev,
                                    config->out_max == (temsys_real_t)0.0);
 
     for (size_t i = 0; i < config->dim; ++i) {
-        const temsys_real_t kp = (config->kp_array != NULL) ? config->kp_array[i] : config->kp;
-        const temsys_real_t ki = (config->ki_array != NULL) ? config->ki_array[i] : config->ki;
-        const temsys_real_t kd = (config->kd_array != NULL) ? config->kd_array[i] : config->kd;
-        const temsys_real_t o_min = scalar_unbounded ? -TEMSYS_REAL_MAX
-                                 : ((config->out_min_array != NULL) ? config->out_min_array[i] : config->out_min);
-        const temsys_real_t o_max = scalar_unbounded ? TEMSYS_REAL_MAX
-                                 : ((config->out_max_array != NULL) ? config->out_max_array[i] : config->out_max);
-
-        if (!TEMSYS_ISFINITE(kp) || !TEMSYS_ISFINITE(ki) || !TEMSYS_ISFINITE(kd) ||
-            !TEMSYS_ISFINITE(o_min) || !TEMSYS_ISFINITE(o_max) || (o_max <= o_min)) {
-            return TEMSYS_ERR_INVALID_ARG;
+        const temsys_status_t st = ctrl_pid_setup_channel(dev, config, i, scalar_unbounded);
+        if (st != TEMSYS_OK) {
+            return st;
         }
-
-        dev->kp[i] = kp;
-        dev->ki[i] = ki;
-        dev->kd[i] = kd;
-        dev->out_min[i] = o_min;
-        dev->out_max[i] = o_max;
     }
 
     memset(dev->integral_accum, 0, sizeof(temsys_real_t) * dev->dim);

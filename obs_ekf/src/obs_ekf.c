@@ -54,56 +54,136 @@ static temsys_status_t obs_ekf_setup(struct obs_ekf_t *dev, const obs_ekf_config
     return TEMSYS_OK;
 }
 
-/* Compute upper-triangular R (n x n) via Householder reflections on A (m x n), m = 2*n. */
-static void householder_qr(size_t m, size_t n,
-                           temsys_real_t a[2u * OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM])
+/* Overflow-safe scaled Givens rotation zeroing row_b[k] against row_a[k] with non-negative pivot. */
+static void givens_zero_entry(size_t n, size_t k, temsys_real_t *row_a, temsys_real_t *row_b)
 {
-    for (size_t k = 0u; k < n; ++k) {
-        temsys_real_t norm_sq = (temsys_real_t)0.0;
-        for (size_t i = k; i < m; ++i) {
-            norm_sq += a[i][k] * a[i][k];
-        }
-        const temsys_real_t norm = TEMSYS_SQRT(norm_sq);
-        if (norm <= (temsys_real_t)1e-15) {
-            continue;
-        }
-
-        const temsys_real_t sign = (a[k][k] >= (temsys_real_t)0.0) ? (temsys_real_t)1.0 : (temsys_real_t)-1.0;
-        const temsys_real_t u0 = a[k][k] + (sign * norm);
-        temsys_real_t v_norm_sq = u0 * u0;
-        for (size_t i = k + 1u; i < m; ++i) {
-            v_norm_sq += a[i][k] * a[i][k];
-        }
-        if (v_norm_sq <= (temsys_real_t)1e-30) {
-            continue;
-        }
-
-        const temsys_real_t beta = (temsys_real_t)2.0 / v_norm_sq;
-        for (size_t j = k + 1u; j < n; ++j) {
-            temsys_real_t dot = u0 * a[k][j];
-            for (size_t i = k + 1u; i < m; ++i) {
-                dot += a[i][k] * a[i][j];
-            }
-            const temsys_real_t scale = beta * dot;
-            a[k][j] -= scale * u0;
-            for (size_t i = k + 1u; i < m; ++i) {
-                a[i][j] -= scale * a[i][k];
-            }
-        }
-        a[k][k] = -sign * norm;
-        for (size_t i = k + 1u; i < m; ++i) {
-            a[i][k] = (temsys_real_t)0.0;
-        }
+    const temsys_real_t b = row_b[k];
+    const temsys_real_t abs_b = TEMSYS_FABS(b);
+    if (abs_b <= (temsys_real_t)0.0) {
+        return;
     }
 
-    /* Enforce non-negative diagonal on R for consistent lower-triangular factor S = R^T. */
+    const temsys_real_t a = row_a[k];
+    const temsys_real_t abs_a = TEMSYS_FABS(a);
+    temsys_real_t c;
+    temsys_real_t s;
+    temsys_real_t hyp;
+
+    if (abs_a >= abs_b) {
+        const temsys_real_t t = b / a;
+        const temsys_real_t u = TEMSYS_SQRT((temsys_real_t)1.0 + (t * t));
+        hyp = abs_a * u;
+        c = ((a >= (temsys_real_t)0.0) ? (temsys_real_t)1.0 : (temsys_real_t)-1.0) / u;
+        s = c * t;
+    } else {
+        const temsys_real_t t = a / b;
+        const temsys_real_t u = TEMSYS_SQRT((temsys_real_t)1.0 + (t * t));
+        hyp = abs_b * u;
+        s = ((b >= (temsys_real_t)0.0) ? (temsys_real_t)1.0 : (temsys_real_t)-1.0) / u;
+        c = s * t;
+    }
+
+    row_a[k] = hyp;
+    row_b[k] = (temsys_real_t)0.0;
+    for (size_t j = k + 1u; j < n; ++j) {
+        const temsys_real_t aj = row_a[j];
+        const temsys_real_t bj = row_b[j];
+        row_a[j] = (c * aj) + (s * bj);
+        row_b[j] = (-s * aj) + (c * bj);
+    }
+}
+
+/* Replace mat (F) in-place with (F * S)^T. */
+static TEMSYS_NOINLINE void obs_ekf_mul_fs_transpose(const struct obs_ekf_t *ekf,
+                                                     size_t n,
+                                                     temsys_real_t *mat)
+{
+    temsys_real_t row[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
     for (size_t i = 0u; i < n; ++i) {
-        if (a[i][i] < (temsys_real_t)0.0) {
-            for (size_t j = i; j < n; ++j) {
-                a[i][j] = -a[i][j];
+        for (size_t j = 0u; j < n; ++j) {
+            temsys_real_t sum = (temsys_real_t)0.0;
+            for (size_t k = 0u; k < n; ++k) {
+                sum += mat[(i * n) + k] * ekf->s[k][j];
+            }
+            row[j] = sum;
+        }
+        for (size_t j = 0u; j < n; ++j) {
+            mat[(i * n) + j] = row[j];
+        }
+    }
+
+    for (size_t i = 0u; i < n; ++i) {
+        for (size_t j = i + 1u; j < n; ++j) {
+            const temsys_real_t tmp = mat[(i * n) + j];
+            mat[(i * n) + j] = mat[(j * n) + i];
+            mat[(j * n) + i] = tmp;
+        }
+    }
+}
+
+/* Compute upper-triangular R (n x n) in-place via scaled Givens rotations and fold diag(q_std * sqrt(dt)). */
+static TEMSYS_NOINLINE bool obs_ekf_qr_factor(size_t n,
+                                              temsys_real_t *mat,
+                                              const temsys_real_t *q_std,
+                                              temsys_real_t sqrt_dt)
+{
+    temsys_real_t row[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
+
+    for (size_t k = 0u; k < n; ++k) {
+        for (size_t i = k + 1u; i < n; ++i) {
+            givens_zero_entry(n, k, &mat[k * n], &mat[i * n]);
+        }
+        if (mat[(k * n) + k] < (temsys_real_t)0.0) {
+            for (size_t j = k; j < n; ++j) {
+                mat[(k * n) + j] = -mat[(k * n) + j];
             }
         }
     }
+
+    for (size_t r = 0u; r < n; ++r) {
+        const temsys_real_t qr = q_std[r] * sqrt_dt;
+        if (qr <= (temsys_real_t)0.0) {
+            continue;
+        }
+        memset(row, 0, sizeof(row));
+        row[r] = qr;
+        for (size_t k = r; k < n; ++k) {
+            givens_zero_entry(n, k, &mat[k * n], row);
+        }
+    }
+
+    /* Verify both R and P = R^T * R remain finite in temsys_real_t before committing. */
+    for (size_t i = 0u; i < n; ++i) {
+        temsys_real_t col_sq = (temsys_real_t)0.0;
+        for (size_t j = 0u; j <= i; ++j) {
+            const temsys_real_t rij = mat[(j * n) + i];
+            if (!TEMSYS_ISFINITE(rij)) {
+                return false;
+            }
+            col_sq += rij * rij;
+        }
+        if (!TEMSYS_ISFINITE(col_sq)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool obs_ekf_all_finite(const temsys_real_t *vals, size_t count)
+{
+    for (size_t i = 0u; i < count; ++i) {
+        if (!TEMSYS_ISFINITE(vals[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static temsys_status_t obs_ekf_flag_non_finite(struct obs_ekf_t *ekf)
+{
+    ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
+    temsys_port_notify_fault("obs_ekf", ekf->fault_flags);
+    return TEMSYS_ERR_NON_FINITE;
 }
 
 temsys_status_t obs_ekf_init(obs_ekf_storage_t *storage,
@@ -199,12 +279,8 @@ temsys_status_t obs_ekf_set_state(obs_ekf_handle_t ekf, const temsys_real_t *sta
         return TEMSYS_ERR_INVALID_STATE;
     }
 #if TEMSYS_ENABLE_SAFETY_CHECKS
-    for (size_t i = 0u; i < ekf->dim; ++i) {
-        if (!TEMSYS_ISFINITE(state[i])) {
-            ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-            temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-            return TEMSYS_ERR_NON_FINITE;
-        }
+    if (!obs_ekf_all_finite(state, ekf->dim)) {
+        return obs_ekf_flag_non_finite(ekf);
     }
 #endif
     for (size_t i = 0u; i < ekf->dim; ++i) {
@@ -305,58 +381,103 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
 
     const size_t n = ekf->dim;
     temsys_real_t x_next[OBS_EKF_MAX_DIM];
-    /* Reuse the bottom half of compound matrix A to hold F (n x n) and bound stack usage. */
-    temsys_real_t a[2u * OBS_EKF_MAX_DIM][OBS_EKF_MAX_DIM];
-    memset(a, 0, sizeof(a));
-    temsys_real_t *f_mat = &a[OBS_EKF_MAX_DIM][0];
+    temsys_real_t mat[OBS_EKF_MAX_DIM * OBS_EKF_MAX_DIM];
+    memset(mat, 0, sizeof(mat));
 
-    const temsys_status_t cb_st = ekf->predict_fn(ekf->x, control_u, dt_s, x_next, f_mat, ekf->user_ctx);
+    const temsys_status_t cb_st = ekf->predict_fn(ekf->x, control_u, dt_s, x_next, mat, ekf->user_ctx);
     if (cb_st != TEMSYS_OK) {
         return cb_st;
     }
 
 #if TEMSYS_ENABLE_SAFETY_CHECKS
-    for (size_t i = 0u; i < n; ++i) {
-        if (!TEMSYS_ISFINITE(x_next[i])) {
-            ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-            temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-            return TEMSYS_ERR_NON_FINITE;
-        }
-    }
-    for (size_t i = 0u; i < (n * n); ++i) {
-        if (!TEMSYS_ISFINITE(f_mat[i])) {
-            ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-            temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-            return TEMSYS_ERR_NON_FINITE;
-        }
+    if (!obs_ekf_all_finite(x_next, n) || !obs_ekf_all_finite(mat, n * n)) {
+        return obs_ekf_flag_non_finite(ekf);
     }
 #endif
 
-    /* Form compound matrix A = [ (F * S)^T ; diag(q_std * sqrt(dt)) ] of size (2n x n). */
-    for (size_t i = 0u; i < n; ++i) {
-        for (size_t j = 0u; j < n; ++j) {
-            temsys_real_t sum = (temsys_real_t)0.0;
-            for (size_t k = 0u; k < n; ++k) {
-                sum += f_mat[(i * n) + k] * ekf->s[k][j];
-            }
-            /* Store (F * S)^T in rows 0..n-1. */
-            a[j][i] = sum;
-        }
-    }
+    obs_ekf_mul_fs_transpose(ekf, n, mat);
 
-    memset(&a[n][0], 0, sizeof(temsys_real_t) * ((2u * OBS_EKF_MAX_DIM) - n) * OBS_EKF_MAX_DIM);
-    const temsys_real_t sqrt_dt = TEMSYS_SQRT(dt_s);
-    for (size_t i = 0u; i < n; ++i) {
-        a[n + i][i] = ekf->q_std[i] * sqrt_dt;
+    if (!obs_ekf_qr_factor(n, mat, ekf->q_std, TEMSYS_SQRT(dt_s))) {
+        return obs_ekf_flag_non_finite(ekf);
     }
-
-    householder_qr(2u * n, n, a);
 
     for (size_t i = 0u; i < n; ++i) {
         ekf->x[i] = x_next[i];
         for (size_t j = 0u; j < n; ++j) {
             /* S_new = R^T (lower triangular). */
-            ekf->s[i][j] = (j <= i) ? a[j][i] : (temsys_real_t)0.0;
+            ekf->s[i][j] = (j <= i) ? mat[(j * n) + i] : (temsys_real_t)0.0;
+        }
+    }
+    return TEMSYS_OK;
+}
+
+static temsys_status_t obs_ekf_potter_update(struct obs_ekf_t *ekf,
+                                             temsys_real_t nu,
+                                             const temsys_real_t *h_row,
+                                             temsys_real_t meas_std_r)
+{
+    const size_t n = ekf->dim;
+    temsys_real_t v[OBS_EKF_MAX_DIM];
+    temsys_real_t scale = meas_std_r;
+
+    /* v = S^T * H^T, scaled by max(|v|, r) to prevent squaring overflow. */
+    for (size_t j = 0u; j < n; ++j) {
+        temsys_real_t sum = (temsys_real_t)0.0;
+        for (size_t i = 0u; i < n; ++i) {
+            sum += ekf->s[i][j] * h_row[i];
+        }
+        v[j] = sum;
+        const temsys_real_t abs_v = TEMSYS_FABS(sum);
+        if (abs_v > scale) {
+            scale = abs_v;
+        }
+    }
+
+    if (!TEMSYS_ISFINITE(scale)) {
+        return obs_ekf_flag_non_finite(ekf);
+    }
+    if (scale <= (temsys_real_t)1e-15) {
+        return TEMSYS_ERR_INVALID_STATE;
+    }
+
+    const temsys_real_t inv_scale = (temsys_real_t)1.0 / scale;
+    const temsys_real_t r_s = meas_std_r * inv_scale;
+    temsys_real_t s_scaled = r_s * r_s;
+    for (size_t j = 0u; j < n; ++j) {
+        v[j] *= inv_scale;
+        s_scaled += v[j] * v[j];
+    }
+
+    const temsys_real_t nu_s = nu * inv_scale;
+    if (ekf->gate_sigma_sq > (temsys_real_t)0.0 &&
+        (nu_s * nu_s) > (ekf->gate_sigma_sq * s_scaled)) {
+        ekf->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
+        temsys_port_notify_fault("obs_ekf", ekf->fault_flags);
+        return TEMSYS_ERR_FAULT_ACTIVE;
+    }
+
+    /* sv = S * v_scaled */
+    temsys_real_t sv[OBS_EKF_MAX_DIM];
+    for (size_t i = 0u; i < n; ++i) {
+        temsys_real_t sum = (temsys_real_t)0.0;
+        for (size_t j = 0u; j < n; ++j) {
+            sum += ekf->s[i][j] * v[j];
+        }
+        sv[i] = sum;
+    }
+
+    const temsys_real_t inv_s = (temsys_real_t)1.0 / s_scaled;
+    const temsys_real_t gamma = (temsys_real_t)1.0 / (s_scaled + (r_s * TEMSYS_SQRT(s_scaled)));
+    const temsys_real_t k_nu = inv_s * nu_s;
+
+    if (!TEMSYS_ISFINITE(k_nu) || !TEMSYS_ISFINITE(gamma) || !obs_ekf_all_finite(sv, n)) {
+        return obs_ekf_flag_non_finite(ekf);
+    }
+
+    for (size_t i = 0u; i < n; ++i) {
+        ekf->x[i] += k_nu * sv[i];
+        for (size_t j = 0u; j < n; ++j) {
+            ekf->s[i][j] -= (gamma * sv[i]) * v[j];
         }
     }
     return TEMSYS_OK;
@@ -378,13 +499,10 @@ temsys_status_t obs_ekf_update_scalar(obs_ekf_handle_t ekf,
 
 #if TEMSYS_ENABLE_SAFETY_CHECKS
     if (!TEMSYS_ISFINITE(measurement)) {
-        ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-        temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-        return TEMSYS_ERR_NON_FINITE;
+        return obs_ekf_flag_non_finite(ekf);
     }
 #endif
 
-    const size_t n = ekf->dim;
     temsys_real_t h_pred = (temsys_real_t)0.0;
     temsys_real_t h_row[OBS_EKF_MAX_DIM];
 
@@ -394,64 +512,10 @@ temsys_status_t obs_ekf_update_scalar(obs_ekf_handle_t ekf,
     }
 
 #if TEMSYS_ENABLE_SAFETY_CHECKS
-    if (!TEMSYS_ISFINITE(h_pred)) {
-        ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-        temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-        return TEMSYS_ERR_NON_FINITE;
-    }
-    for (size_t i = 0u; i < n; ++i) {
-        if (!TEMSYS_ISFINITE(h_row[i])) {
-            ekf->fault_flags |= TEMSYS_FAULT_NON_FINITE_INPUT;
-            temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_NON_FINITE_INPUT);
-            return TEMSYS_ERR_NON_FINITE;
-        }
+    if (!TEMSYS_ISFINITE(h_pred) || !obs_ekf_all_finite(h_row, ekf->dim)) {
+        return obs_ekf_flag_non_finite(ekf);
     }
 #endif
 
-    /* v = S^T * H^T */
-    temsys_real_t v[OBS_EKF_MAX_DIM];
-    temsys_real_t v_sq = (temsys_real_t)0.0;
-    for (size_t j = 0u; j < n; ++j) {
-        temsys_real_t sum = (temsys_real_t)0.0;
-        for (size_t i = 0u; i < n; ++i) {
-            sum += ekf->s[i][j] * h_row[i];
-        }
-        v[j] = sum;
-        v_sq += sum * sum;
-    }
-
-    const temsys_real_t s_inn = v_sq + (meas_std_r * meas_std_r);
-    if (s_inn <= (temsys_real_t)1e-18) {
-        return TEMSYS_ERR_INVALID_STATE;
-    }
-
-    const temsys_real_t nu = measurement - h_pred;
-
-    if (ekf->gate_sigma_sq > (temsys_real_t)0.0 &&
-        (nu * nu) > (ekf->gate_sigma_sq * s_inn)) {
-        ekf->fault_flags |= TEMSYS_FAULT_OUT_OF_RANGE;
-        temsys_port_notify_fault("obs_ekf", TEMSYS_FAULT_OUT_OF_RANGE);
-        return TEMSYS_ERR_FAULT_ACTIVE;
-    }
-
-    /* sv = S * v = P * H^T */
-    temsys_real_t sv[OBS_EKF_MAX_DIM];
-    for (size_t i = 0u; i < n; ++i) {
-        temsys_real_t sum = (temsys_real_t)0.0;
-        for (size_t j = 0u; j < n; ++j) {
-            sum += ekf->s[i][j] * v[j];
-        }
-        sv[i] = sum;
-    }
-
-    const temsys_real_t inv_s = (temsys_real_t)1.0 / s_inn;
-    const temsys_real_t gamma = (temsys_real_t)1.0 / (s_inn + (meas_std_r * TEMSYS_SQRT(s_inn)));
-
-    for (size_t i = 0u; i < n; ++i) {
-        ekf->x[i] += (inv_s * nu) * sv[i];
-        for (size_t j = 0u; j < n; ++j) {
-            ekf->s[i][j] -= (gamma * sv[i]) * v[j];
-        }
-    }
-    return TEMSYS_OK;
+    return obs_ekf_potter_update(ekf, measurement - h_pred, h_row, meas_std_r);
 }

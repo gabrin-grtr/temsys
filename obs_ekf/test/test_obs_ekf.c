@@ -143,10 +143,82 @@ static void test_ill_conditioned_float32_stability(void)
            (double)p[0], (double)p[3], (double)est[0]);
 }
 
+static temsys_status_t scaled_id_predict_fn(const temsys_real_t *x,
+                                            const temsys_real_t *u,
+                                            temsys_real_t dt_s,
+                                            temsys_real_t *out_x_next,
+                                            temsys_real_t *out_f,
+                                            void *ctx)
+{
+    (void)u;
+    (void)dt_s;
+    const temsys_real_t scale = *(const temsys_real_t *)ctx;
+    out_x_next[0] = x[0];
+    out_x_next[1] = x[1];
+    out_f[0] = scale;
+    out_f[1] = (temsys_real_t)0.0;
+    out_f[2] = (temsys_real_t)0.0;
+    out_f[3] = scale;
+    return TEMSYS_OK;
+}
+
+static void test_large_jacobian_overflow_safety(void)
+{
+#if TEMSYS_USE_DOUBLE
+    temsys_real_t f_safe = (temsys_real_t)1e140;
+    temsys_real_t f_overflow = (temsys_real_t)1e200;
+#else
+    temsys_real_t f_safe = (temsys_real_t)1e15;
+    temsys_real_t f_overflow = (temsys_real_t)1e22;
+#endif
+    temsys_real_t f_scale = f_safe;
+    obs_ekf_storage_t storage;
+    obs_ekf_handle_t ekf = NULL;
+    obs_ekf_config_t cfg = {
+        .dim = 2u,
+        .predict_fn = scaled_id_predict_fn,
+        .user_ctx = &f_scale,
+        .process_noise_std_scalar = (temsys_real_t)0.1,
+        .initial_std_scalar = (temsys_real_t)1.0,
+        .gate_sigma = (temsys_real_t)0.0
+    };
+    assert(obs_ekf_init(&storage, &cfg, &ekf) == TEMSYS_OK);
+    const temsys_real_t x0[2] = { (temsys_real_t)1.5, (temsys_real_t)-2.5 };
+    assert(obs_ekf_set_state(ekf, x0) == TEMSYS_OK);
+
+    /* Large Jacobian whose covariance P = F * P * F^T stays finite must succeed cleanly. */
+    assert(obs_ekf_predict(ekf, NULL, (temsys_real_t)0.01) == TEMSYS_OK);
+    temsys_real_t p_mat[4] = { 0 };
+    assert(obs_ekf_get_covariance(ekf, p_mat) == TEMSYS_OK);
+    assert(TEMSYS_ISFINITE(p_mat[0]) && TEMSYS_ISFINITE(p_mat[3]));
+    assert(p_mat[0] > (temsys_real_t)0.0 && p_mat[3] > (temsys_real_t)0.0);
+
+    /* Reset and test a Jacobian whose covariance overflows: must reject without poisoning state. */
+    assert(obs_ekf_reset(ekf) == TEMSYS_OK);
+    assert(obs_ekf_set_state(ekf, x0) == TEMSYS_OK);
+    f_scale = f_overflow;
+    assert(obs_ekf_predict(ekf, NULL, (temsys_real_t)0.01) == TEMSYS_ERR_NON_FINITE);
+    temsys_fault_flags_t flags = TEMSYS_FAULT_NONE;
+    assert(obs_ekf_get_fault_flags(ekf, &flags) == TEMSYS_OK);
+    assert((flags & TEMSYS_FAULT_NON_FINITE_INPUT) != 0u);
+
+    temsys_real_t x_after[2] = { 0 };
+    assert(obs_ekf_get_state(ekf, x_after) == TEMSYS_OK);
+    assert(obs_ekf_get_covariance(ekf, p_mat) == TEMSYS_OK);
+    assert(TEMSYS_ISFINITE(x_after[0]) && TEMSYS_ISFINITE(x_after[1]));
+    assert(TEMSYS_ISFINITE(p_mat[0]) && TEMSYS_ISFINITE(p_mat[3]));
+    assert(TEMSYS_FABS(x_after[0] - x0[0]) < (temsys_real_t)1e-6);
+    assert(obs_ekf_deinit(ekf) == TEMSYS_OK);
+
+    printf("PASS  test_large_jacobian_overflow_safety      \xe2\x94\x82 safe=%.1e, ovf=%.1e guarded\n",
+           (double)f_safe, (double)f_overflow);
+}
+
 int main(void)
 {
     printf("obs_ekf\n\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\xe2\x94\x80\n");
     test_nonlinear_range_tracking_and_gating();
     test_ill_conditioned_float32_stability();
+    test_large_jacobian_overflow_safety();
     return 0;
 }

@@ -43,19 +43,14 @@ typedef enum {
 
 typedef struct {
     size_t dim;                              /**< Channel count, greater than 0 */
-    flt_ema_init_mode_t mode;                /**< Initialization mode. Defaults to FLT_EMA_INIT_ALPHA */
-
-    /* Alpha mode parameters. Range (0.0, 1.0]. */
     const temsys_real_t *alpha_array;        /**< Per-channel smoothing factors, size dim, may be NULL */
-    temsys_real_t alpha;                     /**< Scalar smoothing factor */
-
-    /* Window mode parameters. Requires N >= 1. */
     const uint32_t *window_samples_array;    /**< Per-channel window lengths, size dim, may be NULL */
-    uint32_t window_samples;                 /**< Scalar window length */
-
     /* Caller buffer of FLT_EMA_BUFFER_SIZE(dim) temsys_real_t elements.
      * Required for flt_ema_init. Optional in flt_ema_create. */
     temsys_real_t *memory_buffer;
+    temsys_real_t alpha;                     /**< Scalar smoothing factor in (0.0, 1.0] */
+    flt_ema_init_mode_t mode;                /**< Initialization mode. Defaults to FLT_EMA_INIT_ALPHA */
+    uint32_t window_samples;                 /**< Scalar window length, requires N >= 1 */
 } flt_ema_config_t;
 
 /** @cond INTERNAL */

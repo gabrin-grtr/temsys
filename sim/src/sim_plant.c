@@ -40,35 +40,9 @@ static temsys_real_t step_rk4_second_order(struct sim_plant_t *p, temsys_real_t 
     return p->state_y;
 }
 
-temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
-                            const sim_plant_config_t *config,
-                            sim_plant_handle_t *ret_plant)
+static temsys_status_t sim_plant_configure_model(struct sim_plant_t *p,
+                                                 const sim_plant_config_t *config)
 {
-    if (storage == NULL || config == NULL || ret_plant == NULL ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    if (!TEMSYS_ISFINITE(config->u_min) || !TEMSYS_ISFINITE(config->u_max) ||
-        !TEMSYS_ISFINITE(config->deadzone) || config->deadzone < (temsys_real_t)0.0 ||
-        !TEMSYS_ISFINITE(config->disturbance)) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    const bool unbounded = (config->u_min == (temsys_real_t)0.0 && config->u_max == (temsys_real_t)0.0);
-    if (!unbounded && config->u_max <= config->u_min) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    if (config->delay_samples > 0u && config->delay_buffer == NULL) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    memset(storage, 0, sizeof(*storage));
-    struct sim_plant_t *p = storage;
-    p->type = config->type;
-    p->dt = config->sample_period_s;
-
     switch (config->type) {
     case SIM_PLANT_FIRST_ORDER:
         if (!TEMSYS_ISFINITE(config->gain) || !TEMSYS_ISFINITE(config->tau_s) || config->tau_s <= (temsys_real_t)0.0) {
@@ -77,7 +51,7 @@ temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
         p->gain = config->gain;
         p->zoh_a = TEMSYS_EXP(-config->sample_period_s / config->tau_s);
         p->zoh_b = config->gain * ((temsys_real_t)1.0 - p->zoh_a);
-        break;
+        return TEMSYS_OK;
 
     case SIM_PLANT_SECOND_ORDER:
         if (!TEMSYS_ISFINITE(config->gain) || !TEMSYS_ISFINITE(config->natural_freq_rad_s) ||
@@ -88,14 +62,14 @@ temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
         p->gain = config->gain;
         p->wn = config->natural_freq_rad_s;
         p->zeta = config->damping_ratio;
-        break;
+        return TEMSYS_OK;
 
     case SIM_PLANT_INTEGRATOR:
         if (!TEMSYS_ISFINITE(config->gain)) {
             return TEMSYS_ERR_INVALID_ARG;
         }
         p->gain = config->gain;
-        break;
+        return TEMSYS_OK;
 
     case SIM_PLANT_DISCRETE_IIR:
         if (config->b_coeffs == NULL || config->num_b == 0u || config->iir_state_buf == NULL ||
@@ -109,10 +83,42 @@ temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
         p->iir_u_hist = &config->iir_state_buf[0];
         p->iir_y_hist = &config->iir_state_buf[config->num_b];
         memset(config->iir_state_buf, 0, sizeof(temsys_real_t) * (config->num_b + config->num_a));
-        break;
+        return TEMSYS_OK;
 
     default:
         return TEMSYS_ERR_INVALID_ARG;
+    }
+}
+
+temsys_status_t sim_plant_init(sim_plant_storage_t *storage,
+                               const sim_plant_config_t *config,
+                               sim_plant_handle_t *ret_plant)
+{
+    if (storage == NULL || config == NULL || ret_plant == NULL ||
+        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    if (!TEMSYS_ISFINITE(config->u_min) || !TEMSYS_ISFINITE(config->u_max) ||
+        !TEMSYS_ISFINITE(config->deadzone) || config->deadzone < (temsys_real_t)0.0 ||
+        !TEMSYS_ISFINITE(config->disturbance)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    const bool unbounded = (config->u_min == (temsys_real_t)0.0 && config->u_max == (temsys_real_t)0.0);
+    if ((!unbounded && config->u_max <= config->u_min) ||
+        (config->delay_samples > 0u && config->delay_buffer == NULL)) {
+        return TEMSYS_ERR_INVALID_ARG;
+    }
+
+    memset(storage, 0, sizeof(*storage));
+    struct sim_plant_t *p = storage;
+    p->type = config->type;
+    p->dt = config->sample_period_s;
+
+    const temsys_status_t model_st = sim_plant_configure_model(p, config);
+    if (model_st != TEMSYS_OK) {
+        return model_st;
     }
 
     p->u_min = config->u_min;

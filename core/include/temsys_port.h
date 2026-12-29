@@ -16,9 +16,11 @@ extern "C" {
 #if defined(__GNUC__) || defined(__clang__)
 #define TEMSYS_LIKELY(x)   __builtin_expect(!!(x), 1)
 #define TEMSYS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#define TEMSYS_NOINLINE    __attribute__((noinline))
 #else
 #define TEMSYS_LIKELY(x)   (x)
 #define TEMSYS_UNLIKELY(x) (x)
+#define TEMSYS_NOINLINE
 #endif
 
 /* Called when a module enters a fault or safe state. */

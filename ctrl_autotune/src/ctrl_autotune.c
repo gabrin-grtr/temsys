@@ -59,37 +59,49 @@ static void ctrl_autotune_clear_runtime(struct ctrl_autotune_t *dev)
     memset(dev->hist_y, 0, sizeof(dev->hist_y));
 }
 
-static temsys_status_t ctrl_autotune_setup(struct ctrl_autotune_t *dev,
-                                           const ctrl_autotune_config_t *config)
+static bool ctrl_autotune_validate_modes(const ctrl_autotune_config_t *config)
 {
-    if ((config->method != CTRL_AUTOTUNE_METHOD_RELAY &&
-         config->method != CTRL_AUTOTUNE_METHOD_STEP_FOPDT) ||
-        (config->rule != CTRL_AUTOTUNE_RULE_IMC_LAMBDA &&
-         config->rule != CTRL_AUTOTUNE_RULE_TYREUS_LUYBEN &&
-         config->rule != CTRL_AUTOTUNE_RULE_ZN_PI &&
-         config->rule != CTRL_AUTOTUNE_RULE_ZN_PID) ||
-        !TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
+    const bool valid_method = (config->method == CTRL_AUTOTUNE_METHOD_RELAY ||
+                               config->method == CTRL_AUTOTUNE_METHOD_STEP_FOPDT);
+    const bool valid_rule = (config->rule == CTRL_AUTOTUNE_RULE_IMC_LAMBDA ||
+                             config->rule == CTRL_AUTOTUNE_RULE_TYREUS_LUYBEN ||
+                             config->rule == CTRL_AUTOTUNE_RULE_ZN_PI ||
+                             config->rule == CTRL_AUTOTUNE_RULE_ZN_PID);
+    return valid_method && valid_rule;
+}
+
+static bool ctrl_autotune_validate_scalars(const ctrl_autotune_config_t *config)
+{
+    if (!TEMSYS_ISFINITE(config->sample_period_s) || config->sample_period_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->setpoint) || !TEMSYS_ISFINITE(config->bias_output) ||
         !TEMSYS_ISFINITE(config->output_step) || config->output_step <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->hysteresis) || config->hysteresis < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->filter_tau_s) || config->filter_tau_s < (temsys_real_t)0.0 ||
-        !TEMSYS_ISFINITE(config->safe_output) ||
-        !TEMSYS_ISFINITE(config->out_min) || !TEMSYS_ISFINITE(config->out_max) ||
+        !TEMSYS_ISFINITE(config->safe_output)) {
+        return false;
+    }
+    if (!TEMSYS_ISFINITE(config->out_min) || !TEMSYS_ISFINITE(config->out_max) ||
         !TEMSYS_ISFINITE(config->meas_min) || !TEMSYS_ISFINITE(config->meas_max) ||
         !TEMSYS_ISFINITE(config->timeout_s) || config->timeout_s <= (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->closed_loop_tau_s) || config->closed_loop_tau_s < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->settle_band_ratio) || config->settle_band_ratio < (temsys_real_t)0.0 ||
         !TEMSYS_ISFINITE(config->settle_hold_s) || config->settle_hold_s < (temsys_real_t)0.0) {
+        return false;
+    }
+    return true;
+}
+
+static temsys_status_t ctrl_autotune_setup(struct ctrl_autotune_t *dev,
+                                           const ctrl_autotune_config_t *config)
+{
+    if (!ctrl_autotune_validate_modes(config) || !ctrl_autotune_validate_scalars(config)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
     const bool out_disabled = (config->out_min == (temsys_real_t)0.0 && config->out_max == (temsys_real_t)0.0);
-    if (!out_disabled && config->out_max <= config->out_min) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
     const bool meas_disabled = (config->meas_min == (temsys_real_t)0.0 && config->meas_max == (temsys_real_t)0.0);
-    if (!meas_disabled && config->meas_max <= config->meas_min) {
+    if ((!out_disabled && config->out_max <= config->out_min) ||
+        (!meas_disabled && config->meas_max <= config->meas_min)) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 
@@ -123,14 +135,10 @@ static temsys_status_t ctrl_autotune_setup(struct ctrl_autotune_t *dev,
 
     dev->u_high = clamp_output(dev, dev->bias_output + dev->output_step);
     dev->u_low = clamp_output(dev, dev->bias_output - dev->output_step);
-    if (dev->method == CTRL_AUTOTUNE_METHOD_RELAY &&
-        TEMSYS_FABS(dev->u_high - dev->u_low) < (temsys_real_t)1e-9) {
-        return TEMSYS_ERR_INVALID_ARG;
-    }
-
-    const temsys_real_t u_base = clamp_output(dev, dev->bias_output);
-    if (dev->method == CTRL_AUTOTUNE_METHOD_STEP_FOPDT &&
-        TEMSYS_FABS(dev->u_high - u_base) < (temsys_real_t)1e-9) {
+    const temsys_real_t u_ref = (dev->method == CTRL_AUTOTUNE_METHOD_RELAY)
+                                    ? dev->u_low
+                                    : clamp_output(dev, dev->bias_output);
+    if (TEMSYS_FABS(dev->u_high - u_ref) < (temsys_real_t)1e-9) {
         return TEMSYS_ERR_INVALID_ARG;
     }
 

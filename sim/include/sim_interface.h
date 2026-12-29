@@ -36,12 +36,12 @@ typedef struct {
 } sim_estimator_if_t;
 
 typedef struct {
-    temsys_real_t sample_period_s; /**< Nominal sampling period [s], greater than 0 */
     size_t num_steps;              /**< Simulation step count [samples], greater than 0 */
-    temsys_real_t dt_jitter_ratio; /**< Optional uniform dt jitter bound in [0, 0.5). Zero disables */
-    uint32_t jitter_seed;          /**< PRNG seed for timing jitter. Zero selects a fixed default */
-    temsys_real_t meas_var;        /**< Measurement variance [meas²] passed to estimator when present */
     FILE *csv_out;                 /**< Optional FILE stream for CSV trace output; may be NULL */
+    temsys_real_t sample_period_s; /**< Nominal sampling period [s], greater than 0 */
+    temsys_real_t dt_jitter_ratio; /**< Optional uniform dt jitter bound in [0, 0.5). Zero disables */
+    temsys_real_t meas_var;        /**< Measurement variance [meas²] passed to estimator when present */
+    uint32_t jitter_seed;          /**< PRNG seed for timing jitter. Zero selects a fixed default */
 } sim_loop_config_t;
 
 /**
