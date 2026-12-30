@@ -115,18 +115,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (Static + Float + Simulation + Strict Warnings)
+      - name: Configure (Static + Float + Simulation + Strict Warnings + Debug)
         run: >
           cmake -S . -B build-ci
+          -DCMAKE_BUILD_TYPE=Debug
           -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF
           -DTEMSYS_USE_DOUBLE=OFF
           -DTEMSYS_BUILD_SIM=ON
           -DTEMSYS_STRICT_WARNINGS=ON
           -DTEMSYS_ENABLE_SANITIZERS=OFF
       - name: Build
-        run: cmake --build build-ci --config Release -j
+        run: cmake --build build-ci --config Debug -j
       - name: Test
-        run: ctest --test-dir build-ci -C Release --output-on-failure
+        run: ctest --test-dir build-ci -C Debug --output-on-failure
 
   consumer-and-pure-c:
     runs-on: ubuntu-latest
