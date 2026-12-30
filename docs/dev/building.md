@@ -12,6 +12,7 @@ cmake --build build -j
 ```bash
 cmake -S . -B build-static -DTEMSYS_BUILD_SIM=ON -DTEMSYS_ENABLE_SANITIZERS=ON -DTEMSYS_STRICT_WARNINGS=ON -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF -DTEMSYS_USE_DOUBLE=OFF
 cmake --build build-static -j
+ctest --test-dir build-static --output-on-failure
 ```
 
 ## Double-Precision Dynamic Build
@@ -19,6 +20,7 @@ cmake --build build-static -j
 ```bash
 cmake -S . -B build-dynamic -DTEMSYS_BUILD_SIM=ON -DTEMSYS_ENABLE_SANITIZERS=ON -DTEMSYS_STRICT_WARNINGS=ON -DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON -DTEMSYS_USE_DOUBLE=ON
 cmake --build build-dynamic -j
+ctest --test-dir build-dynamic --output-on-failure
 ```
 
 ## Minimal Stripped Build

@@ -107,6 +107,83 @@ jobs:
           ctrl_ramp/src ctrl_leadlag/src ctrl_autotune/src
           sim/src
 
+  host-cross-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (Static + Float + Simulation + Strict Warnings)
+        run: >
+          cmake -S . -B build-ci
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF
+          -DTEMSYS_USE_DOUBLE=OFF
+          -DTEMSYS_BUILD_SIM=ON
+          -DTEMSYS_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_SANITIZERS=OFF
+      - name: Build
+        run: cmake --build build-ci --config Release -j
+      - name: Test
+        run: ctest --test-dir build-ci -C Release --output-on-failure
+
+  consumer-and-pure-c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consumer add_subdirectory smoke test
+        run: |
+          mkdir -p build/consumer-smoke
+          printf 'cmake_minimum_required(VERSION 3.16)\nproject(consumer C)\nset(TEMSYS_BUILD_SIM OFF CACHE BOOL "" FORCE)\nset(BUILD_TESTING OFF CACHE BOOL "" FORCE)\nadd_subdirectory("%s" temsys_build)\nadd_executable(use_all main_all.c)\ntarget_link_libraries(use_all PRIVATE temsys::all)\nadd_executable(use_pid main_pid.c)\ntarget_link_libraries(use_pid PRIVATE temsys::ctrl_pid)\n' "$PWD" > build/consumer-smoke/CMakeLists.txt
+          printf '#include "ctrl_pid.h"\n#include "flt_lpf.h"\n#include "obs_kalman.h"\n#include "obs_ekf.h"\nint main(void){ctrl_pid_storage_t p;flt_lpf_storage_t l;obs_kalman_storage_t k;obs_ekf_storage_t e;(void)p;(void)l;(void)k;(void)e;return 0;}\n' > build/consumer-smoke/main_all.c
+          printf '#include "ctrl_pid.h"\nint main(void){ctrl_pid_storage_t p;(void)p;return 0;}\n' > build/consumer-smoke/main_pid.c
+          cmake -S build/consumer-smoke -B build/consumer-smoke/build
+          cmake --build build/consumer-smoke/build -j
+          ./build/consumer-smoke/build/use_all
+          ./build/consumer-smoke/build/use_pid
+      - name: Standalone module builds
+        run: |
+          for d in sig_* flt_* obs_* att_* ctrl_*; do
+            cmake -S "$d" -B "build/standalone/$d" -DBUILD_TESTING=OFF
+            cmake --build "build/standalone/$d" -j
+          done
+      - name: Pure C99 and C11 syntax checks (no CMake)
+        run: |
+          INCS="-Icore/include"
+          for d in sig_* flt_* obs_* att_* ctrl_*; do INCS="$INCS -I$d/include"; done
+          for f in sig_*/src/*.c flt_*/src/*.c obs_*/src/*.c att_*/src/*.c ctrl_*/src/*.c; do
+            cc -std=c99 -fsyntax-only -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes $INCS "$f"
+            cc -std=c11 -fsyntax-only -DTEMSYS_USE_DOUBLE=1 -DTEMSYS_ENABLE_DYNAMIC_ALLOC=1 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes $INCS "$f"
+          done
+      - name: Manifest and version consistency check
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          cm = (root / "CMakeLists.txt").read_text()
+          idf_part, non_idf_part = cm.split("else()", 1)
+          proj_ver = re.search(r"project\(temsys\s+VERSION\s+([0-9.]+)", non_idf_part).group(1)
+          mods = sorted(p.name for p in root.iterdir() if p.is_dir() and re.match(r"^(sig|flt|obs|att|ctrl)_", p.name))
+          errors = []
+          for m in mods:
+              for cf in sorted((root / m / "src").glob("*.c")):
+                  if f'"{cf.as_posix()}"' not in idf_part:
+                      errors.append(f"Missing in root IDF SRCS: {cf.as_posix()}")
+              if f'"{m}/include"' not in idf_part:
+                  errors.append(f"Missing in root IDF INCLUDE_DIRS: {m}/include")
+              if f"add_subdirectory({m})" not in non_idf_part:
+                  errors.append(f"Missing add_subdirectory({m}) in root CMakeLists.txt")
+              idf_yml = (root / m / "idf_component.yml").read_text()
+              ver = re.search(r'version:\s*"([^"]+)"', idf_yml)
+              if not ver or ver.group(1) != proj_ver:
+                  errors.append(f"Version mismatch in {m}/idf_component.yml: {ver.group(1) if ver else 'missing'} != {proj_ver}")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: {len(mods)} modules consistent with version {proj_ver}")
+          PY
+
   docs-doxygen:
     runs-on: ubuntu-latest
     steps:
