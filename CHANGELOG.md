@@ -99,7 +99,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 * Host-only simulation and SIL evaluation module (`sim/`, enabled via `-DTEMSYS_BUILD_SIM=ON`) with caller-owned static storage and zero external runtime dependencies.
 * Unified time-window scheduler (`sim_schedule.h`) supporting `ALWAYS`, `ONCE`, and `PERIODIC` modes for disturbances and sensor faults.
 * Deterministic excitation generator (`sim_signal`) supporting `STEP`, `RAMP`, `SINE`, and `CHIRP` waveforms.
-* Discrete plant models (`sim_plant`): first-order ZOH, second-order RK4, pure integrator, and general discrete IIR ($B(z)/A(z)$) with transport delay, actuator clamping, deadzone, and scheduled load disturbances.
+* Discrete plant models (`sim_plant`): first-order ZOH, second-order RK4, pure integrator, and general discrete IIR (`B(z)/A(z)`) with transport delay, actuator clamping, deadzone, and scheduled load disturbances.
 * Sensor degradation model (`sim_sensor`) with deterministic `xorshift32` PRNG, Gaussian noise, bias, linear drift, quantization, outliers, frozen-sample dropouts, and scheduled `NaN` injection.
 * Constant-memory online metrics evaluator (`sim_metrics`) computing IAE, ITAE, overshoot, settling time, steady-state error, control total variation (TV), RMSE, SNR gain, and optional CSV export.
 * Shared C ABI bridge (`sim_bridge.h`, `sim_bridge.c`, target `temsys_studio`) with explicit binary contract versioning (`sim_bridge_abi_version()`) for external analysis tools.

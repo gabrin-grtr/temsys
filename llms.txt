@@ -33,12 +33,27 @@
 - [ctrl_leadlag/include/ctrl_leadlag.h](ctrl_leadlag/include/ctrl_leadlag.h): Tustin lead-lag compensator (`CTRL_LEADLAG_BUFFER_SIZE`)
 - [ctrl_autotune/include/ctrl_autotune.h](ctrl_autotune/include/ctrl_autotune.h): Relay and FOPDT step-response autotuner
 
+## Host Simulation
+
+- [sim/include/sim_schedule.h](sim/include/sim_schedule.h): Time-window event scheduler
+- [sim/include/sim_signal.h](sim/include/sim_signal.h): Step, ramp, sine, and chirp signal generator
+- [sim/include/sim_plant.h](sim/include/sim_plant.h): First-order, second-order, integrator, and discrete IIR plant models
+- [sim/include/sim_sensor.h](sim/include/sim_sensor.h): Sensor noise, bias, drift, quantization, dropout, latency, and `NaN` injection
+- [sim/include/sim_metrics.h](sim/include/sim_metrics.h): Online control and filter metrics with CSV and JSON export
+- [sim/include/sim_interface.h](sim/include/sim_interface.h): Closed-loop runner with interchangeable controller and estimator hooks
+- [sim/include/sim_rls.h](sim/include/sim_rls.h): Recursive least squares estimator (`sim_rls_t`)
+- [sim/include/sim_bridge.h](sim/include/sim_bridge.h): Flat C ABI bridge (`temsys_studio`)
+
 ## Consumer Guides
 
 - [docs/user/installation.md](docs/user/installation.md): CMake, ESP-IDF, and direct source integration
 - [docs/user/build-options.md](docs/user/build-options.md): CMake and compile-time options
 - [docs/user/memory-model.md](docs/user/memory-model.md): Static storage and buffer sizing
 - [docs/user/error-handling.md](docs/user/error-handling.md): Status codes and fault flags
+- [docs/user/safety.md](docs/user/safety.md): Non-finite rejection, measurement bounds, stale detection, and safe state
+- [docs/user/operating-modes.md](docs/user/operating-modes.md): Bumpless manual and automatic transitions
 - [docs/user/units.md](docs/user/units.md): Unit symbols, dimensional conventions, and compound notation
 - [docs/user/selection-guide.md](docs/user/selection-guide.md): Module selection criteria
 - [docs/user/composition.md](docs/user/composition.md): Closed-loop and filtering block composition
+- [docs/user/simulation.md](docs/user/simulation.md): Host closed-loop simulation workflow
+- [docs/user/limitations.md](docs/user/limitations.md): Known module and platform constraints
