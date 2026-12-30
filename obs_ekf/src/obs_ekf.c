@@ -380,7 +380,7 @@ temsys_status_t obs_ekf_predict(obs_ekf_handle_t ekf,
     }
 
     const size_t n = ekf->dim;
-    temsys_real_t x_next[OBS_EKF_MAX_DIM];
+    temsys_real_t x_next[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
     temsys_real_t *mat = ekf->work;
     memset(mat, 0, sizeof(ekf->work));
 
@@ -417,8 +417,8 @@ static bool obs_ekf_potter_stage_commit(struct obs_ekf_t *ekf,
                                         const temsys_real_t *sv,
                                         const temsys_real_t *v)
 {
-    const size_t n = ekf->dim;
-    temsys_real_t x_next[OBS_EKF_MAX_DIM];
+    const size_t n = (ekf->dim <= OBS_EKF_MAX_DIM) ? ekf->dim : OBS_EKF_MAX_DIM;
+    temsys_real_t x_next[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
 
     for (size_t i = 0u; i < n; ++i) {
         const temsys_real_t xi = ekf->x[i] + (k_nu * sv[i]);
@@ -457,8 +457,8 @@ static temsys_status_t obs_ekf_potter_update(struct obs_ekf_t *ekf,
                                              const temsys_real_t *h_row,
                                              temsys_real_t meas_std_r)
 {
-    const size_t n = ekf->dim;
-    temsys_real_t v[OBS_EKF_MAX_DIM];
+    const size_t n = (ekf->dim <= OBS_EKF_MAX_DIM) ? ekf->dim : OBS_EKF_MAX_DIM;
+    temsys_real_t v[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
     temsys_real_t scale = meas_std_r;
 
     /* v = S^T * H^T, scaled by max(|v|, r) to prevent squaring overflow. */
@@ -498,7 +498,7 @@ static temsys_status_t obs_ekf_potter_update(struct obs_ekf_t *ekf,
     }
 
     /* sv = S * v_scaled */
-    temsys_real_t sv[OBS_EKF_MAX_DIM];
+    temsys_real_t sv[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
     for (size_t i = 0u; i < n; ++i) {
         temsys_real_t sum = (temsys_real_t)0.0;
         for (size_t j = 0u; j < n; ++j) {
@@ -540,7 +540,7 @@ temsys_status_t obs_ekf_update_scalar(obs_ekf_handle_t ekf,
 #endif
 
     temsys_real_t h_pred = (temsys_real_t)0.0;
-    temsys_real_t h_row[OBS_EKF_MAX_DIM];
+    temsys_real_t h_row[OBS_EKF_MAX_DIM] = { (temsys_real_t)0.0 };
 
     const temsys_status_t cb_st = meas_fn(ekf->x, &h_pred, h_row, user_ctx);
     if (cb_st != TEMSYS_OK) {
