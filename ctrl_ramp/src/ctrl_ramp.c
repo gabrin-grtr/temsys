@@ -4,7 +4,6 @@
  */
 
 #include "ctrl_ramp.h"
-#include "ctrl_ramp_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -57,7 +56,7 @@ temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct ctrl_ramp_t *dev = (struct ctrl_ramp_t *)(void *)storage->bytes;
+    struct ctrl_ramp_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 
@@ -193,6 +192,77 @@ temsys_status_t ctrl_ramp_clear_fault_flags(ctrl_ramp_handle_t ramp)
     return TEMSYS_OK;
 }
 
+static void ctrl_ramp_step_linear(struct ctrl_ramp_t *ramp,
+                                  const temsys_real_t *targets,
+                                  temsys_real_t *outputs)
+{
+    const temsys_real_t max_up = ramp->max_rise_rate * ramp->dt;
+    const temsys_real_t max_dn = ramp->max_fall_rate * ramp->dt;
+    for (size_t i = 0u; i < ramp->dim; ++i) {
+        temsys_real_t tgt = ramp->clamped
+                                ? TEMSYS_CLAMP(targets[i], ramp->out_min, ramp->out_max)
+                                : targets[i];
+        temsys_real_t delta = tgt - ramp->pos[i];
+        if (delta > max_up) {
+            delta = max_up;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
+        } else if (delta < -max_dn) {
+            delta = -max_dn;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
+        }
+        ramp->pos[i] += delta;
+        outputs[i] = ramp->pos[i];
+    }
+}
+
+static void ctrl_ramp_step_trapezoidal(struct ctrl_ramp_t *ramp,
+                                       const temsys_real_t *targets,
+                                       temsys_real_t *outputs)
+{
+    const temsys_real_t dt = ramp->dt;
+    const temsys_real_t dv_max = ramp->max_accel * dt;
+    for (size_t i = 0u; i < ramp->dim; ++i) {
+        const temsys_real_t tgt = ramp->clamped
+                                      ? TEMSYS_CLAMP(targets[i], ramp->out_min, ramp->out_max)
+                                      : targets[i];
+        const temsys_real_t err = tgt - ramp->pos[i];
+        const temsys_real_t dist = TEMSYS_FABS(err);
+        temsys_real_t v_des = (temsys_real_t)0.0;
+        if (dist > (temsys_real_t)1e-9) {
+            /* Discrete-time braking velocity accounting for one Euler step: d = v^2/(2a) + v*dt/2. */
+            const temsys_real_t disc = (dv_max * dv_max) + ((temsys_real_t)8.0 * ramp->max_accel * dist);
+            const temsys_real_t v_brake = (temsys_real_t)0.5 * (TEMSYS_SQRT(disc) - dv_max);
+            const temsys_real_t v_step = dist / dt;
+            const temsys_real_t v_cap = (err > (temsys_real_t)0.0) ? ramp->max_rise_rate : ramp->max_fall_rate;
+            const temsys_real_t v_mag = TEMSYS_FMIN(v_cap, TEMSYS_FMIN(v_brake, v_step));
+            v_des = (err > (temsys_real_t)0.0) ? v_mag : -v_mag;
+        }
+
+        temsys_real_t dv = v_des - ramp->vel[i];
+        if (dv > dv_max) {
+            dv = dv_max;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
+        } else if (dv < -dv_max) {
+            dv = -dv_max;
+            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
+        }
+
+        ramp->vel[i] += dv;
+        const temsys_real_t next_pos = ramp->pos[i] + (ramp->vel[i] * dt);
+        if ((err > (temsys_real_t)0.0 && next_pos > tgt && ramp->vel[i] <= dv_max) ||
+            (err < (temsys_real_t)0.0 && next_pos < tgt && ramp->vel[i] >= -dv_max)) {
+            ramp->pos[i] = tgt;
+            ramp->vel[i] = (temsys_real_t)0.0;
+        } else {
+            ramp->pos[i] = next_pos;
+        }
+        if (ramp->clamped) {
+            ramp->pos[i] = TEMSYS_CLAMP(ramp->pos[i], ramp->out_min, ramp->out_max);
+        }
+        outputs[i] = ramp->pos[i];
+    }
+}
+
 temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
                                   const temsys_real_t *targets,
                                   temsys_real_t *outputs)
@@ -214,61 +284,10 @@ temsys_status_t ctrl_ramp_process(ctrl_ramp_handle_t ramp,
     }
 #endif
 
-    const temsys_real_t dt = ramp->dt;
     if (!ramp->use_trapezoidal) {
-        const temsys_real_t max_up = ramp->max_rise_rate * dt;
-        const temsys_real_t max_dn = ramp->max_fall_rate * dt;
-        for (size_t i = 0u; i < ramp->dim; ++i) {
-            temsys_real_t tgt = targets[i];
-            if (ramp->clamped) {
-                tgt = TEMSYS_CLAMP(tgt, ramp->out_min, ramp->out_max);
-            }
-            temsys_real_t delta = tgt - ramp->pos[i];
-            if (delta > max_up) {
-                delta = max_up;
-                ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-            } else if (delta < -max_dn) {
-                delta = -max_dn;
-                ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-            }
-            ramp->pos[i] += delta;
-            outputs[i] = ramp->pos[i];
-        }
-        return TEMSYS_OK;
-    }
-
-    const temsys_real_t dv_max = ramp->max_accel * dt;
-    for (size_t i = 0u; i < ramp->dim; ++i) {
-        temsys_real_t tgt = targets[i];
-        if (ramp->clamped) {
-            tgt = TEMSYS_CLAMP(tgt, ramp->out_min, ramp->out_max);
-        }
-        const temsys_real_t err = tgt - ramp->pos[i];
-        const temsys_real_t dist = TEMSYS_FABS(err);
-        temsys_real_t v_des = (temsys_real_t)0.0;
-        if (dist > (temsys_real_t)1e-9) {
-            const temsys_real_t v_brake = TEMSYS_SQRT((temsys_real_t)2.0 * ramp->max_accel * dist);
-            const temsys_real_t v_step = dist / dt;
-            const temsys_real_t v_cap = (err > (temsys_real_t)0.0) ? ramp->max_rise_rate : ramp->max_fall_rate;
-            const temsys_real_t v_mag = TEMSYS_FMIN(v_cap, TEMSYS_FMIN(v_brake, v_step));
-            v_des = (err > (temsys_real_t)0.0) ? v_mag : -v_mag;
-        }
-
-        temsys_real_t dv = v_des - ramp->vel[i];
-        if (dv > dv_max) {
-            dv = dv_max;
-            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-        } else if (dv < -dv_max) {
-            dv = -dv_max;
-            ramp->fault_flags |= TEMSYS_FAULT_RATE_LIMITED;
-        }
-
-        ramp->vel[i] += dv;
-        ramp->pos[i] += ramp->vel[i] * dt;
-        if (ramp->clamped) {
-            ramp->pos[i] = TEMSYS_CLAMP(ramp->pos[i], ramp->out_min, ramp->out_max);
-        }
-        outputs[i] = ramp->pos[i];
+        ctrl_ramp_step_linear(ramp, targets, outputs);
+    } else {
+        ctrl_ramp_step_trapezoidal(ramp, targets, outputs);
     }
     return TEMSYS_OK;
 }

@@ -6,7 +6,7 @@
 #pragma once
 
 #define TEMSYS_VERSION_MAJOR 0
-#define TEMSYS_VERSION_MINOR 6
+#define TEMSYS_VERSION_MINOR 7
 #define TEMSYS_VERSION_PATCH 0
 
 /* Optional heap-allocated create and destroy APIs. */
@@ -42,3 +42,5 @@
         #define TEMSYS_PLATFORM_GENERIC_C99 1
     #endif
 #endif
+
+typedef int temsys_config_guard_t;

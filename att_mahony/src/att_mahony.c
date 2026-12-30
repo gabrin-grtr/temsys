@@ -4,7 +4,6 @@
  */
 
 #include "att_mahony.h"
-#include "att_mahony_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -42,7 +41,7 @@ temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct att_mahony_t *dev = (struct att_mahony_t *)(void *)storage->bytes;
+    struct att_mahony_t *dev = storage;
     dev->owns_struct = false;
 
     const temsys_status_t status = att_mahony_setup(dev, config);

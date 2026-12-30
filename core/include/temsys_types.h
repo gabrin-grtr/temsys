@@ -36,6 +36,7 @@ typedef double temsys_real_t;
 #define TEMSYS_EXP(x)       exp(x)
 #define TEMSYS_LOG(x)       log(x)
 #define TEMSYS_ROUND(x)     round(x)
+#define TEMSYS_FMOD(x, y)   fmod((x), (y))
 #define TEMSYS_PI           3.14159265358979323846
 #define TEMSYS_TWO_PI       6.28318530717958647692
 #else
@@ -53,12 +54,25 @@ typedef float temsys_real_t;
 #define TEMSYS_EXP(x)       expf(x)
 #define TEMSYS_LOG(x)       logf(x)
 #define TEMSYS_ROUND(x)     roundf(x)
+#define TEMSYS_FMOD(x, y)   fmodf((x), (y))
 #define TEMSYS_PI           3.14159265358979323846f
 #define TEMSYS_TWO_PI       6.28318530717958647692f
 #endif
 
 #define TEMSYS_ISFINITE(x) isfinite(x)
-#define TEMSYS_CLAMP(x, lo, hi) (((x) < (lo)) ? (lo) : (((x) > (hi)) ? (hi) : (x)))
+
+static inline temsys_real_t temsys_clamp(temsys_real_t x, temsys_real_t lo, temsys_real_t hi)
+{
+    if (x < lo) {
+        return lo;
+    }
+    if (x > hi) {
+        return hi;
+    }
+    return x;
+}
+
+#define TEMSYS_CLAMP(x, lo, hi) temsys_clamp((x), (lo), (hi))
 
 #if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
 #define TEMSYS_STATIC_ASSERT(cond, name) _Static_assert((cond), #name)

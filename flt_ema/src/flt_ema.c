@@ -4,7 +4,6 @@
  */
 
 #include "flt_ema.h"
-#include "flt_ema_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -88,7 +87,7 @@ temsys_status_t flt_ema_init(flt_ema_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_ema_t *filter = (struct flt_ema_t *)(void *)storage->bytes;
+    struct flt_ema_t *filter = storage;
     filter->internal_buffer = NULL;
     filter->owns_struct = false;
 

@@ -4,7 +4,6 @@
  */
 
 #include "flt_abg.h"
-#include "flt_abg_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -64,7 +63,8 @@ static temsys_status_t calculate_statistical_coefficients(temsys_real_t lambda,
 
     *out_alpha = alpha;
     *out_beta = beta;
-    *out_gamma = (beta * beta) / alpha;
+    /* Acceleration update uses 2*gamma/dt^2, so Kalata optimal gain is beta^2 / (2*alpha). */
+    *out_gamma = (beta * beta) / ((temsys_real_t)2.0 * alpha);
 
     return TEMSYS_OK;
 }
@@ -96,7 +96,8 @@ static temsys_status_t flt_abg_setup_instance(struct flt_abg_t *filter,
             if (!TEMSYS_ISFINITE(a) || !TEMSYS_ISFINITE(b) || !TEMSYS_ISFINITE(g) ||
                 a <= (temsys_real_t)0.0 || a >= (temsys_real_t)1.0 ||
                 b <= (temsys_real_t)0.0 || g <= (temsys_real_t)0.0 ||
-                ((temsys_real_t)2.0 * a + b + (temsys_real_t)0.5 * g) >= (temsys_real_t)4.0) {
+                ((temsys_real_t)2.0 * a + b + g) >= (temsys_real_t)4.0 ||
+                g >= ((a * b) / ((temsys_real_t)2.0 - a))) {
                 return TEMSYS_ERR_INVALID_ARG;
             }
 
@@ -157,7 +158,7 @@ temsys_status_t flt_abg_init(flt_abg_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_abg_t *filter = (struct flt_abg_t *)(void *)storage->bytes;
+    struct flt_abg_t *filter = storage;
     filter->internal_buffer = NULL;
     filter->owns_struct = false;
 

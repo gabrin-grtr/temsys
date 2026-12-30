@@ -57,6 +57,133 @@ jobs:
           -DBUILD_TESTING=OFF
       - name: Build
         run: cmake --build build-min -j
+      - name: Verify Zero Heap Symbols (Static Non-LTO Build)
+        run: |
+          cmake -S . -B build-noheap \
+            -DTEMSYS_BUILD_SIM=OFF \
+            -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF \
+            -DTEMSYS_ENABLE_SANITIZERS=OFF \
+            -DTEMSYS_ENABLE_LTO=OFF \
+            -DBUILD_TESTING=OFF
+          cmake --build build-noheap -j
+          if nm -u build-noheap/*/lib*.a | grep -E ' U (malloc|calloc|realloc|free)$'; then
+            echo "ERROR: Heap allocation symbol detected in static library build."
+            exit 1
+          fi
+          echo "Verified zero heap allocation symbols across all static module archives."
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: Run Cppcheck
+        run: >
+          cppcheck
+          --error-exitcode=1
+          --enable=warning,performance,portability
+          --std=c99
+          --inline-suppr
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=0
+          -DTEMSYS_USE_DOUBLE=0
+          -DTEMSYS_ENABLE_SAFETY_CHECKS=1
+          -DTEMSYS_ENABLE_DIAGNOSTICS=1
+          -I core/include
+          -I sig_utils/include -I sig_spectral/include
+          -I flt_lpf/include -I flt_ema/include -I flt_abg/include -I flt_median/include
+          -I flt_biquad/include -I flt_notch/include -I flt_complementary/include -I flt_diff/include
+          -I obs_kalman/include -I obs_ekf/include
+          -I att_madgwick/include -I att_mahony/include
+          -I ctrl_pid/include -I ctrl_imc/include -I ctrl_dtc/include -I ctrl_onoff/include
+          -I ctrl_ramp/include -I ctrl_leadlag/include -I ctrl_autotune/include
+          -I sim/include
+          sig_utils/src sig_spectral/src
+          flt_lpf/src flt_ema/src flt_abg/src flt_median/src
+          flt_biquad/src flt_notch/src flt_complementary/src flt_diff/src
+          obs_kalman/src obs_ekf/src
+          att_madgwick/src att_mahony/src
+          ctrl_pid/src ctrl_imc/src ctrl_dtc/src ctrl_onoff/src
+          ctrl_ramp/src ctrl_leadlag/src ctrl_autotune/src
+          sim/src
+
+  host-cross-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (Static + Float + Simulation + Strict Warnings + Debug)
+        run: >
+          cmake -S . -B build-ci
+          -DCMAKE_BUILD_TYPE=Debug
+          -DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF
+          -DTEMSYS_USE_DOUBLE=OFF
+          -DTEMSYS_BUILD_SIM=ON
+          -DTEMSYS_STRICT_WARNINGS=ON
+          -DTEMSYS_ENABLE_SANITIZERS=OFF
+      - name: Build
+        run: cmake --build build-ci --config Debug -j
+      - name: Test
+        run: ctest --test-dir build-ci -C Debug --output-on-failure
+
+  consumer-and-pure-c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consumer add_subdirectory smoke test
+        run: |
+          mkdir -p build/consumer-smoke
+          printf 'cmake_minimum_required(VERSION 3.16)\nproject(consumer C)\nset(TEMSYS_BUILD_SIM OFF CACHE BOOL "" FORCE)\nset(BUILD_TESTING OFF CACHE BOOL "" FORCE)\nadd_subdirectory("%s" temsys_build)\nadd_executable(use_all main_all.c)\ntarget_link_libraries(use_all PRIVATE temsys::all)\nadd_executable(use_pid main_pid.c)\ntarget_link_libraries(use_pid PRIVATE temsys::ctrl_pid)\n' "$PWD" > build/consumer-smoke/CMakeLists.txt
+          printf '#include "ctrl_pid.h"\n#include "flt_lpf.h"\n#include "obs_kalman.h"\n#include "obs_ekf.h"\nint main(void){ctrl_pid_storage_t p;flt_lpf_storage_t l;obs_kalman_storage_t k;obs_ekf_storage_t e;(void)p;(void)l;(void)k;(void)e;return 0;}\n' > build/consumer-smoke/main_all.c
+          printf '#include "ctrl_pid.h"\nint main(void){ctrl_pid_storage_t p;(void)p;return 0;}\n' > build/consumer-smoke/main_pid.c
+          cmake -S build/consumer-smoke -B build/consumer-smoke/build
+          cmake --build build/consumer-smoke/build -j
+          ./build/consumer-smoke/build/use_all
+          ./build/consumer-smoke/build/use_pid
+      - name: Standalone module builds
+        run: |
+          for d in sig_* flt_* obs_* att_* ctrl_*; do
+            cmake -S "$d" -B "build/standalone/$d" -DBUILD_TESTING=OFF
+            cmake --build "build/standalone/$d" -j
+          done
+      - name: Pure C99 and C11 syntax checks (no CMake)
+        run: |
+          INCS="-Icore/include"
+          for d in sig_* flt_* obs_* att_* ctrl_*; do INCS="$INCS -I$d/include"; done
+          for f in sig_*/src/*.c flt_*/src/*.c obs_*/src/*.c att_*/src/*.c ctrl_*/src/*.c; do
+            cc -std=c99 -fsyntax-only -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes $INCS "$f"
+            cc -std=c11 -fsyntax-only -DTEMSYS_USE_DOUBLE=1 -DTEMSYS_ENABLE_DYNAMIC_ALLOC=1 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wstrict-prototypes $INCS "$f"
+          done
+      - name: Manifest and version consistency check
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          cm = (root / "CMakeLists.txt").read_text()
+          idf_part, non_idf_part = cm.split("else()", 1)
+          proj_ver = re.search(r"project\(temsys\s+VERSION\s+([0-9.]+)", non_idf_part).group(1)
+          mods = sorted(p.name for p in root.iterdir() if p.is_dir() and re.match(r"^(sig|flt|obs|att|ctrl)_", p.name))
+          errors = []
+          for m in mods:
+              for cf in sorted((root / m / "src").glob("*.c")):
+                  if f'"{cf.as_posix()}"' not in idf_part:
+                      errors.append(f"Missing in root IDF SRCS: {cf.as_posix()}")
+              if f'"{m}/include"' not in idf_part:
+                  errors.append(f"Missing in root IDF INCLUDE_DIRS: {m}/include")
+              if f"add_subdirectory({m})" not in non_idf_part:
+                  errors.append(f"Missing add_subdirectory({m}) in root CMakeLists.txt")
+              idf_yml = (root / m / "idf_component.yml").read_text()
+              ver = re.search(r'version:\s*"([^"]+)"', idf_yml)
+              if not ver or ver.group(1) != proj_ver:
+                  errors.append(f"Version mismatch in {m}/idf_component.yml: {ver.group(1) if ver else 'missing'} != {proj_ver}")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: {len(mods)} modules consistent with version {proj_ver}")
+          PY
 
   docs-doxygen:
     runs-on: ubuntu-latest
@@ -65,4 +192,4 @@ jobs:
       - name: Install Doxygen
         run: sudo apt-get update && sudo apt-get install -y doxygen
       - name: Generate API Documentation
-        run: doxygen Doxyfile
+        run: mkdir -p build && doxygen Doxyfile

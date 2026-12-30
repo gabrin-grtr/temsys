@@ -23,8 +23,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
 #define CTRL_PID_BUFFER_SIZE(dim) ((dim) * 9u)
-#define CTRL_PID_STORAGE_BYTES    192u
-
 /* Default initializer. Saturation and rate limiting start disabled. */
 #define CTRL_PID_CONFIG_DEFAULT(dim_val, dt_s, kp_val, ki_val, kd_val, buf_ptr) \
     {                                                                           \
@@ -44,29 +42,25 @@ typedef enum {
 
 /* Opaque caller-allocated instance storage. */
 typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_PID_STORAGE_BYTES];
-} ctrl_pid_storage_t;
-
-typedef struct {
     size_t dim;                         /**< Channel count, greater than 0 */
-    temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
 
     /* Optional per-channel arrays. When NULL, the scalar value applies to all channels. */
     const temsys_real_t *kp_array;      /**< Proportional gains [ctrl/meas], size dim, may be NULL */
     const temsys_real_t *ki_array;      /**< Integral gains [ctrl/(meas·s)], size dim, may be NULL */
     const temsys_real_t *kd_array;      /**< Derivative gains [ctrl·s/meas], size dim, may be NULL */
+    const temsys_real_t *out_min_array; /**< Lower output limits [ctrl], size dim, may be NULL */
+    const temsys_real_t *out_max_array; /**< Upper output limits [ctrl], size dim, may be NULL */
+
+    /* Caller buffer of CTRL_PID_BUFFER_SIZE(dim) temsys_real_t elements.
+     * Required for ctrl_pid_init. Optional in ctrl_pid_create. */
+    temsys_real_t *memory_buffer;
+
+    temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
     temsys_real_t kp;                   /**< Scalar proportional gain [ctrl/meas] */
     temsys_real_t ki;                   /**< Scalar integral gain [ctrl/(meas·s)] */
     temsys_real_t kd;                   /**< Scalar derivative gain [ctrl·s/meas] */
 
     /* Optional output bounds. When both scalar bounds are 0 and arrays are NULL, output is unbounded. */
-    const temsys_real_t *out_min_array; /**< Lower output limits [ctrl], size dim, may be NULL */
-    const temsys_real_t *out_max_array; /**< Upper output limits [ctrl], size dim, may be NULL */
     temsys_real_t out_min;              /**< Scalar lower output limit [ctrl] */
     temsys_real_t out_max;              /**< Scalar upper output limit [ctrl] */
 
@@ -80,16 +74,50 @@ typedef struct {
     /* Measurement range and stale-sample detection. Zero disables each check. */
     temsys_real_t meas_min;             /**< Lower valid measurement bound [meas] */
     temsys_real_t meas_max;             /**< Upper valid measurement bound [meas] */
-    uint32_t stale_sample_limit;        /**< Consecutive identical samples required to flag a fault */
     temsys_real_t stale_sample_epsilon; /**< Equality tolerance for stale-sample comparison, non-negative */
+    uint32_t stale_sample_limit;        /**< Consecutive identical samples required to flag a fault */
     bool auto_safe_on_fault;            /**< Enter safe state on stale-sample or range faults */
-
-    /* Caller buffer of CTRL_PID_BUFFER_SIZE(dim) temsys_real_t elements.
-     * Required for ctrl_pid_init. Optional in ctrl_pid_create. */
-    temsys_real_t *memory_buffer;
 } ctrl_pid_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_pid_t {
+    size_t dim;
+    temsys_real_t *internal_buffer;
+    temsys_real_t *integral_accum;
+    temsys_real_t *prev_measurement;
+    temsys_real_t *prev_output;
+    temsys_real_t *kp;
+    temsys_real_t *ki;
+    temsys_real_t *kd;
+    temsys_real_t *out_min;
+    temsys_real_t *out_max;
+    temsys_real_t *stale_count;
+    temsys_real_t sample_period_s;
+    temsys_real_t inv_sample_period;
+    temsys_real_t max_rate_per_s;
+    temsys_real_t safe_output;
+    temsys_real_t integral_min;
+    temsys_real_t integral_max;
+    temsys_real_t meas_min;
+    temsys_real_t meas_max;
+    temsys_real_t stale_sample_epsilon;
+    uint32_t stale_sample_limit;
+    temsys_fault_flags_t fault_flags;
+    ctrl_pid_mode_t mode;
+    bool integral_clamped;
+    bool meas_limits_enabled;
+    bool auto_safe_on_fault;
+    bool is_initialized;
+    bool is_safe_state;
+    bool has_prev_output;
+    bool has_prev_measurement;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_pid_t ctrl_pid_storage_t;
 typedef struct ctrl_pid_t *ctrl_pid_handle_t;
+#define CTRL_PID_STORAGE_BYTES sizeof(ctrl_pid_storage_t)
 
 /**
  * @brief Initialize a PID instance.

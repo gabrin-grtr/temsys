@@ -13,17 +13,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define CTRL_RAMP_BUFFER_SIZE(dim) ((dim) * 2u)
-#define CTRL_RAMP_STORAGE_BYTES    160u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_RAMP_STORAGE_BYTES];
-} ctrl_ramp_storage_t;
-
 typedef struct {
     size_t dim;                         /**< Channel count, greater than 0 */
     temsys_real_t sample_period_s;      /**< Sampling period [s], greater than 0 */
@@ -35,7 +24,29 @@ typedef struct {
     temsys_real_t *memory_buffer;       /**< Caller buffer of CTRL_RAMP_BUFFER_SIZE(dim) elements */
 } ctrl_ramp_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_ramp_t {
+    size_t dim;
+    temsys_real_t *pos;
+    temsys_real_t *vel;
+    temsys_real_t *internal_buffer;
+    temsys_real_t dt;
+    temsys_real_t max_rise_rate;
+    temsys_real_t max_fall_rate;
+    temsys_real_t max_accel;
+    temsys_real_t out_min;
+    temsys_real_t out_max;
+    temsys_fault_flags_t fault_flags;
+    bool clamped;
+    bool use_trapezoidal;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_ramp_t ctrl_ramp_storage_t;
 typedef struct ctrl_ramp_t *ctrl_ramp_handle_t;
+#define CTRL_RAMP_STORAGE_BYTES sizeof(ctrl_ramp_storage_t)
 
 temsys_status_t ctrl_ramp_init(ctrl_ramp_storage_t *storage,
                                const ctrl_ramp_config_t *config,

@@ -4,7 +4,6 @@
  */
 
 #include "flt_notch.h"
-#include "flt_notch_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -59,7 +58,7 @@ temsys_status_t flt_notch_init(flt_notch_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_notch_t *dev = (struct flt_notch_t *)(void *)storage->bytes;
+    struct flt_notch_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

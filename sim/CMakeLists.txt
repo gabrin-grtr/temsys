@@ -15,9 +15,13 @@ target_include_directories(temsys_sim PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/includ
 set_target_properties(temsys_sim PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 target_link_libraries(temsys_sim PUBLIC temsys::core)
 
-if(TARGET ctrl_pid AND TARGET ctrl_imc AND TARGET flt_lpf AND TARGET flt_ema AND TARGET flt_abg AND TARGET att_madgwick)
+if(TEMSYS_ENABLE_DYNAMIC_ALLOC AND TARGET ctrl_pid AND TARGET ctrl_imc AND TARGET flt_lpf AND TARGET flt_ema AND TARGET flt_abg AND TARGET att_madgwick)
     add_library(temsys_studio SHARED src/sim_bridge.c)
-    set_target_properties(temsys_studio PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    set_target_properties(temsys_studio PROPERTIES
+        C_STANDARD 99
+        C_STANDARD_REQUIRED ON
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
+    )
     target_link_libraries(temsys_studio PRIVATE
         temsys::sim
         temsys::ctrl_pid

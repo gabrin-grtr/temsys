@@ -19,7 +19,8 @@ Choose the smallest module that satisfies your signal, estimation, or control re
 | Requirement | Module |
 | :--- | :--- |
 | Track position, velocity, and acceleration with constant gains | `flt_abg` |
-| Fuse asynchronous sensors with variable sample periods or outlier gating | `obs_kalman` |
+| Fuse asynchronous or delayed linear sensors with outlier gating | `obs_kalman` |
+| Estimate nonlinear states up to 6 dimensions with square-root covariance | `obs_ekf` |
 | Estimate 3D orientation using gradient descent | `att_madgwick` |
 | Estimate 3D orientation using PI gyroscope bias correction | `att_mahony` |
 

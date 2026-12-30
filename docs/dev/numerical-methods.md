@@ -8,7 +8,8 @@
 | `flt_biquad` | Direct Form II Transposed | Selects a first-order update when `b2 == 0` and `a2 == 0` for all sections |
 | `flt_notch` | Standard biquad notch | Parameterized by angular frequency and quality factor `Q` |
 | `flt_diff` | Backward Euler | Reduces to raw finite difference when `filter_tau_s == 0` |
-| `obs_kalman` | Joseph-form covariance update | Symmetrizes covariance after each predict and update step |
+| `obs_kalman` | Joseph-form covariance update | Symmetrizes covariance after each step; optional rewind-and-repropagate history for delayed measurements |
+| `obs_ekf` | Square-root EKF (scaled Givens QR and Potter update) | Propagates Cholesky factor `S` where `P = S * S^T` for numerical stability under single precision |
 | `att_madgwick` | Gradient descent quaternion update | Skips accelerometer gradient when norm squared is near zero |
 | `att_mahony` | PI error feedback on gyroscope | Normalizes quaternion via `att_math_quat_normalize()` |
 | `ctrl_pid` | Parallel discrete PID | Derivative acts on measurement to avoid setpoint derivative kick |

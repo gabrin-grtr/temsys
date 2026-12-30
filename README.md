@@ -9,7 +9,7 @@ C library collection for signal conditioning, filtering, state observation, atti
 | `core` | Shared Infrastructure | `temsys_config.h`, `temsys_types.h`, `temsys_port.h`, `att_math.h` |
 | `sig` | Signal Utilities and Spectral Analysis | `sig_utils`, `sig_spectral` |
 | `flt` | Filtering | `flt_lpf`, `flt_ema`, `flt_abg`, `flt_median`, `flt_biquad`, `flt_notch`, `flt_complementary`, `flt_diff` |
-| `obs` | State Observation | `obs_kalman` |
+| `obs` | State Observation | `obs_kalman`, `obs_ekf` |
 | `att` | Attitude Estimation | `att_madgwick`, `att_mahony` |
 | `ctrl` | Control and Compensation | `ctrl_pid`, `ctrl_imc`, `ctrl_dtc`, `ctrl_onoff`, `ctrl_ramp`, `ctrl_leadlag`, `ctrl_autotune` |
 | `sim` | Host Simulation | `sim_schedule`, `sim_signal`, `sim_plant`, `sim_sensor`, `sim_metrics`, `sim_interface`, `sim_rls`, `sim_bridge` |

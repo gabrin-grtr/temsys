@@ -32,4 +32,6 @@ else()
     target_compile_definitions(temsys_core INTERFACE TEMSYS_ENABLE_DIAGNOSTICS=1)
 endif()
 
-target_link_libraries(temsys_core INTERFACE m)
+if(NOT MSVC)
+    target_link_libraries(temsys_core INTERFACE m)
+endif()

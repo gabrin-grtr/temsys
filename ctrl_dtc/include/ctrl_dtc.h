@@ -18,17 +18,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in delay_buffer. */
 #define CTRL_DTC_BUFFER_SIZE(delay_steps) ((delay_steps) + 1u)
-#define CTRL_DTC_STORAGE_BYTES            192u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_DTC_STORAGE_BYTES];
-} ctrl_dtc_storage_t;
-
 typedef enum {
     CTRL_DTC_MODEL_FIRST_ORDER = 0,  /**< First-order model Gp(s) = kp / (tau_p * s + 1) */
     CTRL_DTC_MODEL_SECOND_ORDER = 1  /**< Second-order model Gp(s) = kp * wn^2 / (s^2 + 2*zeta*wn*s + wn^2) */
@@ -46,7 +35,33 @@ typedef struct {
     temsys_real_t *delay_buffer;            /**< Caller buffer of CTRL_DTC_BUFFER_SIZE(delay_steps) elements */
 } ctrl_dtc_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_dtc_t {
+    size_t delay_steps;
+    size_t buf_len;
+    size_t head;
+    temsys_real_t *delay_buf;
+    temsys_real_t *internal_buffer;
+    temsys_real_t dt;
+    temsys_real_t kp;
+    temsys_real_t fo_a;
+    temsys_real_t fo_b;
+    temsys_real_t wn_sq;
+    temsys_real_t two_zeta_wn;
+    temsys_real_t mismatch_alpha;
+    temsys_real_t ym;
+    temsys_real_t dym;
+    temsys_real_t mismatch_filt;
+    ctrl_dtc_model_t model;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_dtc_t ctrl_dtc_storage_t;
 typedef struct ctrl_dtc_t *ctrl_dtc_handle_t;
+#define CTRL_DTC_STORAGE_BYTES sizeof(ctrl_dtc_storage_t)
 
 temsys_status_t ctrl_dtc_init(ctrl_dtc_storage_t *storage,
                               const ctrl_dtc_config_t *config,

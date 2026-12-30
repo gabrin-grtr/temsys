@@ -18,17 +18,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in memory_buffer. */
 #define FLT_COMPLEMENTARY_BUFFER_SIZE(dim) (dim)
-#define FLT_COMPLEMENTARY_STORAGE_BYTES    128u
-
-typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[FLT_COMPLEMENTARY_STORAGE_BYTES];
-} flt_complementary_storage_t;
-
 typedef enum {
     FLT_COMPLEMENTARY_MODE_DIRECT = 0,    /**< Combine direct slow and fast values */
     FLT_COMPLEMENTARY_MODE_INTEGRATE = 1  /**< Integrate fast rate before combining with slow value */
@@ -43,7 +32,25 @@ typedef struct {
     temsys_real_t *memory_buffer;       /**< Caller buffer of FLT_COMPLEMENTARY_BUFFER_SIZE(dim) elements */
 } flt_complementary_config_t;
 
+/** @cond INTERNAL */
+struct flt_complementary_t {
+    size_t dim;
+    temsys_real_t *state;
+    temsys_real_t *internal_buffer;
+    temsys_real_t sample_period_s;
+    temsys_real_t alpha;
+    temsys_real_t one_minus_alpha;
+    flt_complementary_mode_t mode;
+    temsys_fault_flags_t fault_flags;
+    bool has_state;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct flt_complementary_t flt_complementary_storage_t;
 typedef struct flt_complementary_t *flt_complementary_handle_t;
+#define FLT_COMPLEMENTARY_STORAGE_BYTES sizeof(flt_complementary_storage_t)
 
 temsys_status_t flt_complementary_init(flt_complementary_storage_t *storage,
                                        const flt_complementary_config_t *config,

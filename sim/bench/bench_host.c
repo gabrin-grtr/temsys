@@ -5,12 +5,15 @@
 
 #define _POSIX_C_SOURCE 200809L
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "att_madgwick.h"
 #include "att_mahony.h"
+#include "ctrl_autotune.h"
 #include "ctrl_dtc.h"
 #include "ctrl_imc.h"
 #include "ctrl_leadlag.h"
@@ -25,11 +28,23 @@
 #include "flt_lpf.h"
 #include "flt_median.h"
 #include "flt_notch.h"
+#include "obs_ekf.h"
 #include "obs_kalman.h"
 #include "sig_spectral.h"
 
-#define BENCH_OUTER 1000u
-#define BENCH_INNER 100u
+#define BENCH_OUTER    1000u
+#define BENCH_INNER    100u
+#define BENCH_MAX_ROWS 32u
+#define BENCH_COL_GAP  4u
+
+typedef struct {
+    const char *name;
+    size_t storage_bytes;
+    size_t buf_elems;
+    double p50_ns;
+    double p95_ns;
+    double p99_ns;
+} bench_row_t;
 
 static double now_ns(void)
 {
@@ -45,26 +60,162 @@ static int cmp_double(const void *a, const void *b)
     return (da > db) - (da < db);
 }
 
-static void report_bench(const char *name, size_t storage_bytes, size_t buf_elems, double *samples)
+static void record_bench(bench_row_t *rows,
+                         size_t *row_count,
+                         const char *name,
+                         size_t storage_bytes,
+                         size_t buf_elems,
+                         double *samples)
 {
+    if (*row_count >= BENCH_MAX_ROWS) {
+        return;
+    }
     qsort(samples, BENCH_OUTER, sizeof(double), cmp_double);
-    const double p50 = samples[BENCH_OUTER / 2u];
-    const double p95 = samples[(BENCH_OUTER * 95u) / 100u];
-    const double p99 = samples[(BENCH_OUTER * 99u) / 100u];
-    printf("%-18s storage=%3zu B  buf=%3zu elems  p50=%6.1f ns  p95=%6.1f ns  p99=%6.1f ns\n",
-           name, storage_bytes, buf_elems, p50, p95, p99);
+    bench_row_t *r = &rows[*row_count];
+    r->name = name;
+    r->storage_bytes = storage_bytes;
+    r->buf_elems = buf_elems;
+    r->p50_ns = samples[BENCH_OUTER / 2u];
+    r->p95_ns = samples[(BENCH_OUTER * 95u) / 100u];
+    r->p99_ns = samples[(BENCH_OUTER * 99u) / 100u];
+    (*row_count)++;
 }
 
-int main(void)
+static size_t max_size(size_t a, size_t b)
 {
+    return (a > b) ? a : b;
+}
+
+static void print_rule(size_t width)
+{
+    for (size_t i = 0u; i < width; ++i) {
+        fputs("\xe2\x94\x80", stdout);
+    }
+    putchar('\n');
+}
+
+static void print_table(const bench_row_t *rows, size_t row_count)
+{
+    static const char *headers[6] = {
+        "Module", "Storage (B)", "Buffer (elems)", "p50 (ns)", "p95 (ns)", "p99 (ns)"
+    };
+    /* Minimum widths provide breathing room if numbers grow by several orders of magnitude. */
+    size_t w[6] = { 20u, 13u, 16u, 11u, 11u, 11u };
+    char cells[BENCH_MAX_ROWS][5][32];
+
+    for (size_t c = 0u; c < 6u; ++c) {
+        w[c] = max_size(w[c], strlen(headers[c]));
+    }
+
+    for (size_t i = 0u; i < row_count; ++i) {
+        w[0] = max_size(w[0], strlen(rows[i].name) + 2u);
+        (void)snprintf(cells[i][0], sizeof(cells[i][0]), "%zu", rows[i].storage_bytes);
+        (void)snprintf(cells[i][1], sizeof(cells[i][1]), "%zu", rows[i].buf_elems);
+        (void)snprintf(cells[i][2], sizeof(cells[i][2]), "%.1f", rows[i].p50_ns);
+        (void)snprintf(cells[i][3], sizeof(cells[i][3]), "%.1f", rows[i].p95_ns);
+        (void)snprintf(cells[i][4], sizeof(cells[i][4]), "%.1f", rows[i].p99_ns);
+
+        for (size_t c = 0u; c < 5u; ++c) {
+            w[c + 1u] = max_size(w[c + 1u], strlen(cells[i][c]) + 2u);
+        }
+    }
+
+    const size_t total_width = w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + (5u * BENCH_COL_GAP);
+
+    printf("Temsys Benchmark\n");
+    printf("Samples: %u \xc3\x97 %u \xe2\x94\x82 Real: %zu B \xe2\x94\x82 Safety checks: %s \xe2\x94\x82 Diagnostics: %s\n\n",
+           BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t),
+           TEMSYS_ENABLE_SAFETY_CHECKS ? "on" : "off",
+           TEMSYS_ENABLE_DIAGNOSTICS ? "on" : "off");
+
+    printf("%-*s%*s%*s%*s%*s%*s\n",
+           (int)w[0], headers[0],
+           (int)(w[1] + BENCH_COL_GAP), headers[1],
+           (int)(w[2] + BENCH_COL_GAP), headers[2],
+           (int)(w[3] + BENCH_COL_GAP), headers[3],
+           (int)(w[4] + BENCH_COL_GAP), headers[4],
+           (int)(w[5] + BENCH_COL_GAP), headers[5]);
+    print_rule(total_width);
+
+    for (size_t i = 0u; i < row_count; ++i) {
+        printf("%-*s%*s%*s%*s%*s%*s\n",
+               (int)w[0], rows[i].name,
+               (int)(w[1] + BENCH_COL_GAP), cells[i][0],
+               (int)(w[2] + BENCH_COL_GAP), cells[i][1],
+               (int)(w[3] + BENCH_COL_GAP), cells[i][2],
+               (int)(w[4] + BENCH_COL_GAP), cells[i][3],
+               (int)(w[5] + BENCH_COL_GAP), cells[i][4]);
+    }
+}
+
+static void print_json(const bench_row_t *rows, size_t row_count)
+{
+    printf("{\n  \"outer\": %u,\n  \"inner\": %u,\n  \"real_bytes\": %zu,\n"
+           "  \"safety_checks\": %d,\n  \"diagnostics\": %d,\n  \"benchmarks\": [\n",
+           BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t),
+           TEMSYS_ENABLE_SAFETY_CHECKS, TEMSYS_ENABLE_DIAGNOSTICS);
+    for (size_t i = 0u; i < row_count; ++i) {
+        printf("    {\"name\": \"%s\", \"storage_bytes\": %zu, \"buf_elems\": %zu, "
+               "\"p50_ns\": %.1f, \"p95_ns\": %.1f, \"p99_ns\": %.1f}%s\n",
+               rows[i].name, rows[i].storage_bytes, rows[i].buf_elems,
+               rows[i].p50_ns, rows[i].p95_ns, rows[i].p99_ns,
+               ((i + 1u) < row_count) ? "," : "");
+    }
+    printf("  ]\n}\n");
+}
+
+static temsys_status_t bench_ekf_predict(const temsys_real_t *x,
+                                         const temsys_real_t *u,
+                                         temsys_real_t dt_s,
+                                         temsys_real_t *out_x_next,
+                                         temsys_real_t *out_f,
+                                         void *ctx)
+{
+    (void)u;
+    (void)ctx;
+    const temsys_real_t half_dt2 = (temsys_real_t)0.5 * dt_s * dt_s;
+    out_x_next[0] = x[0] + (x[1] * dt_s) + (x[2] * half_dt2);
+    out_x_next[1] = x[1] + (x[2] * dt_s);
+    out_x_next[2] = x[2];
+
+    out_f[0] = (temsys_real_t)1.0; out_f[1] = dt_s;                out_f[2] = half_dt2;
+    out_f[3] = (temsys_real_t)0.0; out_f[4] = (temsys_real_t)1.0;  out_f[5] = dt_s;
+    out_f[6] = (temsys_real_t)0.0; out_f[7] = (temsys_real_t)0.0;  out_f[8] = (temsys_real_t)1.0;
+    return TEMSYS_OK;
+}
+
+static temsys_status_t bench_ekf_meas(const temsys_real_t *x,
+                                      temsys_real_t *out_h,
+                                      temsys_real_t *out_h_row,
+                                      void *ctx)
+{
+    (void)ctx;
+    const temsys_real_t d = (temsys_real_t)5.0;
+    const temsys_real_t r = TEMSYS_SQRT((x[0] * x[0]) + (d * d));
+    *out_h = r;
+    out_h_row[0] = x[0] / r;
+    out_h_row[1] = (temsys_real_t)0.0;
+    out_h_row[2] = (temsys_real_t)0.0;
+    return TEMSYS_OK;
+}
+
+int main(int argc, char **argv)
+{
+    bool json_mode = false;
+    for (int a = 1; a < argc; ++a) {
+        if (strcmp(argv[a], "--json") == 0) {
+            json_mode = true;
+        }
+    }
+
     double *samples = (double *)calloc(BENCH_OUTER, sizeof(double));
     if (samples == NULL) {
         fprintf(stderr, "Allocation failed\n");
         return 1;
     }
 
-    printf("Temsys Host Benchmark (%u x %u ops, real=%zu B, safety=%d, diag=%d)\n",
-           BENCH_OUTER, BENCH_INNER, sizeof(temsys_real_t), TEMSYS_ENABLE_SAFETY_CHECKS, TEMSYS_ENABLE_DIAGNOSTICS);
+    bench_row_t rows[BENCH_MAX_ROWS];
+    size_t row_count = 0u;
 
     /* flt_lpf */
     {
@@ -81,7 +232,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_lpf", sizeof(st), FLT_LPF_BUFFER_SIZE(1), samples);
+        record_bench(rows, &row_count, "flt_lpf", sizeof(st), FLT_LPF_BUFFER_SIZE(1), samples);
         flt_lpf_deinit(h);
     }
 
@@ -100,7 +251,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_abg", sizeof(st), FLT_ABG_BUFFER_SIZE(1), samples);
+        record_bench(rows, &row_count, "flt_abg", sizeof(st), FLT_ABG_BUFFER_SIZE(1), samples);
         flt_abg_deinit(h);
     }
 
@@ -119,7 +270,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_median(w=5)", sizeof(st), FLT_MEDIAN_BUFFER_SIZE(1, 5), samples);
+        record_bench(rows, &row_count, "flt_median(w=5)", sizeof(st), FLT_MEDIAN_BUFFER_SIZE(1, 5), samples);
         flt_median_deinit(h);
     }
 
@@ -142,7 +293,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_biquad(s=2)", sizeof(st), FLT_BIQUAD_BUFFER_SIZE(1, 2), samples);
+        record_bench(rows, &row_count, "flt_biquad(s=2)", sizeof(st), FLT_BIQUAD_BUFFER_SIZE(1, 2), samples);
         flt_biquad_deinit(h);
     }
 
@@ -167,7 +318,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("flt_notch", sizeof(st), FLT_NOTCH_BUFFER_SIZE(1), samples);
+        record_bench(rows, &row_count, "flt_notch", sizeof(st), FLT_NOTCH_BUFFER_SIZE(1), samples);
         flt_notch_deinit(h);
     }
 
@@ -190,8 +341,32 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("obs_kalman(CA)", sizeof(st), 0u, samples);
+        record_bench(rows, &row_count, "obs_kalman(CA)", sizeof(st), 0u, samples);
         obs_kalman_deinit(h);
+    }
+
+    /* obs_ekf (3D nonlinear) */
+    {
+        obs_ekf_storage_t st;
+        obs_ekf_handle_t h = NULL;
+        obs_ekf_config_t cfg = {
+            .dim = 3u,
+            .predict_fn = bench_ekf_predict,
+            .process_noise_std_scalar = (temsys_real_t)0.1,
+            .initial_std_scalar = (temsys_real_t)1.0,
+            .gate_sigma = (temsys_real_t)5.0
+        };
+        obs_ekf_init(&st, &cfg, &h);
+        for (size_t i = 0u; i < BENCH_OUTER; ++i) {
+            const double t0 = now_ns();
+            for (size_t j = 0u; j < BENCH_INNER; ++j) {
+                (void)obs_ekf_predict(h, NULL, (temsys_real_t)0.01);
+                (void)obs_ekf_update_scalar(h, (temsys_real_t)5.2, (temsys_real_t)0.1, bench_ekf_meas, NULL);
+            }
+            samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
+        }
+        record_bench(rows, &row_count, "obs_ekf(3D)", sizeof(st), 0u, samples);
+        obs_ekf_deinit(h);
     }
 
     /* att_madgwick (6-DOF) */
@@ -208,7 +383,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("att_madgwick(6)", sizeof(st), 0u, samples);
+        record_bench(rows, &row_count, "att_madgwick(6)", sizeof(st), 0u, samples);
         att_madgwick_deinit(h);
     }
 
@@ -226,7 +401,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("att_mahony(6)", sizeof(st), 0u, samples);
+        record_bench(rows, &row_count, "att_mahony(6)", sizeof(st), 0u, samples);
         att_mahony_deinit(h);
     }
 
@@ -245,7 +420,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_pid", sizeof(st), CTRL_PID_BUFFER_SIZE(1), samples);
+        record_bench(rows, &row_count, "ctrl_pid", sizeof(st), CTRL_PID_BUFFER_SIZE(1), samples);
         ctrl_pid_deinit(h);
     }
 
@@ -266,7 +441,7 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_imc(SO)", sizeof(st), CTRL_IMC_BUFFER_SIZE(1), samples);
+        record_bench(rows, &row_count, "ctrl_imc(SO)", sizeof(st), CTRL_IMC_BUFFER_SIZE(1), samples);
         ctrl_imc_deinit(h);
     }
 
@@ -294,8 +469,45 @@ int main(void)
             }
             samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
         }
-        report_bench("ctrl_dtc(SO,d=8)", sizeof(st), CTRL_DTC_BUFFER_SIZE(8), samples);
+        record_bench(rows, &row_count, "ctrl_dtc(SO,d=8)", sizeof(st), CTRL_DTC_BUFFER_SIZE(8), samples);
         ctrl_dtc_deinit(h);
+    }
+
+    /* ctrl_autotune (relay step) */
+    {
+        ctrl_autotune_storage_t st;
+        ctrl_autotune_handle_t h = NULL;
+        ctrl_autotune_config_t cfg = {
+            .method = CTRL_AUTOTUNE_METHOD_RELAY,
+            .rule = CTRL_AUTOTUNE_RULE_IMC_LAMBDA,
+            .sample_period_s = (temsys_real_t)0.01,
+            .setpoint = (temsys_real_t)5.0,
+            .bias_output = (temsys_real_t)1.0,
+            .output_step = (temsys_real_t)0.5,
+            .hysteresis = (temsys_real_t)0.1,
+            .min_cycles = 100000u,
+            .timeout_s = (temsys_real_t)100000.0
+        };
+        ctrl_autotune_init(&st, &cfg, &h);
+        ctrl_autotune_start(h);
+        temsys_real_t u = (temsys_real_t)0.0;
+        ctrl_autotune_state_t state = CTRL_AUTOTUNE_STATE_IDLE;
+        for (size_t i = 0u; i < BENCH_OUTER; ++i) {
+            const double t0 = now_ns();
+            for (size_t j = 0u; j < BENCH_INNER; ++j) {
+                const temsys_real_t y = (temsys_real_t)5.0 + (((j & 1u) != 0u) ? (temsys_real_t)0.2 : (temsys_real_t)-0.2);
+                (void)ctrl_autotune_step(h, y, &u, &state);
+            }
+            samples[i] = (now_ns() - t0) / (double)BENCH_INNER;
+        }
+        record_bench(rows, &row_count, "ctrl_autotune", sizeof(st), 0u, samples);
+        ctrl_autotune_deinit(h);
+    }
+
+    if (json_mode) {
+        print_json(rows, row_count);
+    } else {
+        print_table(rows, row_count);
     }
 
     free(samples);

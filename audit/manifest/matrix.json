@@ -1,0 +1,229 @@
+{
+  "description": "Stage 0 build matrix spanning precision, allocation, warning, analyzer, sanitizer, and optimization profiles.",
+  "configurations": [
+    {
+      "id": "M01_static_f32_O2",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": ""
+    },
+    {
+      "id": "M02_static_f32_ultrastrict",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=OFF",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wdouble-promotion -Wundef -Wcast-align=strict -Wstrict-prototypes -Wmissing-prototypes -Wold-style-definition -Wnull-dereference -Wformat=2 -Wvla -Wfloat-equal -Wstack-usage=512"
+    },
+    {
+      "id": "M03_dynamic_f64_sanitizers",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON",
+        "-DTEMSYS_USE_DOUBLE=ON",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=ON",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Debug"
+      ],
+      "extra_c_flags": ""
+    },
+    {
+      "id": "M04_mcu_stripped_f32_Os_LTO",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=OFF",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=OFF",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=OFF",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=ON",
+        "-DCMAKE_BUILD_TYPE=MinSizeRel"
+      ],
+      "extra_c_flags": ""
+    },
+    {
+      "id": "M05_static_f64_stripped_O3_LTO",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=OFF",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=ON",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=OFF",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=OFF",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=ON",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-O3"
+    },
+    {
+      "id": "M06_dynamic_f32_safetyON_diagOFF",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=OFF",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": ""
+    },
+    {
+      "id": "M07_static_f32_safetyOFF_diagON",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=OFF",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": ""
+    },
+    {
+      "id": "M08_static_f32_O0_debug",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Debug"
+      ],
+      "extra_c_flags": "-O0 -g3"
+    },
+    {
+      "id": "M09_iso_c99_pedantic",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-std=c99 -pedantic-errors"
+    },
+    {
+      "id": "M10_iso_c11_pedantic",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON",
+        "-DTEMSYS_USE_DOUBLE=ON",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-std=c11 -pedantic-errors"
+    },
+    {
+      "id": "M11_gcc_fanalyzer_static_f32",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=OFF",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-fanalyzer -Wall -Wextra"
+    },
+    {
+      "id": "M12_gcc_fanalyzer_dynamic_f64",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON",
+        "-DTEMSYS_USE_DOUBLE=ON",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=OFF",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "extra_c_flags": "-fanalyzer -Wall -Wextra"
+    },
+    {
+      "id": "M13_mcu_footprint_Os_stack_usage",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=OFF",
+        "-DTEMSYS_USE_DOUBLE=OFF",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=MinSizeRel"
+      ],
+      "extra_c_flags": "-Os -fstack-usage -g -fno-omit-frame-pointer"
+    },
+    {
+      "id": "M14_mcu_footprint_f64_Os_stack_usage",
+      "cmake_args": [
+        "-DBUILD_TESTING=OFF",
+        "-DTEMSYS_BUILD_SIM=ON",
+        "-DTEMSYS_ENABLE_DYNAMIC_ALLOC=ON",
+        "-DTEMSYS_USE_DOUBLE=ON",
+        "-DTEMSYS_ENABLE_SAFETY_CHECKS=ON",
+        "-DTEMSYS_ENABLE_DIAGNOSTICS=ON",
+        "-DTEMSYS_STRICT_WARNINGS=ON",
+        "-DTEMSYS_ENABLE_SANITIZERS=OFF",
+        "-DTEMSYS_ENABLE_LTO=OFF",
+        "-DCMAKE_BUILD_TYPE=MinSizeRel"
+      ],
+      "extra_c_flags": "-Os -fstack-usage -g -fno-omit-frame-pointer"
+    }
+  ]
+}

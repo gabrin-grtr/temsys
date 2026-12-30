@@ -10,48 +10,6 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-struct sim_sensor_t {
-    temsys_real_t dt;
-    uint32_t initial_seed;
-    uint32_t rng_state;
-
-    temsys_real_t bias;
-    temsys_real_t drift_per_s;
-    temsys_real_t drift_accum;
-
-    temsys_real_t noise_std;
-    sim_schedule_t noise_schedule;
-    temsys_real_t quantization_step;
-
-    temsys_real_t outlier_magnitude;
-    temsys_real_t outlier_prob;
-    bool enable_scheduled_outlier;
-    sim_schedule_t outlier_schedule;
-
-    temsys_real_t dropout_prob;
-    size_t dropout_burst_min;
-    size_t dropout_burst_max;
-    size_t dropout_burst_rem;
-    bool enable_scheduled_dropout;
-    sim_schedule_t dropout_schedule;
-
-    size_t latency_samples;
-    size_t latency_len;
-    size_t latency_head;
-    size_t latency_filled;
-    temsys_real_t *latency_buf;
-
-    bool enable_non_finite;
-    sim_schedule_t non_finite_schedule;
-
-    temsys_real_t last_output;
-    bool has_last_output;
-    size_t step_count;
-    bool is_initialized;
-};
-
-TEMSYS_STATIC_ASSERT(sizeof(((sim_sensor_storage_t *)0)->bytes) >= sizeof(struct sim_sensor_t), sim_sensor_storage_size);
-
 static uint32_t xorshift32(uint32_t *state)
 {
     uint32_t x = *state;
@@ -98,7 +56,7 @@ temsys_status_t sim_sensor_init(sim_sensor_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct sim_sensor_t *s = (struct sim_sensor_t *)(void *)storage->bytes;
+    struct sim_sensor_t *s = storage;
 
     s->dt = config->sample_period_s;
     s->initial_seed = (config->seed == 0u) ? 0x9E3779B9u : config->seed;
@@ -163,9 +121,49 @@ temsys_status_t sim_sensor_reset(sim_sensor_handle_t sensor)
     return TEMSYS_OK;
 }
 
+static bool sim_sensor_is_dropout(struct sim_sensor_t *sensor, temsys_real_t t_s)
+{
+    const bool scheduled = sensor->enable_scheduled_dropout &&
+                           sim_schedule_active(&sensor->dropout_schedule, t_s);
+    bool burst = false;
+    if (sensor->dropout_burst_rem > 0u) {
+        sensor->dropout_burst_rem--;
+        burst = true;
+    } else if ((sensor->dropout_prob > (temsys_real_t)0.0) &&
+               (rand_uniform01(&sensor->rng_state) < sensor->dropout_prob)) {
+        burst = true;
+        if (sensor->dropout_burst_max > 1u) {
+            const size_t min_len = (sensor->dropout_burst_min <= sensor->dropout_burst_max)
+                                       ? sensor->dropout_burst_min
+                                       : sensor->dropout_burst_max;
+            const size_t span = (sensor->dropout_burst_max - min_len) + 1u;
+            const size_t chosen = min_len + ((size_t)xorshift32(&sensor->rng_state) % span);
+            sensor->dropout_burst_rem = (chosen > 1u) ? (chosen - 1u) : 0u;
+        }
+    }
+    return (scheduled || burst) && sensor->has_last_output;
+}
+
+static temsys_real_t sim_sensor_apply_latency(struct sim_sensor_t *sensor, temsys_real_t y)
+{
+    if (sensor->latency_samples == 0u) {
+        return y;
+    }
+    sensor->latency_buf[sensor->latency_head] = y;
+    const size_t read_idx = (sensor->latency_filled < sensor->latency_samples)
+                                ? 0u
+                                : ((sensor->latency_head + 1u) % sensor->latency_len);
+    const temsys_real_t delayed = sensor->latency_buf[read_idx];
+    sensor->latency_head = (sensor->latency_head + 1u) % sensor->latency_len;
+    if (sensor->latency_filled < sensor->latency_samples) {
+        sensor->latency_filled++;
+    }
+    return delayed;
+}
+
 temsys_status_t sim_sensor_apply(sim_sensor_handle_t sensor,
-                              temsys_real_t y_clean,
-                              temsys_real_t *out_y_meas)
+                                 temsys_real_t y_clean,
+                                 temsys_real_t *out_y_meas)
 {
     if (sensor == NULL || out_y_meas == NULL) {
         return TEMSYS_ERR_INVALID_ARG;
@@ -185,26 +183,7 @@ temsys_status_t sim_sensor_apply(sim_sensor_handle_t sensor,
         return TEMSYS_OK;
     }
 
-    const bool scheduled_dropout = sensor->enable_scheduled_dropout &&
-                                   sim_schedule_active(&sensor->dropout_schedule, t_s);
-    bool burst_dropout = false;
-    if (sensor->dropout_burst_rem > 0u) {
-        sensor->dropout_burst_rem--;
-        burst_dropout = true;
-    } else if ((sensor->dropout_prob > (temsys_real_t)0.0) &&
-               (rand_uniform01(&sensor->rng_state) < sensor->dropout_prob)) {
-        burst_dropout = true;
-        if (sensor->dropout_burst_max > 1u) {
-            const size_t min_len = (sensor->dropout_burst_min <= sensor->dropout_burst_max)
-                                       ? sensor->dropout_burst_min
-                                       : sensor->dropout_burst_max;
-            const size_t span = (sensor->dropout_burst_max - min_len) + 1u;
-            const size_t chosen = min_len + ((size_t)xorshift32(&sensor->rng_state) % span);
-            sensor->dropout_burst_rem = (chosen > 1u) ? (chosen - 1u) : 0u;
-        }
-    }
-
-    if ((scheduled_dropout || burst_dropout) && sensor->has_last_output) {
+    if (sim_sensor_is_dropout(sensor, t_s)) {
         sensor->drift_accum += sensor->drift_per_s * sensor->dt;
         sensor->step_count++;
         *out_y_meas = sensor->last_output;
@@ -232,19 +211,7 @@ temsys_status_t sim_sensor_apply(sim_sensor_handle_t sensor,
         y = TEMSYS_ROUND(y / sensor->quantization_step) * sensor->quantization_step;
     }
 
-    if (sensor->latency_samples > 0u) {
-        sensor->latency_buf[sensor->latency_head] = y;
-        const size_t read_idx = (sensor->latency_filled < sensor->latency_samples)
-                                    ? 0u
-                                    : ((sensor->latency_head + 1u) % sensor->latency_len);
-        const temsys_real_t delayed = sensor->latency_buf[read_idx];
-        sensor->latency_head = (sensor->latency_head + 1u) % sensor->latency_len;
-        if (sensor->latency_filled < sensor->latency_samples) {
-            sensor->latency_filled++;
-        }
-        y = delayed;
-    }
-
+    y = sim_sensor_apply_latency(sensor, y);
     sensor->last_output = y;
     sensor->has_last_output = true;
     sensor->step_count++;

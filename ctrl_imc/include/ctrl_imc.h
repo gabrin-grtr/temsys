@@ -29,8 +29,6 @@ extern "C" {
 
 /* Number of temsys_real_t elements required in config->memory_buffer. */
 #define CTRL_IMC_BUFFER_SIZE(dim) ((dim) * 17u)
-#define CTRL_IMC_STORAGE_BYTES    256u
-
 /* Default initializer. Saturation and rate limiting start disabled. */
 #define CTRL_IMC_CONFIG_DEFAULT(dim_val, dt_s, kp_val, tau_p_s, tau_c_s, buf_ptr) \
     {                                                                             \
@@ -56,23 +54,20 @@ typedef enum {
 
 /* Opaque caller-allocated instance storage. */
 typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[CTRL_IMC_STORAGE_BYTES];
-} ctrl_imc_storage_t;
-
-typedef struct {
     size_t dim;                                          /**< Channel count, greater than 0 */
-    ctrl_imc_order_t order;                              /**< Plant model order */
-    temsys_real_t sample_period_s;                       /**< Sampling period [s], greater than 0 */
 
     /* Optional per-channel arrays. When NULL, the scalar value applies to all channels. */
     const temsys_real_t *plant_gain_array;               /**< Plant static gains [meas/ctrl], size dim, may be NULL */
     const temsys_real_t *plant_time_constant_s_array;    /**< Plant time constants [s], size dim, may be NULL */
     const temsys_real_t *control_time_constant_s_array;  /**< Closed-loop time constants [s], size dim, may be NULL */
+    const temsys_real_t *out_min_array;                  /**< Lower output limits [ctrl], size dim, may be NULL */
+    const temsys_real_t *out_max_array;                  /**< Upper output limits [ctrl], size dim, may be NULL */
+
+    /* Caller buffer of CTRL_IMC_BUFFER_SIZE(dim) temsys_real_t elements.
+     * Required for ctrl_imc_init. Optional in ctrl_imc_create. */
+    temsys_real_t *memory_buffer;
+
+    temsys_real_t sample_period_s;                       /**< Sampling period [s], greater than 0 */
     temsys_real_t plant_gain;                            /**< Scalar plant static gain [meas/ctrl], non-zero */
     temsys_real_t plant_time_constant_s;                 /**< First time constant [s], greater than 0 */
     temsys_real_t plant_time_constant2_s;                /**< Second real time constant [s] when natural frequency is 0 */
@@ -81,8 +76,6 @@ typedef struct {
     temsys_real_t control_time_constant_s;               /**< Closed-loop time constant [s], greater than 0 */
 
     /* Optional output bounds. When both scalar bounds are 0 and arrays are NULL, output is unbounded. */
-    const temsys_real_t *out_min_array;                  /**< Lower output limits [ctrl], size dim, may be NULL */
-    const temsys_real_t *out_max_array;                  /**< Upper output limits [ctrl], size dim, may be NULL */
     temsys_real_t out_min;                               /**< Scalar lower output limit [ctrl] */
     temsys_real_t out_max;                               /**< Scalar upper output limit [ctrl] */
 
@@ -92,16 +85,56 @@ typedef struct {
     /* Measurement range and stale-sample detection. Zero disables each check. */
     temsys_real_t meas_min;                              /**< Lower valid measurement bound [meas] */
     temsys_real_t meas_max;                              /**< Upper valid measurement bound [meas] */
-    uint32_t stale_sample_limit;                         /**< Consecutive identical samples required to flag a fault */
     temsys_real_t stale_sample_epsilon;                  /**< Equality tolerance for stale-sample comparison, non-negative */
+    ctrl_imc_order_t order;                              /**< Plant model order */
+    uint32_t stale_sample_limit;                         /**< Consecutive identical samples required to flag a fault */
     bool auto_safe_on_fault;                             /**< Enter safe state on stale-sample or range faults */
-
-    /* Caller buffer of CTRL_IMC_BUFFER_SIZE(dim) temsys_real_t elements.
-     * Required for ctrl_imc_init. Optional in ctrl_imc_create. */
-    temsys_real_t *memory_buffer;
 } ctrl_imc_config_t;
 
+/** @cond INTERNAL */
+struct ctrl_imc_t {
+    size_t dim;
+    temsys_real_t *internal_buffer;
+    temsys_real_t *prev_output;
+    temsys_real_t *prev_error;
+    temsys_real_t *prev_error2;
+    temsys_real_t *prev_du;
+    temsys_real_t *prev_measurement;
+    temsys_real_t *k1;
+    temsys_real_t *k2;
+    temsys_real_t *k3;
+    temsys_real_t *k_du;
+    temsys_real_t *plant_gain;
+    temsys_real_t *plant_time_constant_s;
+    temsys_real_t *plant_a1;
+    temsys_real_t *plant_a2;
+    temsys_real_t *control_time_constant_s;
+    temsys_real_t *stale_count;
+    temsys_real_t *out_min;
+    temsys_real_t *out_max;
+    temsys_real_t sample_period_s;
+    temsys_real_t max_rate_per_s;
+    temsys_real_t safe_output;
+    temsys_real_t meas_min;
+    temsys_real_t meas_max;
+    temsys_real_t stale_sample_epsilon;
+    ctrl_imc_order_t order;
+    uint32_t stale_sample_limit;
+    temsys_fault_flags_t fault_flags;
+    ctrl_imc_mode_t mode;
+    bool meas_limits_enabled;
+    bool auto_safe_on_fault;
+    bool is_initialized;
+    bool is_safe_state;
+    bool has_prev_output;
+    bool has_prev_measurement;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct ctrl_imc_t ctrl_imc_storage_t;
 typedef struct ctrl_imc_t *ctrl_imc_handle_t;
+#define CTRL_IMC_STORAGE_BYTES sizeof(ctrl_imc_storage_t)
 
 /**
  * @brief Initialize an IMC instance.

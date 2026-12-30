@@ -4,7 +4,6 @@
  */
 
 #include "flt_diff.h"
-#include "flt_diff_priv.h"
 #include "temsys_port.h"
 #include <string.h>
 
@@ -44,7 +43,7 @@ temsys_status_t flt_diff_init(flt_diff_storage_t *storage,
     }
 
     memset(storage, 0, sizeof(*storage));
-    struct flt_diff_t *dev = (struct flt_diff_t *)(void *)storage->bytes;
+    struct flt_diff_t *dev = storage;
     dev->internal_buffer = NULL;
     dev->owns_struct = false;
 

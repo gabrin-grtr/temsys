@@ -32,5 +32,5 @@ flowchart LR
 ```bash
 cmake -S . -B build -DTEMSYS_BUILD_SIM=ON
 cmake --build build -j
-ctest --test-dir build -R test_sim_host --output-on-failure
+ctest --test-dir build -R test_sim --output-on-failure
 ```

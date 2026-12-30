@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-29
+
+### Added
+
+* `obs_ekf`: square-root Extended Kalman Filter up to six states using scaled Givens QR covariance prediction, Potter's square-root sequential scalar update, and innovation gating.
+* Delayed measurement fusion in `obs_kalman` via `obs_kalman_update_delayed()` and optional circular history storage (`OBS_KALMAN_HISTORY_BUFFER_SIZE`).
+* Automated zero-heap symbol verification (`nm -u`) on static libraries and a `cppcheck` static analysis job in `.github/workflows/ci.yml`.
+* `obs_ekf` and `ctrl_autotune` benchmarks plus `--json` output in `sim/bench/bench_host.c`, and SIL tests for nonlinear EKF tracking and delayed Kalman fusion in `sim/test/test_sim.c`.
+
+### Fixed
+
+* `sig_utils`: replaced unbounded loop in `sig_utils_wrap_pi` with O(1) modular reduction, preserved `NaN` in `sig_utils_deadzone`, added overflow-safe scaling in `sig_utils_envelope` and `sig_utils_stats_update`, and switched `sig_utils_unwrap_step` to integer turn tracking.
+* `flt_abg`: fixed Kalata `gamma` factor in statistical mode and added full Jury stability validation in direct mode.
+* `core/include/att_math.h` and `core/include/temsys_types.h`: added gimbal-lock handling in `att_math_quat_to_euler_rad`, scaled `att_math_quat_normalize`, converted `TEMSYS_CLAMP` to a single-evaluation inline function, and ensured standalone ISO C99 compilation of `temsys_config.h`.
+* `sig_spectral`, `flt_biquad`, `flt_lpf`, `att_madgwick`, `ctrl_ramp`, `ctrl_autotune`, and `sim`: fixed Goertzel DC/Nyquist scaling and RFFT `NaN` peak detection, added Jury pole checks, Nyquist cutoff validation, right-handed remap validation, discrete trapezoidal braking, adaptive FOPDT settling, RLS zero-excitation covariance freeze, and reduced `sim_bridge` stack usage.
+
+### Changed
+
+* Replaced byte-array `*_storage_t` casts across all 22 stateful modules with strict-aliasing-compliant concrete storage structs sized to the active precision and packed by field alignment.
+* Added `-Wdouble-promotion` and `-Wstrict-prototypes` to `TEMSYS_STRICT_WARNINGS` and resolved float-to-double promotion warnings.
+* Removed ESP-IDF Unity test adapters (`test_mcu/`) from algorithm modules and flattened native C99 unit tests to `<module>/test/test_<module>.c` and `sim/test/test_sim.c`.
+* Synchronized `TEMSYS_VERSION_*` macros, `CMakeLists.txt`, `Doxyfile`, and all `idf_component.yml` manifests to `0.7.0`.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
@@ -76,7 +99,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 * Host-only simulation and SIL evaluation module (`sim/`, enabled via `-DTEMSYS_BUILD_SIM=ON`) with caller-owned static storage and zero external runtime dependencies.
 * Unified time-window scheduler (`sim_schedule.h`) supporting `ALWAYS`, `ONCE`, and `PERIODIC` modes for disturbances and sensor faults.
 * Deterministic excitation generator (`sim_signal`) supporting `STEP`, `RAMP`, `SINE`, and `CHIRP` waveforms.
-* Discrete plant models (`sim_plant`): first-order ZOH, second-order RK4, pure integrator, and general discrete IIR ($B(z)/A(z)$) with transport delay, actuator clamping, deadzone, and scheduled load disturbances.
+* Discrete plant models (`sim_plant`): first-order ZOH, second-order RK4, pure integrator, and general discrete IIR (`B(z)/A(z)`) with transport delay, actuator clamping, deadzone, and scheduled load disturbances.
 * Sensor degradation model (`sim_sensor`) with deterministic `xorshift32` PRNG, Gaussian noise, bias, linear drift, quantization, outliers, frozen-sample dropouts, and scheduled `NaN` injection.
 * Constant-memory online metrics evaluator (`sim_metrics`) computing IAE, ITAE, overshoot, settling time, steady-state error, control total variation (TV), RMSE, SNR gain, and optional CSV export.
 * Shared C ABI bridge (`sim_bridge.h`, `sim_bridge.c`, target `temsys_studio`) with explicit binary contract versioning (`sim_bridge_abi_version()`) for external analysis tools.

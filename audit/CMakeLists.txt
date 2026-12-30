@@ -1,0 +1,86 @@
+cmake_minimum_required(VERSION 3.16)
+project(temsys_audit C)
+
+option(AUDIT_USE_DOUBLE "Build verification targets with TEMSYS_USE_DOUBLE=1" OFF)
+option(AUDIT_ENABLE_DYNAMIC_ALLOC "Build verification targets with TEMSYS_ENABLE_DYNAMIC_ALLOC=1" OFF)
+option(AUDIT_ENABLE_SAFETY_CHECKS "Build verification targets with TEMSYS_ENABLE_SAFETY_CHECKS=1" ON)
+option(AUDIT_ENABLE_DIAGNOSTICS "Build verification targets with TEMSYS_ENABLE_DIAGNOSTICS=1" ON)
+option(AUDIT_ENABLE_SANITIZERS "Enable ASan and UBSan on audit binaries" OFF)
+option(AUDIT_ENABLE_COVERAGE "Enable gcov line and branch coverage instrumentation" OFF)
+option(AUDIT_WRAP_HEAP "Trap malloc/calloc/realloc/free via linker wrapping" OFF)
+
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(TEMSYS_BUILD_SIM ON CACHE BOOL "" FORCE)
+set(TEMSYS_USE_DOUBLE ${AUDIT_USE_DOUBLE} CACHE BOOL "" FORCE)
+set(TEMSYS_ENABLE_DYNAMIC_ALLOC ${AUDIT_ENABLE_DYNAMIC_ALLOC} CACHE BOOL "" FORCE)
+set(TEMSYS_ENABLE_SAFETY_CHECKS ${AUDIT_ENABLE_SAFETY_CHECKS} CACHE BOOL "" FORCE)
+set(TEMSYS_ENABLE_DIAGNOSTICS ${AUDIT_ENABLE_DIAGNOSTICS} CACHE BOOL "" FORCE)
+set(TEMSYS_STRICT_WARNINGS ON CACHE BOOL "" FORCE)
+set(TEMSYS_ENABLE_SANITIZERS ${AUDIT_ENABLE_SANITIZERS} CACHE BOOL "" FORCE)
+set(TEMSYS_ENABLE_LTO OFF CACHE BOOL "" FORCE)
+
+if(AUDIT_ENABLE_SANITIZERS)
+    if(MSVC)
+        message(WARNING "AUDIT_ENABLE_SANITIZERS is not supported directly on MSVC and will be ignored.")
+    elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
+        add_link_options(-fsanitize=address,undefined)
+    endif()
+endif()
+
+if(AUDIT_ENABLE_COVERAGE)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(--coverage -O0 -g)
+        add_link_options(--coverage)
+    else()
+        message(WARNING "AUDIT_ENABLE_COVERAGE requires GCC or Clang and will be ignored.")
+    endif()
+endif()
+
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_BINARY_DIR}/temsys_sut")
+
+function(audit_add_target target_name src_file)
+    add_executable(${target_name} "${src_file}")
+    set_target_properties(${target_name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    target_include_directories(${target_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/common")
+    if(MSVC)
+        target_compile_options(${target_name} PRIVATE /W4)
+    elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target_name} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    target_link_libraries(${target_name} PRIVATE temsys::all temsys::sim)
+    if(NOT MSVC)
+        target_link_libraries(${target_name} PRIVATE m)
+    endif()
+
+    if(AUDIT_WRAP_HEAP AND NOT AUDIT_ENABLE_DYNAMIC_ALLOC AND NOT AUDIT_ENABLE_SANITIZERS)
+        if(UNIX AND NOT APPLE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_sources(${target_name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/common/heap_trap.c")
+            target_compile_definitions(${target_name} PRIVATE AUDIT_HEAP_TRAP_ENABLED=1)
+            target_link_options(${target_name} PRIVATE
+                -Wl,--wrap=malloc
+                -Wl,--wrap=calloc
+                -Wl,--wrap=realloc
+                -Wl,--wrap=free
+            )
+        else()
+            message(WARNING "AUDIT_WRAP_HEAP requires an ELF GNU/Clang linker and is disabled on this platform.")
+        endif()
+    endif()
+endfunction()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage1_core_calib.c")
+    audit_add_target(audit_stage1 "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage1_core_calib.c")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage2_sig_flt.c")
+    audit_add_target(audit_stage2 "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage2_sig_flt.c")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage3_obs_att_ctrl_sil.c")
+    audit_add_target(audit_stage3 "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage3_obs_att_ctrl_sil.c")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage4_rt_bench.c")
+    audit_add_target(audit_stage4 "${CMAKE_CURRENT_SOURCE_DIR}/c_harness/stage4_rt_bench.c")
+endif()

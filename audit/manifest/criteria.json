@@ -1,0 +1,55 @@
+{
+  "framework": "MABSC",
+  "version": "2.0",
+  "target_profiles": {
+    "primary": "Embedded microcontrollers (bare-metal and RTOS, ARM Cortex-M class memory and stack budgets)",
+    "secondary": "Embedded CPU/MPU and POSIX host environments (x86_64 and ARM64 simulation and verification)"
+  },
+  "dimensions": {
+    "D1": { "name": "Mathematical, Numerical, and Algorithmic Accuracy", "weight": 0.18, "blocking": true },
+    "D2": { "name": "Memory Safety, Undefined Behavior Absence, and Defensive Robustness", "weight": 0.15, "blocking": true },
+    "D3": { "name": "Determinism, Real-Time Bounds, and Predictability", "weight": 0.12, "blocking": true },
+    "D4": { "name": "Computational Performance and Microarchitectural Efficiency", "weight": 0.10, "blocking": false },
+    "D5": { "name": "Memory Footprint (RAM, Stack, and Flash/ROM)", "weight": 0.10, "blocking": true },
+    "D6": { "name": "Edge Cases, Long-Duration Stability, and Fault Recovery", "weight": 0.10, "blocking": true },
+    "D7": { "name": "Closed-Loop Stability and Software-in-the-Loop Validation", "weight": 0.08, "blocking": false },
+    "D8": { "name": "Architecture, Modularity, Portability, and Binary Contract", "weight": 0.07, "blocking": false },
+    "D9": { "name": "API Ergonomics, Misuse Resistance, and Documentation Accuracy", "weight": 0.05, "blocking": false },
+    "D10": { "name": "Structural Coverage, Mutation Testing, and Build Reproducibility", "weight": 0.05, "blocking": false }
+  },
+  "numerical_tolerances": {
+    "tier_A": {
+      "scope": "Signal conditioning, online statistics, well-conditioned FIR/IIR filters, and spectral transforms",
+      "float32": { "max_rel_err": 1e-5, "max_abs_near_zero": 1e-6, "max_phase_deg": 0.05, "max_parseval_rel": 1e-4 },
+      "float64": { "max_rel_err": 1e-12, "max_abs_near_zero": 1e-13, "max_phase_deg": 1e-6, "max_parseval_rel": 1e-11 }
+    },
+    "tier_B": {
+      "scope": "Linear algebra, state observers, Kalman filters, and recursive least squares with kappa <= 1e3",
+      "float32": { "max_rel_err": 1e-4, "max_cov_asymmetry": 1e-6, "require_spd": true },
+      "float64": { "max_rel_err": 1e-10, "max_cov_asymmetry": 1e-13, "require_spd": true }
+    },
+    "tier_C": {
+      "scope": "3D orientation estimators on SO(3) and quaternion arithmetic",
+      "float32": { "max_quat_norm_err": 1e-6, "max_geodesic_deg_noiseless": 0.01 },
+      "float64": { "max_quat_norm_err": 1e-12, "max_geodesic_deg_noiseless": 1e-6 }
+    },
+    "tier_D": {
+      "scope": "Documented low-cost approximations (lookup tables, polynomial approximations, explicit Euler)",
+      "rule": "Evaluated against the error bound declared in public documentation; undocumented approximations fall back to Tier A, B, or C"
+    }
+  },
+  "mcu_budgets": {
+    "stack_warn_s2_bytes": 512,
+    "stack_crit_s1_bytes": 2048,
+    "forbid_vla_and_alloca": true,
+    "forbid_double_promotion_in_float32": true,
+    "forbid_heap_in_static_profile": true,
+    "forbid_mutable_global_state": true,
+    "allowed_symbol_prefixes": ["temsys_", "sig_", "flt_", "obs_", "att_", "ctrl_", "sim_"]
+  },
+  "quality_gates": [
+    "Any S0 finding results in an automatic fail verdict regardless of weighted score.",
+    "Blocking dimensions (D1, D2, D3, D5, and D6) require score >= 3 for conditional pass and >= 4 for production pass.",
+    "Any undocumented discrepancy between public documentation and measured behavior is recorded as a formal finding."
+  ]
+}

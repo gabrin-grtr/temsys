@@ -21,7 +21,8 @@
 - [flt_notch/include/flt_notch.h](flt_notch/include/flt_notch.h): Biquad notch filter (`FLT_NOTCH_BUFFER_SIZE`)
 - [flt_complementary/include/flt_complementary.h](flt_complementary/include/flt_complementary.h): Two-source complementary filter (`FLT_COMPLEMENTARY_BUFFER_SIZE`)
 - [flt_diff/include/flt_diff.h](flt_diff/include/flt_diff.h): Filtered differentiator (`FLT_DIFF_BUFFER_SIZE`)
-- [obs_kalman/include/obs_kalman.h](obs_kalman/include/obs_kalman.h): Linear Kalman observer for 1D, CV, and CA models
+- [obs_kalman/include/obs_kalman.h](obs_kalman/include/obs_kalman.h): Linear Kalman observer for 1D, CV, and CA models with optional delayed fusion (`OBS_KALMAN_HISTORY_BUFFER_SIZE`)
+- [obs_ekf/include/obs_ekf.h](obs_ekf/include/obs_ekf.h): Square-root Extended Kalman Filter for nonlinear state estimation up to 6 states
 - [att_madgwick/include/att_madgwick.h](att_madgwick/include/att_madgwick.h): Madgwick 6-DOF and 9-DOF AHRS estimator
 - [att_mahony/include/att_mahony.h](att_mahony/include/att_mahony.h): Mahony 6-DOF and 9-DOF AHRS estimator
 - [ctrl_pid/include/ctrl_pid.h](ctrl_pid/include/ctrl_pid.h): Parallel PID controller (`CTRL_PID_BUFFER_SIZE`)
@@ -32,12 +33,27 @@
 - [ctrl_leadlag/include/ctrl_leadlag.h](ctrl_leadlag/include/ctrl_leadlag.h): Tustin lead-lag compensator (`CTRL_LEADLAG_BUFFER_SIZE`)
 - [ctrl_autotune/include/ctrl_autotune.h](ctrl_autotune/include/ctrl_autotune.h): Relay and FOPDT step-response autotuner
 
+## Host Simulation
+
+- [sim/include/sim_schedule.h](sim/include/sim_schedule.h): Time-window event scheduler
+- [sim/include/sim_signal.h](sim/include/sim_signal.h): Step, ramp, sine, and chirp signal generator
+- [sim/include/sim_plant.h](sim/include/sim_plant.h): First-order, second-order, integrator, and discrete IIR plant models
+- [sim/include/sim_sensor.h](sim/include/sim_sensor.h): Sensor noise, bias, drift, quantization, dropout, latency, and `NaN` injection
+- [sim/include/sim_metrics.h](sim/include/sim_metrics.h): Online control and filter metrics with CSV and JSON export
+- [sim/include/sim_interface.h](sim/include/sim_interface.h): Closed-loop runner with interchangeable controller and estimator hooks
+- [sim/include/sim_rls.h](sim/include/sim_rls.h): Recursive least squares estimator (`sim_rls_t`)
+- [sim/include/sim_bridge.h](sim/include/sim_bridge.h): Flat C ABI bridge (`temsys_studio`)
+
 ## Consumer Guides
 
 - [docs/user/installation.md](docs/user/installation.md): CMake, ESP-IDF, and direct source integration
 - [docs/user/build-options.md](docs/user/build-options.md): CMake and compile-time options
 - [docs/user/memory-model.md](docs/user/memory-model.md): Static storage and buffer sizing
 - [docs/user/error-handling.md](docs/user/error-handling.md): Status codes and fault flags
+- [docs/user/safety.md](docs/user/safety.md): Non-finite rejection, measurement bounds, stale detection, and safe state
+- [docs/user/operating-modes.md](docs/user/operating-modes.md): Bumpless manual and automatic transitions
 - [docs/user/units.md](docs/user/units.md): Unit symbols, dimensional conventions, and compound notation
 - [docs/user/selection-guide.md](docs/user/selection-guide.md): Module selection criteria
 - [docs/user/composition.md](docs/user/composition.md): Closed-loop and filtering block composition
+- [docs/user/simulation.md](docs/user/simulation.md): Host closed-loop simulation workflow
+- [docs/user/limitations.md](docs/user/limitations.md): Known module and platform constraints

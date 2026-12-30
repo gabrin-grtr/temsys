@@ -115,8 +115,11 @@ temsys_status_t sig_spectral_goertzel_get_magnitude(const sig_spectral_goertzel_
     if (!g->initialized || !g->has_result) {
         return TEMSYS_ERR_INVALID_STATE;
     }
-    /* Single-sided peak amplitude scaling: 2 * sqrt(power) / N. */
-    *out_magnitude = ((temsys_real_t)2.0 * TEMSYS_SQRT(g->last_power)) / (temsys_real_t)g->block_size;
+    const temsys_real_t nyquist = (temsys_real_t)0.5 * g->sample_rate_hz;
+    const bool is_dc_or_nyq = (g->target_freq_hz <= (temsys_real_t)0.0) ||
+                              (TEMSYS_FABS(g->target_freq_hz - nyquist) <= ((temsys_real_t)1e-6 * g->sample_rate_hz));
+    const temsys_real_t scale = is_dc_or_nyq ? (temsys_real_t)1.0 : (temsys_real_t)2.0;
+    *out_magnitude = (scale * TEMSYS_SQRT(g->last_power)) / (temsys_real_t)g->block_size;
     return TEMSYS_OK;
 }
 
@@ -233,9 +236,15 @@ temsys_status_t sig_spectral_rfft_peak_freq(const temsys_real_t *mag_bins,
     }
 
     const size_t half_n = n >> 1u;
+    if (!TEMSYS_ISFINITE(mag_bins[1u])) {
+        return TEMSYS_ERR_NON_FINITE;
+    }
     size_t best_k = 1u;
     temsys_real_t best_mag = mag_bins[1u];
     for (size_t k = 2u; k <= half_n; ++k) {
+        if (!TEMSYS_ISFINITE(mag_bins[k])) {
+            return TEMSYS_ERR_NON_FINITE;
+        }
         if (mag_bins[k] > best_mag) {
             best_mag = mag_bins[k];
             best_k = k;

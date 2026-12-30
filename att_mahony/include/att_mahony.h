@@ -12,7 +12,6 @@
 extern "C" {
 #endif
 
-#define ATT_MAHONY_STORAGE_BYTES 128u
 #define ATT_MAHONY_DEFAULT_KP    ((temsys_real_t)1.0)
 #define ATT_MAHONY_DEFAULT_KI    ((temsys_real_t)0.0)
 
@@ -22,21 +21,29 @@ extern "C" {
     }
 
 typedef struct {
-    union {
-        void *align_ptr;
-        temsys_real_t align_real;
-        uint64_t align_u64;
-    } _align;
-    uint8_t bytes[ATT_MAHONY_STORAGE_BYTES];
-} att_mahony_storage_t;
-
-typedef struct {
     temsys_real_t sample_period_s; /**< Sampling period [s], greater than 0 */
     temsys_real_t kp;              /**< Proportional gain, non-negative. Zero selects 1.0 */
     temsys_real_t ki;              /**< Integral bias gain, non-negative. Zero disables */
 } att_mahony_config_t;
 
+/** @cond INTERNAL */
+struct att_mahony_t {
+    att_quat_t q;
+    temsys_real_t dt;
+    temsys_real_t two_kp;
+    temsys_real_t two_ki;
+    temsys_real_t integral_fb_x;
+    temsys_real_t integral_fb_y;
+    temsys_real_t integral_fb_z;
+    temsys_fault_flags_t fault_flags;
+    bool is_initialized;
+    bool owns_struct;
+};
+/** @endcond */
+
+typedef struct att_mahony_t att_mahony_storage_t;
 typedef struct att_mahony_t *att_mahony_handle_t;
+#define ATT_MAHONY_STORAGE_BYTES sizeof(att_mahony_storage_t)
 
 temsys_status_t att_mahony_init(att_mahony_storage_t *storage,
                                 const att_mahony_config_t *config,

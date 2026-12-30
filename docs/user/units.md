@@ -19,13 +19,15 @@ Temsys separates fixed physical units (time, frequency, angle, percentage, and d
 | :--- | :--- | :--- |
 | `meas` | Measured or controlled process variable | `°C`, `m`, `rad/s` |
 | `ctrl` | Control or actuator output | `V`, `%`, `N·m` |
-| `sig` | Generic signal where input and output share one unit | Sensor stream, setpoint profile |
+| `sig` | Signal where input and output share one unit | Sensor stream, setpoint profile |
+| `state` | State vector component in a general observer | `m`, `m/s`, `rad`, `°C` |
 
 ## Counts and Dimensionless Quantities
 
 | Notation | Meaning | Typical Field |
 | :--- | :--- | :--- |
 | `channels` | Parallel signal channel count | `dim` |
+| `states` | State vector dimension | `dim` in `obs_ekf` |
 | `samples` | Discrete sample count or window length | Ring buffer length, delay steps |
 | `stages` | Cascaded filter section count | Biquad section count |
 | `cycles` | Complete oscillation cycle count | Relay autotune cycles |
@@ -49,6 +51,7 @@ Compound expressions omit internal spaces. Multiplication uses the middot (`·`)
 | `meas²/s²` | Maneuverability scale | `maneuverability` in `flt_abg` |
 | `meas²/s³` | Constant-velocity process noise intensity | `process_noise` in `obs_kalman` (CV) |
 | `meas²/s⁵` | Constant-acceleration process noise intensity | `process_noise` in `obs_kalman` (CA) |
+| `state/√s` | Process noise standard deviation intensity | `process_noise_std` in `obs_ekf` |
 
 ## Dimensional Consistency
 

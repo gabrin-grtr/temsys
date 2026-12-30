@@ -36,13 +36,17 @@ temsys_status_t sig_utils_unwrap_step(sig_utils_unwrap_t *u,
 #endif
 
     if (!u->initialized) {
+        u->turns = 0;
         u->prev_wrapped = wrapped_rad;
         u->unwrapped = wrapped_rad;
         u->initialized = true;
     } else {
-        const temsys_real_t delta = sig_utils_wrap_pi(wrapped_rad - u->prev_wrapped);
-        u->unwrapped += delta;
+        const temsys_real_t raw_diff = wrapped_rad - u->prev_wrapped;
+        const temsys_real_t delta = sig_utils_wrap_pi(raw_diff);
+        const int64_t turn_delta = (int64_t)TEMSYS_ROUND((delta - raw_diff) / TEMSYS_TWO_PI);
+        u->turns += turn_delta;
         u->prev_wrapped = wrapped_rad;
+        u->unwrapped = wrapped_rad + ((temsys_real_t)u->turns * TEMSYS_TWO_PI);
     }
 
     *out_unwrapped_rad = u->unwrapped;
@@ -66,7 +70,7 @@ temsys_status_t sig_utils_inst_freq_step(sig_utils_unwrap_t *u,
 
     const temsys_real_t phase = TEMSYS_ATAN2(q_val, i_val);
     const bool had_prev = u->initialized;
-    const temsys_real_t prev_unwrapped = u->unwrapped;
+    const temsys_real_t prev_phase = u->prev_wrapped;
     temsys_real_t curr_unwrapped = (temsys_real_t)0.0;
 
     const temsys_status_t st = sig_utils_unwrap_step(u, phase, &curr_unwrapped);
@@ -77,7 +81,8 @@ temsys_status_t sig_utils_inst_freq_step(sig_utils_unwrap_t *u,
     if (!had_prev) {
         *out_freq_hz = (temsys_real_t)0.0;
     } else {
-        *out_freq_hz = (curr_unwrapped - prev_unwrapped) / (TEMSYS_TWO_PI * dt_s);
+        const temsys_real_t dphase = sig_utils_wrap_pi(phase - prev_phase);
+        *out_freq_hz = dphase / (TEMSYS_TWO_PI * dt_s);
     }
     return TEMSYS_OK;
 }
@@ -108,10 +113,12 @@ temsys_status_t sig_utils_stats_update(sig_utils_stats_t *s, temsys_real_t sampl
 #endif
 
     s->count += 1u;
+    const temsys_real_t abs_x = TEMSYS_FABS(sample);
     if (s->count == 1u) {
         s->mean = sample;
         s->m2 = (temsys_real_t)0.0;
-        s->sum_sq = sample * sample;
+        s->scale = abs_x;
+        s->scaled_sum_sq = (abs_x > (temsys_real_t)0.0) ? (temsys_real_t)1.0 : (temsys_real_t)0.0;
         s->min_val = sample;
         s->max_val = sample;
     } else {
@@ -119,7 +126,16 @@ temsys_status_t sig_utils_stats_update(sig_utils_stats_t *s, temsys_real_t sampl
         s->mean += delta / (temsys_real_t)s->count;
         const temsys_real_t delta2 = sample - s->mean;
         s->m2 += delta * delta2;
-        s->sum_sq += sample * sample;
+        if (abs_x > (temsys_real_t)0.0) {
+            if (abs_x > s->scale) {
+                const temsys_real_t r = s->scale / abs_x;
+                s->scaled_sum_sq = (temsys_real_t)1.0 + (s->scaled_sum_sq * r * r);
+                s->scale = abs_x;
+            } else {
+                const temsys_real_t r = abs_x / s->scale;
+                s->scaled_sum_sq += r * r;
+            }
+        }
         if (sample < s->min_val) {
             s->min_val = sample;
         }
@@ -151,7 +167,7 @@ temsys_status_t sig_utils_stats_get(const sig_utils_stats_t *s, sig_utils_stats_
     if (out->variance < (temsys_real_t)0.0) {
         out->variance = (temsys_real_t)0.0;
     }
-    out->rms = TEMSYS_SQRT(s->sum_sq / (temsys_real_t)s->count);
+    out->rms = s->scale * TEMSYS_SQRT(s->scaled_sum_sq / (temsys_real_t)s->count);
     out->min_val = s->min_val;
     out->max_val = s->max_val;
     return TEMSYS_OK;
